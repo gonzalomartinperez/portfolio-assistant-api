@@ -10,7 +10,7 @@ from pathlib import Path
 PENDING = {
     "D1": ["guard_violations", "negative_fixtures_pass", "import_linter"],
     "D2": ["max_cc", "dead_code"],
-    "D3": ["diff_coverage", "mutation_score", "flaky_30d"],
+    "D3": ["diff_coverage", "mutation_score"],
     "D4": ["pr_p50", "pr_p95", "single_dependabot_pr", "build_once_digest"],
     "D5": ["pinned_actions", "zizmor_high", "codeql_open_high", "sbom_attested"],
     "D6": ["ttfe_p95_stubbed", "error_rate", "rss_growth", "answer_cost_p95"],
@@ -145,6 +145,9 @@ def collect(artifacts: Path, root: Path = Path(".")) -> dict:
     mutation = read_json(artifacts / "mutation.json")
     score = mutation.get("score") if isinstance(mutation, dict) else None
     m["mutation.score"] = metric(score, "artifacts/mutation.json (placeholder)")
+    flaky = read_json(artifacts / "flaky.json")
+    flaky_count = flaky.get("flaky") if isinstance(flaky, dict) else None
+    m["tests.flaky_30d"] = metric(flaky_count, "artifacts/flaky.json")
     sizes = read_json(artifacts / "image-sizes.json")
     sizes = sizes if isinstance(sizes, dict) else {}
     for name in ("api", "worker"):
@@ -193,6 +196,7 @@ def collect(artifacts: Path, root: Path = Path(".")) -> dict:
                 lambda v: v >= BRANCH_FLOOR,
                 f">= {BRANCH_FLOOR}",
             ),
+            criterion("D3", "flaky_30d", val("tests.flaky_30d"), lambda v: v == 0, "== 0"),
             criterion(
                 "D6",
                 "image_within_ratchet",
