@@ -51,11 +51,10 @@ def test_legacy_profile_is_rejected_before_query_embedding_or_starter_use(operat
 
     index = KnowledgeIndex(connection, None, Embeddings())
 
-    def call():
+    def call() -> object:
         if operation == "candidates":
-            asyncio.run(index.candidates("Question"))
-        else:
-            index.starter_prompts("en")
+            return asyncio.run(index.candidates("Question"))
+        return index.starter_prompts("en")
 
     with pytest.raises(RejectedError, match="knowledge_updating"):
         call()
@@ -152,7 +151,8 @@ def test_retrieval_preserves_locale_isolation_and_citations_after_the_move(prefi
             )
 
     sources = asyncio.run(PublicRetrieval(Index()).search("What is Filomena?", "en"))
-    assert sources and all(source.path == f"{prefix}/en/projects.ts" for source in sources)
+    assert sources
+    assert all(source.path == f"{prefix}/en/projects.ts" for source in sources)
     assert all(f"/{commit}/{prefix}/en/projects.ts#L" in source.url for source in sources)
 
 
@@ -206,4 +206,5 @@ def test_professional_technical_and_goal_anchors_keep_priority_in_both_layouts(
             )
 
     evidence = asyncio.run(PublicRetrieval(Index()).search(question, "en"))
-    assert evidence and evidence[0].path == f"{prefix}/en/projects.ts"
+    assert evidence
+    assert evidence[0].path == f"{prefix}/en/projects.ts"

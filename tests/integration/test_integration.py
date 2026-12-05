@@ -58,8 +58,11 @@ def test_same_origin_embed_contract_needs_no_parent_api_permission(client_factor
     assert response.status_code == 200
     cookie = response.headers["set-cookie"]
     assert cookie.startswith("__Host-assistant_session=")
-    assert "Secure" in cookie and "HttpOnly" in cookie and "SameSite=lax" in cookie
-    assert "Domain=" not in cookie and "Path=/" in cookie
+    assert "Secure" in cookie
+    assert "HttpOnly" in cookie
+    assert "SameSite=lax" in cookie
+    assert "Domain=" not in cookie
+    assert "Path=/" in cookie
     csrf = response.json()["csrf_token"]
     assert (
         client.post("/api/v1/conversations", headers={"Origin": origin}, json={}).status_code == 403
@@ -169,7 +172,8 @@ def test_sessions_stream_idempotency_and_ownership(client_factory):
             "SELECT input_tokens,output_tokens,actual_usd FROM spend_ledger WHERE run_id=%s",
             (sent.headers["x-run-id"],),
         ).fetchone()
-    assert usage["input_tokens"] == 1000 and usage["output_tokens"] == 500
+    assert usage["input_tokens"] == 1000
+    assert usage["output_tokens"] == 500
     assert usage["actual_usd"] == Decimal("0.000350")
     with pytest.raises(BudgetExhaustedError):
         reserve(str(uuid4()), Decimal("10.01"))
@@ -230,7 +234,8 @@ def test_real_vector_and_graph():
         ).fetchone()["n"]
     assert count > 0
     rows, commits = retrieve("What is Filomena?")
-    assert len(rows) > 0 and len(commits[0]) == 40
+    assert len(rows) > 0
+    assert len(commits[0]) == 40
     unsupported, _ = retrieve("quasar xylophone")
     assert unsupported == []
     driver = GraphDatabase.driver(
@@ -608,7 +613,8 @@ def test_atomic_run_slot_and_abuse_limits(client_factory):
         headers={**auth, "Idempotency-Key": str(uuid4())},
         json={"content": "test"},
     )
-    assert limited.status_code == 429 and limited.json()["code"] == "history_limit"
+    assert limited.status_code == 429
+    assert limited.json()["code"] == "history_limit"
     other = client.post("/api/v1/conversations", headers=auth, json={}).json()["id"]
     with connect() as conn:
         conn.execute(
@@ -620,7 +626,8 @@ def test_atomic_run_slot_and_abuse_limits(client_factory):
         headers={**auth, "Idempotency-Key": str(uuid4())},
         json={"content": "test"},
     )
-    assert limited.status_code == 429 and limited.json()["code"] == "rate_limited"
+    assert limited.status_code == 429
+    assert limited.json()["code"] == "rate_limited"
     assert client.delete("/api/v1/session", headers=auth).status_code == 204
 
 
@@ -775,9 +782,11 @@ def test_embedding_ledger_shares_atomic_monthly_limit():
                 "SELECT kind,actual_usd,run_id,input_tokens,output_tokens FROM spend_ledger WHERE id=%s",
                 (identifiers[0],),
             ).fetchone()
-        assert row["kind"] == "embedding_index" and row["run_id"] is None
+        assert row["kind"] == "embedding_index"
+        assert row["run_id"] is None
         assert row["actual_usd"] == Decimal("0.000002")
-        assert row["input_tokens"] == 100 and row["output_tokens"] == 0
+        assert row["input_tokens"] == 100
+        assert row["output_tokens"] == 0
     finally:
         with connect() as conn:
             conn.execute("DELETE FROM spend_ledger WHERE id=ANY(%s)", (identifiers,))
@@ -1012,7 +1021,8 @@ def test_private_operations_persist_survive_deletion_and_match_contract(client_f
         assert time.monotonic() < deadline
         time.sleep(0.02)
     trace = data.traces[0]
-    assert trace.outcome == "completed" and trace.duration_ms > 0
+    assert trace.outcome == "completed"
+    assert trace.duration_ms > 0
     assert data.executions.completed >= 1
     assert data.executions.first_token_p50_ms is not None
     assert any(stage.name == "generation" for stage in trace.stages)
@@ -1115,11 +1125,9 @@ def test_feedback_summary_tracks_rating_replacement_and_owned_deletion(client_fa
             current = response.json()
             assert current["up"] == before["up"] + int(rating == "up")
             assert current["down"] == before["down"] + int(rating == "down")
-            assert (
-                cid not in response.text
-                and mid not in response.text
-                and "Filomena" not in response.text
-            )
+            assert cid not in response.text
+            assert mid not in response.text
+            assert "Filomena" not in response.text
         assert client.delete(f"/api/v1/conversations/{cid}", headers=auth).status_code == 204
         after = client.get("/internal/ops/v1/feedback", headers=private).json()
         assert (after["up"], after["down"]) == (before["up"], before["down"])

@@ -80,7 +80,8 @@ def test_every_dockerfile_and_compose_directory_is_covered():
 
     dockerfiles = found("Dockerfile") | found("Dockerfile.*")
     dockerfiles = {d for d in dockerfiles if d != "/infra"}
-    assert dockerfiles and dockerfiles <= by_eco["docker"]
+    assert dockerfiles
+    assert dockerfiles <= by_eco["docker"]
     # Dependabot's docker-compose fetcher only reads files matching this pattern; none
     # exists today, so the ecosystem is absent (ADR019). Adding one requires an entry.
     parseable = re.compile(r"(docker-)?compose(-[\w]+)?(?>\.[\w-]+)?\.ya?ml", re.IGNORECASE)

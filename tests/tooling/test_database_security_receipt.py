@@ -264,12 +264,14 @@ def test_vendor_assessment_is_explicit_and_cannot_be_softened():
     workflow = yaml.safe_load(Path(".github/workflows/ci.yml").read_text())
     triggers = workflow.get("on", workflow.get(True))
     option = triggers["workflow_dispatch"]["inputs"]["verify_vendor_image"]
-    assert option["type"] == "boolean" and option["default"] is False
+    assert option["type"] == "boolean"
+    assert option["default"] is False
     steps = workflow["jobs"]["container"]["steps"]
     deep = next(step for step in steps if "Deep-scan" in step.get("name", ""))
     assert deep["if"] == "github.event_name == 'workflow_dispatch' && inputs.verify_vendor_image"
     assert not deep.get("continue-on-error", False)
-    assert "--ignorefile" in deep["run"] and "--list-all-pkgs" in deep["run"]
+    assert "--ignorefile" in deep["run"]
+    assert "--list-all-pkgs" in deep["run"]
     assert "scripts.database_security_receipt" in deep["run"]
     selected = json.loads(Path("deploy/neo4j-image.json").read_text())
     compose = yaml.safe_load(Path("infra/compose/local.yaml").read_text())

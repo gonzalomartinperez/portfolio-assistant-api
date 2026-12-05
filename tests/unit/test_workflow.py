@@ -206,10 +206,12 @@ def test_shutdown_drains_interruption_write_after_request_task_is_cancelled():
             await close
         drain = asyncio.create_task(service.drain_cleanup())
         await asyncio.sleep(0)
-        assert not drain.done() and not store.interrupted
+        assert not drain.done()
+        assert not store.interrupted
         release.set()
         await asyncio.wait_for(drain, 1)
-        assert store.interrupted and store.answer is None
+        assert store.interrupted
+        assert store.answer is None
         await service.drain_cleanup()
 
     asyncio.run(run())
@@ -230,7 +232,8 @@ def test_shutdown_interrupts_active_run_before_nested_generator_cleanup():
         request = asyncio.create_task(anext(stream))
         await asyncio.sleep(0)
         await service.drain_cleanup()
-        assert store.interrupted and store.answer is None
+        assert store.interrupted
+        assert store.answer is None
         request.cancel()
         with pytest.raises(asyncio.CancelledError):
             await request
@@ -268,7 +271,9 @@ def test_output_limit_closes_provider_and_unknown_usage_is_not_refunded():
                 AnswerCommand("id", "q", "en"), (SOURCE,), provider, accounting, 3
             ):
                 pass
-        assert provider.closed and accounting.reserved and not accounting.settled
+        assert provider.closed
+        assert accounting.reserved
+        assert not accounting.settled
 
     asyncio.run(run())
 

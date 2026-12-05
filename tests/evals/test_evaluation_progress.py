@@ -1,7 +1,6 @@
 """Completed evaluations survive later failures without repeating generation."""
 
 import json
-import os
 import signal
 import stat
 import sys
@@ -115,7 +114,8 @@ def test_completed_sample_is_private_and_durable_before_cleanup_and_later_interr
     assert len(report["samples"]) == 1
     assert report["samples"][0]["answer"] == "Public fixture answer"
     assert "private-sentinel" not in output.read_text()
-    assert len(streams) == 2 and len(deletions) == 2
+    assert len(streams) == 2
+    assert len(deletions) == 2
     assert stat.S_IMODE(output.stat().st_mode) == 0o600
 
 
@@ -190,7 +190,7 @@ def test_progress_refuses_to_replace_a_foreign_report(monkeypatch, tmp_path):
     progress = evaluator.EvaluationProgress(output, {})
     foreign = tmp_path / "foreign.json"
     foreign.write_text("preserve")
-    os.replace(foreign, output)
+    foreign.replace(output)
     with pytest.raises(ValueError, match="ownership changed"):
         progress.start_case("first")
     assert output.read_text() == "preserve"

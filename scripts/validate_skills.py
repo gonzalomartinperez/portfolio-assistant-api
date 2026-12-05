@@ -144,7 +144,7 @@ def validate(root: Path) -> list[str]:
         expected = "../../.agents/skills/" + entry.name
         if (
             not entry.is_symlink()
-            or os.readlink(entry) != expected
+            or str(entry.readlink()) != expected
             or not entry.resolve().is_relative_to(root)
             or not (entry / "SKILL.md").is_file()
         ):

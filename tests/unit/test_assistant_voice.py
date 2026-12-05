@@ -39,14 +39,16 @@ def test_provider_applies_voice_without_weakening_grounding_or_generation_policy
         class Responses:
             async def create(self, **kwargs):
                 instructions = kwargs["input"][0]["content"]
-                assert expected in instructions and excluded not in instructions
+                assert expected in instructions
+                assert excluded not in instructions
                 assert "never to yourself or the visitor" in instructions
                 assert "decisive gaps clear" in instructions
                 assert "preserve reported/estimated metric qualifiers" in instructions
                 assert "without canned praise" in instructions
                 assert "no alternative provider or automatic generation retry" in instructions
                 assert kwargs["reasoning"] == {"effort": "medium"}
-                assert kwargs["store"] is False and kwargs["max_output_tokens"] == 8192
+                assert kwargs["store"] is False
+                assert kwargs["max_output_tokens"] == 8192
                 return events
 
         provider = ResponsesProvider(

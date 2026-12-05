@@ -115,7 +115,8 @@ def test_cleanup_of_absent_resource_is_idempotent(monkeypatch):
 
     monkeypatch.setattr(fixture, "docker", command)
     fixture.remove_owned("container", "owned-name", "expected")
-    assert len(calls) == 1 and calls[0][1] == "ls"
+    assert len(calls) == 1
+    assert calls[0][1] == "ls"
 
 
 def test_alpine_fixture_uses_uid70_private_socket_and_owned_volume(monkeypatch):
@@ -140,7 +141,8 @@ def test_alpine_fixture_uses_uid70_private_socket_and_owned_volume(monkeypatch):
     creation = next(args for args in calls if args[0] == "create")
     assert creation[creation.index("--user") + 1] == "70:70"
     assert "/var/run/postgresql:rw,nosuid,nodev,uid=70,gid=70,mode=3775,size=8m" in creation
-    assert "--read-only" in creation and "no-new-privileges" in creation
+    assert "--read-only" in creation
+    assert "no-new-privileges" in creation
     mount = creation[creation.index("--mount") + 1]
     assert mount.startswith("type=volume,src=portfolio-project-pg-")
     assert mount.endswith(",dst=/var/lib/postgresql")

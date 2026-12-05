@@ -1,6 +1,7 @@
 """Citation mapping, SSE framing, language policy, chunking and parser fuzzing."""
 
 import asyncio
+import contextlib
 import json
 import re
 from dataclasses import dataclass, replace
@@ -131,7 +132,8 @@ def test_stream_frames_use_the_closed_event_set_with_one_terminal(deltas, termin
     assert [body["sequence"] for body in parsed] == list(range(len(parsed)))
     kinds = [body["type"] for body in parsed]
     assert sum(kind in TERMINAL for kind in kinds) == 1
-    assert kinds[-1] == terminal and kinds[0] == "run.started"
+    assert kinds[-1] == terminal
+    assert kinds[0] == "run.started"
 
 
 @given(st.text(max_size=20).filter(lambda name: name not in EVENT_NAMES))
@@ -251,10 +253,9 @@ def test_projection_validator_rejects_arbitrary_json_deterministically(value):
 
 @given(st.text(max_size=300))
 def test_projection_spans_only_fail_with_value_errors(content):
-    try:
+    # ValueError includes JSONDecodeError; IndexError is an unclosed array
+    with contextlib.suppress(ValueError, IndexError):
         list(projection_spans(content))
-    except ValueError, IndexError:
-        pass  # ValueError includes JSONDecodeError; IndexError is an unclosed array
 
 
 @given(st.binary(max_size=400))

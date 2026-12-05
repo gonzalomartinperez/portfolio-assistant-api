@@ -109,8 +109,11 @@ def test_production_cookie_and_error_redaction(capsys):
     response = client.post("/api/v1/session", headers=headers, json={})
     cookie = response.headers["set-cookie"]
     assert "__Host-assistant_session=" in cookie
-    assert "HttpOnly" in cookie and "Secure" in cookie and "SameSite=lax" in cookie
-    assert "Domain=" not in cookie and "Path=/" in cookie
+    assert "HttpOnly" in cookie
+    assert "Secure" in cookie
+    assert "SameSite=lax" in cookie
+    assert "Domain=" not in cookie
+    assert "Path=/" in cookie
     service.broken = True
     failed = client.post("/api/v1/session", headers=headers, json={})
     assert failed.status_code == 503

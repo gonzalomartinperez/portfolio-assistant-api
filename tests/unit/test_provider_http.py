@@ -66,11 +66,10 @@ def test_constructor_failure_closes_unclaimed_transport(monkeypatch, asynchronou
 def test_missing_explicit_key_never_falls_back_to_environment(monkeypatch, asynchronous, key):
     monkeypatch.setenv("OPENAI_API_KEY", "environment-key-must-not-be-used")
 
-    def create():
+    def create() -> object:
         if asynchronous:
-            asyncio.run(provider_http.create_async_client(api_key=key))
-        else:
-            provider_http.create_sync_client(api_key=key)
+            return asyncio.run(provider_http.create_async_client(api_key=key))
+        return provider_http.create_sync_client(api_key=key)
 
     with pytest.raises(ValueError, match="provider API key is required"):
         create()
@@ -90,7 +89,8 @@ def test_redirect_never_forwards_request_body(monkeypatch, status, asynchronous)
             assert kwargs["verify"] is True
             assert kwargs["trust_env"] is False
             assert kwargs["follow_redirects"] is False
-            assert "limits" not in kwargs and "http2" not in kwargs
+            assert "limits" not in kwargs
+            assert "http2" not in kwargs
             return native(transport=httpx2.MockTransport(handle), **kwargs)
 
         return construct

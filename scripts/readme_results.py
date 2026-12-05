@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true", help="update the README block")
     mode.add_argument("--check", action="store_true", help="exit 1 when the block drifted")
-    parser.add_argument("--root", type=Path, default=Path("."))
+    parser.add_argument("--root", type=Path, default=Path())
     parser.add_argument("--readme", type=Path, default=None)
     parser.add_argument("--scorecard", type=Path, default=None)
     args = parser.parse_args(argv)

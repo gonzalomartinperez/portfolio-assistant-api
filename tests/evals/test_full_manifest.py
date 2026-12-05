@@ -260,13 +260,17 @@ def test_families_cover_the_legacy_bank(items: list[Item], holdout: list[Item]):
     dropped = {e["dropped"] for e in selection["dropped_families"]}
     development = {i.provenance.split(":")[2] for i in items if part(i) == "intent_family"}
     sealed = {i.provenance.split(":")[2] for i in holdout if part(i) == "intent_family"}
-    assert len(dropped) == 4 and len(development) == 76 and len(sealed) == 20
+    assert len(dropped) == 4
+    assert len(development) == 76
+    assert len(sealed) == 20
     assert development | sealed | dropped == legacy
-    assert not (development & sealed) and not (development | sealed) & dropped
+    assert not (development & sealed)
+    assert not (development | sealed) & dropped
     # Every development family has 2 locales x 2 phrasings; sealed ones the same.
     for group, size in ((items, 76), (holdout, 20)):
         rows = Counter(i.provenance for i in group if part(i) == "intent_family")
-        assert len(rows) == size and set(rows.values()) == {4}
+        assert len(rows) == size
+        assert set(rows.values()) == {4}
 
 
 def _spec(**families: dict[str, object]) -> dict[str, object]:
@@ -388,10 +392,10 @@ def test_no_scanned_file_contains_a_sealed_question(holdout: list[Item]):
 def test_scan_roots_cover_the_prompt_and_rule_locations():
     names = {p.name for p in _scannable(ROOT)}
     assert {"AGENTS.md", "CLAUDE.md", "workflow.py", "distill_full.py"} <= names
-    assert "golden.jsonl" in names and "file-moves.md" in names
-    assert (ROOT / "src/portfolio_assistant" / "ai").is_dir() and (
-        ROOT / "src/portfolio_assistant" / "domain"
-    ).is_dir()
+    assert "golden.jsonl" in names
+    assert "file-moves.md" in names
+    assert (ROOT / "src/portfolio_assistant" / "ai").is_dir()
+    assert (ROOT / "src/portfolio_assistant" / "domain").is_dir()
 
 
 def test_the_scan_detects_a_planted_id():
@@ -452,7 +456,8 @@ def test_a_sealed_report_hides_small_cells_and_the_holdout_tier_must_be_sealed()
     report = build_report(outcomes, tier="holdout", run_id="r3", sealed=True)
     strata = report["by_stratum"]
     assert isinstance(strata, dict)
-    assert "suppressed" in strata["small"] and strata["big"]["total"] == 6
+    assert "suppressed" in strata["small"]
+    assert strata["big"]["total"] == 6
     assert "small" not in report["failing_counts_by_stratum"]  # type: ignore[operator]
     assert "probe-" not in json.dumps(report)
     with pytest.raises(ValueError, match=r"the holdout tier must be reported with sealed=True"):
@@ -463,4 +468,5 @@ def test_sealed_items_have_a_redacted_repr(holdout: list[Item]):
     first = holdout[0]
     assert isinstance(first, SealedItem)
     text = repr(first) + str(first) + repr(holdout[:3])
-    assert first.turns[0].text not in text and first.id not in text
+    assert first.turns[0].text not in text
+    assert first.id not in text
