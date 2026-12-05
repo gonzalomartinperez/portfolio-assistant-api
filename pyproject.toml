@@ -237,6 +237,7 @@ tests_dir = [
     "tests/unit/test_retrieval_rules.py",
     "tests/unit/test_assistant_voice.py",
     "tests/unit/test_runtime_compatibility.py",
+    "tests/unit/test_evidence_keywords.py",
     "tests/property/test_domain_properties.py",
     "tests/property/test_application_properties.py",
     "tests/property/test_conversation_lifecycle.py",
