@@ -57,7 +57,7 @@ def test_edited_prompt_without_lock_update_fails(tmp_path):
     root = copy_prompts(tmp_path)
     path = root / "voice.en.md"
     path.write_text(path.read_text() + "Extra instruction.\n")
-    with pytest.raises(PromptError, match="without a prompts.lock update"):
+    with pytest.raises(PromptError, match=r"without a prompts\.lock update"):
         load_prompts(root)
 
 

@@ -53,7 +53,10 @@ class PrivateSession(requests.Session):
     """HTTP session for the private OTLP endpoint that never follows redirects."""
 
     def request(  # type: ignore[override]  # requests declares many keyword parameters; kwargs are forwarded unchanged
-        self, method: str, url: str | bytes, **kwargs: Any
+        self,
+        method: str,
+        url: str | bytes,
+        **kwargs: Any,  # noqa: ANN401, RUF100 - kwargs forwarded unchanged to requests
     ) -> requests.Response:
         """Send a request with redirects disabled."""
         kwargs["allow_redirects"] = False

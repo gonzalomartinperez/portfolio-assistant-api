@@ -21,8 +21,8 @@
     },
     "static.ruff_backlog_total": {
       "direction": "lower",
-      "value": 183,
-      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-final",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.E": {
@@ -75,14 +75,14 @@
     },
     "static.ruff_backlog.RUF": {
       "direction": "lower",
-      "value": 21,
-      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-final",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.PERF": {
       "direction": "lower",
-      "value": 1,
-      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-final",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.PIE": {
@@ -93,50 +93,50 @@
     },
     "static.ruff_backlog.PT": {
       "direction": "lower",
-      "value": 1,
-      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-final",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.PTH": {
       "direction": "lower",
-      "value": 1,
-      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-ruff-1",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.TC": {
       "direction": "lower",
-      "value": 1,
-      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-final",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.ASYNC": {
       "direction": "lower",
-      "value": 1,
-      "source": "2026-11-14 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M3-4",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.S": {
       "direction": "lower",
-      "value": 95,
-      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-final",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.T20": {
       "direction": "lower",
-      "value": 6,
-      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-final",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.TRY": {
       "direction": "lower",
-      "value": 9,
-      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-final",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.ARG": {
       "direction": "lower",
-      "value": 27,
-      "source": "2026-11-14 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M3-4",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.FAST": {
@@ -159,14 +159,14 @@
     },
     "static.ruff_backlog.DTZ": {
       "direction": "lower",
-      "value": 6,
-      "source": "2026-11-14 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M3-4",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.ERA": {
       "direction": "lower",
-      "value": 1,
-      "source": "2026-11-14 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M3-4",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     },
     "static.ruff_backlog.FURB": {
@@ -195,8 +195,8 @@
     },
     "static.ruff_backlog.ANN": {
       "direction": "lower",
-      "value": 13,
-      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-final",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-close-out: 0 findings, full target ruleset enforced in CI",
       "required": true
     }
   }

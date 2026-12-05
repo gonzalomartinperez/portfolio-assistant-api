@@ -91,7 +91,7 @@ def verify_registry(expected: dict[str, str]) -> None:
             "https://registry-1.docker.io/v2/library/neo4j/manifests/" + digest,
             headers=headers,
         )
-        with urllib.request.urlopen(request, timeout=15) as response:
+        with urllib.request.urlopen(request, timeout=15) as response:  # noqa: S310, RUF100 - https URL built from the fixed registry prefix and a regex-checked digest
             body = response.read(131073)
         if not isinstance(body, bytes) or len(body) > 131072:
             raise ValueError("registry manifest limit")

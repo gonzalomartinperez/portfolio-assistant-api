@@ -32,7 +32,7 @@ def main() -> None:
     ) -> http.client.HTTPResponse:
         data = json.dumps(body).encode() if body is not None else None
         return client.open(
-            urllib.request.Request(
+            urllib.request.Request(  # noqa: S310, RUF100 - main() rejects any origin that is not https
                 origin + path,
                 data=data,
                 method=method,

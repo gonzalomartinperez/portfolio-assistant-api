@@ -63,7 +63,7 @@ def evaluate(
     baseline: dict,
     today: date,
     *,
-    warn: bool = False,
+    warn: bool = False,  # noqa: ARG001, RUF100 - CLI flag kept for workflow compatibility
     enforce: bool = False,
     changed: bool = False,
 ) -> tuple[list[str], bool]:
@@ -146,7 +146,7 @@ def main() -> int:
         messages, failed = evaluate(
             parse_results(args.results.read_text()),
             json.loads(args.baseline.read_text()),
-            date.today(),
+            date.today(),  # noqa: DTZ011, RUF100 - the baseline expiry is a local calendar date
             warn=args.warn,
             enforce=args.enforce,
             changed=args.changed,

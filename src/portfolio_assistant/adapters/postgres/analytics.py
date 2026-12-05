@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from portfolio_assistant.domain.analytics_report import AnalyticsQuery, ProductReport
 
 
-def prune_product_counts(conn: Any) -> None:
+def prune_product_counts(conn: Any) -> None:  # noqa: ANN401, RUF100 - psycopg connection duck type
     """Delete expired event, daily and interaction counts."""
     conn.execute("DELETE FROM product_event_counts WHERE day < (now() AT TIME ZONE 'UTC')::date-6")
     for table in ("product_daily_counts", "product_interaction_counts"):

@@ -16,7 +16,7 @@ from tests.support import ROOT
 from tests.support_app import ORIGIN, build_app, pin_env
 
 EVIL = {"Origin": "https://evil.example"}
-# kind: public | bootstrap | event | read | object_read | write | object_write
+# Route kinds: public, bootstrap, event, read, object_read, write, object_write.
 KINDS = {
     "healthLive": "public",
     "healthReady": "public",

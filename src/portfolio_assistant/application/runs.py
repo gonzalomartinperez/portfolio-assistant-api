@@ -275,7 +275,7 @@ class RunService:
                 )
                 try:
                     self.observer.record(execution)
-                except Exception:  # noqa: BLE001 - Observational failures must not change a paid run or expose adapter errors.
+                except Exception:  # noqa: BLE001, RUF100 - Observational failures must not change a paid run or expose adapter errors.
                     logging.getLogger("portfolio_assistant").warning(
                         '{"operation":"observability","status":"record_dropped"}'
                     )
@@ -336,7 +336,7 @@ class RunService:
                 return
             yield completed
             yield RunEvent("run.completed", {"state": "completed"})
-        except Exception as error:  # noqa: BLE001 - Public stream fault boundary: preserve a terminal event without exposing internals.
+        except Exception as error:  # noqa: BLE001, RUF100 - Public stream fault boundary: preserve a terminal event without exposing internals.
             yield await self._failure_event(run_id, error)
         finally:
             # The cleanup task survives cancellation from an ASGI task-group scope.

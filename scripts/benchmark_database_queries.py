@@ -178,7 +178,7 @@ def benchmark(config: Settings, output: Path) -> None:
             "spend_ledger",
             "operational_executions",
         ):
-            if connection.execute(f"SELECT EXISTS(SELECT 1 FROM {table}) AS populated").fetchone()[
+            if connection.execute(f"SELECT EXISTS(SELECT 1 FROM {table}) AS populated").fetchone()[  # noqa: S608, RUF100 - table comes from a hard-coded tuple
                 "populated"
             ]:
                 raise ValueError("benchmark requires a fresh disposable database")

@@ -101,8 +101,8 @@ def prepare_graph(
 
 def git(repo: Path, *args: str) -> bytes:
     """Run git on a repository with a scrubbed environment and return its stdout."""
-    return subprocess.check_output(
-        ["git", "-C", str(repo), *args],
+    return subprocess.check_output(  # noqa: S603, RUF100 - fixed argv, no shell; repo is a validated local path
+        ["git", "-C", str(repo), *args],  # noqa: S607, RUF100 - git is resolved on a scrubbed PATH (os.defpath)
         timeout=30,
         env={
             "PATH": os.defpath,

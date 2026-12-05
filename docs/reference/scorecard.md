@@ -14,7 +14,7 @@ uv run python -m scorecard check --current artifacts/scorecard.json --ratchets s
 uv run python -m scorecard tighten --current artifacts/scorecard.json --ratchets scorecard/ratchets
 ```
 
-Inputs in `artifacts/` (each optional): `ruff.json` (`ruff check --output-format json`), `mypy.txt`, `mypy-strict-app.txt` (`mypy --strict src`, the M3-5 typing ratchet), `ruff-backlog.json` (`python -m scripts.ruff_backlog`: findings of the full standards.md ruleset by family; each family ratchets down to zero and then moves into `extend-select`),
+Inputs in `artifacts/` (each optional): `ruff.json` (`ruff check --output-format json`), `mypy.txt`, `mypy-strict-app.txt` (`mypy --strict src`, the M3-5 typing ratchet), `ruff-backlog.json` (`python -m scripts.ruff_backlog`: findings of the full standards.md ruleset by family; every family is at zero and the same ruleset is enforced by `extend-select`, so the backlog ceilings only guard against drift),
 `unit.xml` and `integration.xml` (junit), `coverage.xml`, `mutation.json` (`{"score": 0.0}` placeholder),
 `image-sizes.json` (`{"api_bytes": 0, "worker_bytes": 0}`), `golden.json` (`{"passed": 0, "total": 0}`).
 Judged axes come from the latest `docs/evidence/scores/<date>.md`, else `not yet scored`.
@@ -52,4 +52,4 @@ needs a deliberate ratchet edit in the same PR. Loosening a ratchet needs an ADR
 offline suite, collects, uploads `scorecard.json` as the `scorecard` artifact (30 days; numbers only, in line
 with the artifact privacy boundary in [ci.md](ci.md)) and fails the job on a regression.
 
-Follow-up: add `scorecard` to the global ruff paths and mypy files (justfile, `ci.yml`, AGENTS.md, README, CONTRIBUTING) in one consistent change.
+`scorecard` is part of the global ruff paths (justfile, `ci.yml`, AGENTS.md, CONTRIBUTING); adding it to the mypy files is still a follow-up.

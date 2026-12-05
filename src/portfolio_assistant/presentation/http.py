@@ -104,7 +104,7 @@ def ready(request: Request) -> dict[str, str]:
     """Readiness probe kept from v1: database schema, active corpus and graph. Prefer `/readyz`."""
     try:
         request.app.state.ready()
-    except Exception:  # noqa: BLE001 - Readiness aggregates dependencies and deliberately exposes only availability.
+    except Exception:  # noqa: BLE001, RUF100 - Readiness aggregates dependencies and deliberately exposes only availability.
         fail("dependency_unavailable", 503)
     else:
         return {"status": "ok"}
@@ -131,7 +131,7 @@ def readyz(request: Request) -> dict[str, str]:
     """Readiness: dependencies answer; `schema_version` is the newest applied migration prefix."""
     try:
         schema = request.app.state.ready()
-    except Exception:  # noqa: BLE001 - Readiness aggregates dependencies and deliberately exposes only availability.
+    except Exception:  # noqa: BLE001, RUF100 - Readiness aggregates dependencies and deliberately exposes only availability.
         fail("dependency_unavailable", 503)
     return {"status": "ok", "version": revision(request), "schema_version": schema}
 

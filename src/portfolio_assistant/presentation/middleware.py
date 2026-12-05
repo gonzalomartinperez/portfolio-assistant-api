@@ -75,7 +75,7 @@ def install(app: FastAPI, origins: Collection[str]) -> None:
         return response
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    async def validation_error(request: Request, _exc: RequestValidationError) -> JSONResponse:
         return error(request, "invalid_request", 422)
 
     @app.middleware("http")
@@ -91,7 +91,7 @@ def install(app: FastAPI, origins: Collection[str]) -> None:
         else:
             try:
                 response = await call_next(request)
-            except Exception:  # noqa: BLE001 - Public HTTP fault boundary: translate unexpected failures without leaking details.
+            except Exception:  # noqa: BLE001, RUF100 - Public HTTP fault boundary: translate unexpected failures without leaking details.
                 response = error(request, "dependency_unavailable", 503)
         if request.url.path.startswith(("/api/", "/internal/")):
             response.headers["Cache-Control"] = "no-store, no-transform"
