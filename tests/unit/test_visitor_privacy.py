@@ -39,6 +39,13 @@ from tests.support import FixedClock
             "Explain PostgreSQL 18.6 and Python 3.14.8.",
             "Explain PostgreSQL 18.6 and Python 3.14.8.",
         ),
+        ("-a@b.co", "(email)"),
+        ("(.@0.AA)", "((…))"),
+        ("éuser@example.com", "é(email)"),
+        ("日本a@b.com", "日本(email)"),
+        ("_u@x.com", "(email)"),
+        # Pins current behavior: a local part over 64 characters is not matched at all.
+        ("a" * 70 + "@example.com", "a" * 70 + "@example.com"),
     ],
 )
 def test_common_identifiers_minimize_idempotently_without_increasing_bounds(text, expected):

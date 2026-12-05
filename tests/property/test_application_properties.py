@@ -278,13 +278,6 @@ def test_planted_tokens_are_detected_when_delimited(prefix, token, suffix):
     assert matches(prefix + b" " + token + b" " + suffix)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        'openai_token ends with \\b, so a key whose last character is "-" '
-        'is not detected: matches(b"sk-" + b"-" * 32) == []'
-    ),
-)
 @given(st.integers(32, 48))
 def test_openai_style_tokens_ending_in_a_hyphen_are_detected(length):
     assert matches(b" sk-" + b"-" * length + b" ")
