@@ -30,6 +30,7 @@ def latest_snapshot(root: Path) -> Path:
 
 
 def read_json(path: Path):
+    """Return the parsed JSON file, or None when it is unreadable or invalid."""
     try:
         return json.loads(path.read_text())
     except OSError, ValueError:
@@ -45,10 +46,12 @@ def measured(scorecard: dict, key: str):
 
 
 def count(value) -> str:
+    """Format a number with thousands separators."""
     return f"{int(value):,}"
 
 
 def tests_result(scorecard: dict) -> str | None:
+    """Summarize unit test totals, failures and skips, or None when unmeasured."""
     total = measured(scorecard, "tests.unit.total")
     failures = measured(scorecard, "tests.unit.failures")
     skipped = measured(scorecard, "tests.unit.skipped")
@@ -59,6 +62,7 @@ def tests_result(scorecard: dict) -> str | None:
 
 
 def image_result(scorecard: dict) -> str | None:
+    """Summarize image sizes in MiB, or None when unmeasured."""
     api = measured(scorecard, "image.api_bytes")
     worker = measured(scorecard, "image.worker_bytes")
     if api is None or worker is None:
@@ -158,6 +162,7 @@ def render_table(scorecard: dict, root: Path, snapshot: str) -> str:
 
 
 def replace_block(readme: str, table: str) -> str:
+    """Replace the generated block of the README with the table."""
     start, end = readme.find(START), readme.find(END)
     if start < 0 or end < start:
         raise ValueError(f"README must contain {START} before {END}")
@@ -165,6 +170,7 @@ def replace_block(readme: str, table: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Write or check the generated README results block and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true", help="update the README block")

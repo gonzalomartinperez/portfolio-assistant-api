@@ -17,6 +17,7 @@ from portfolio_assistant.presentation.problems import CATALOG, document
 
 
 def artifacts():
+    """Return the contract artifacts keyed by file name."""
     return {
         "openapi.json": app.openapi(),
         "feedback.schema.json": FeedbackView.model_json_schema(),
@@ -51,6 +52,7 @@ def artifacts():
 
 
 def main():
+    """Write the contract artifacts and their checksum manifest next to this module."""
     schemas = artifacts()
     schemas["manifest.json"] = {
         "contract_version": "1",
