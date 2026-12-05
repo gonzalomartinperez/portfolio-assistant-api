@@ -24,6 +24,11 @@ All notable changes to this project are documented here. The format follows
 - OpenAPI operation descriptions and validated schema examples; the frontend handoff documents the v1.1
   consumer steps.
 
+### Changed
+
+- OpenAPI: every 422 documents the real `ErrorBody` problem body; the unused default `HTTPValidationError` and
+  `ValidationError` schemas are removed from `contracts/openapi.json` (the wire behavior is unchanged).
+
 ### Deprecated
 
 - The `python -m app.migrate`, `app.retention`, `app.knowledge_sync` and `app.knowledge_watch` commands; use the

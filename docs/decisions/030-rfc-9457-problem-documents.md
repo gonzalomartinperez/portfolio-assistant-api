@@ -43,9 +43,12 @@ hourly window (an upper bound), not the exact remaining time.
 
 The OpenAPI component keeps its v1 name `ErrorBody` so generated consumer types stay stable. Every
 documented 4xx and 5xx response keeps its `application/json` entry and gains `application/problem+json`
-(`document_problem_media`). The public analytics route keeps the stale FastAPI `HTTPValidationError` JSON
-entry for 422 until a contract phase, because changing it would be breaking for oasdiff; the actual body
-is the problem document. `info.version` becomes `1.1.0`; the SSE `schema_version` stays `1` and
+(`document_problem_media`). The public analytics route first kept the stale FastAPI `HTTPValidationError` JSON
+entry for 422, because changing it is breaking for oasdiff while the actual body was already the problem
+document. The contract phase has now happened (M6 close-out, `document_validation_errors`): every 422
+documents `ErrorBody` under both media types and the unused `HTTPValidationError` and `ValidationError`
+components are gone. No consumer referenced them (the generated web types never used the default schema),
+so the change carries the `contract-major` label for oasdiff and nothing else. `info.version` becomes `1.1.0`; the SSE `schema_version` stays `1` and
 in-stream `run.failed` codes are out of scope for problem documents.
 
 ## Consequences
