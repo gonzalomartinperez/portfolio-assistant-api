@@ -20,6 +20,7 @@ def matches(data: bytes) -> list[str]:
 
 
 def main():
+    """Scan git history and tracked files for secrets and report the findings."""
     objects = subprocess.check_output(["git", "rev-list", "--objects", "--all"]).splitlines()
     paths = {}
     for item in objects:

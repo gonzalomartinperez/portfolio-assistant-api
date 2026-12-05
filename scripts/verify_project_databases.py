@@ -37,16 +37,21 @@ from scripts.project_postgres_fixture import (
 
 
 class ImageConfiguration(BaseModel):
+    """Image configuration reported by docker."""
+
     user: str = Field(alias="User")
     labels: dict[str, str] = Field(alias="Labels")
 
 
 class FixtureImage(BaseModel):
+    """Fixture image metadata reported by docker."""
+
     identity: str = Field(alias="Id", pattern=r"^sha256:[a-f0-9]{64}$")
     configuration: ImageConfiguration = Field(alias="Config")
 
 
 def verify_image(target: ProjectPostgres, image: str) -> dict[str, object]:
+    """Verify the fixture image is the explicitly built local backoffice image."""
     if not re.fullmatch(r"portfolio-backoffice:[a-zA-Z0-9_.-]+", image):
         raise ValueError("expected an explicitly built local backoffice image")
     target.port()
@@ -170,6 +175,8 @@ def verify_image(target: ProjectPostgres, image: str) -> dict[str, object]:
 
 
 def revision(directory: Path) -> dict[str, str | bool]:
+    """Return the git revision of a directory."""
+
     def git(*arguments: str) -> str:
         return subprocess.run(
             ["git", "-C", str(directory), *arguments],
@@ -186,6 +193,7 @@ def revision(directory: Path) -> dict[str, str | bool]:
 
 
 def main() -> None:
+    """Verify the project databases on an authorized fixture and write the result."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backoffice-path", required=True, type=Path)
     parser.add_argument("--postgres-image", required=True)

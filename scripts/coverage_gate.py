@@ -40,6 +40,7 @@ CONDITION = re.compile(r"\((\d+)/(\d+)\)")
 
 
 def normalize(filename: str) -> str:
+    """Return a coverage filename as a repository-relative package path."""
     path = filename.replace("\\", "/").removeprefix("./")
     return (
         path if path.startswith("src/portfolio_assistant/") else f"src/portfolio_assistant/{path}"
@@ -63,6 +64,7 @@ def branch_counts(report: Path) -> dict[str, tuple[int, int]]:
 
 
 def measure(counts: dict[str, tuple[int, int]]) -> dict[str, float]:
+    """Return the coverage percentage of each configured group."""
     measured = {}
     for name, belongs in GROUPS.items():
         selected = [value for path, value in counts.items() if belongs(path)]
@@ -73,6 +75,7 @@ def measure(counts: dict[str, tuple[int, int]]) -> dict[str, float]:
 
 
 def evaluate(measured: dict[str, float], floors: dict[str, float]) -> list[str]:
+    """Return a failure message for each group below its floor or unknown."""
     failures = []
     for name, floor in floors.items():
         if name not in measured:
@@ -85,6 +88,7 @@ def evaluate(measured: dict[str, float], floors: dict[str, float]) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Measure branch coverage against the floors and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path, help="Cobertura coverage.xml")
     parser.add_argument("--floors", type=Path, default=FLOORS_PATH)

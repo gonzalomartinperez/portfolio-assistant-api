@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 def validate_postgres_recipe(source: str) -> None:
+    """Validate that the PostgreSQL image recipe is pinned and builds the vector extension."""
     stages = re.findall(r"^FROM (.+)$", source, re.MULTILINE)
     if (
         len(stages) != 2
@@ -36,6 +37,7 @@ def validate_postgres_recipe(source: str) -> None:
 
 
 def main():
+    """Validate the local compose configuration."""
     local = json.loads(
         subprocess.check_output(
             [

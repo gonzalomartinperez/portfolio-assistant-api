@@ -10,10 +10,12 @@ from scorecard.ratchet import check, format_table, tighten
 
 
 def load(path: Path) -> dict:
+    """Load a JSON file into a dictionary."""
     return json.loads(path.read_text())
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the scorecard command line (collect, check or tighten) and return the exit code."""
     parser = argparse.ArgumentParser(prog="python -m scorecard")
     sub = parser.add_subparsers(dest="command", required=True)
     c = sub.add_parser("collect", help="aggregate artifacts into scorecard.json")

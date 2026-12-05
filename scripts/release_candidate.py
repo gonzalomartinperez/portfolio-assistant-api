@@ -180,6 +180,7 @@ def _verify(
 
 
 def main() -> None:
+    """Verify a release candidate archive and record it in the output file."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--digest", required=True)

@@ -13,6 +13,8 @@ from scripts.image_security import evaluate
 
 
 class VendorReceipt(TypedDict):
+    """Evidence record for a scanned vendor image."""
+
     reference: str
     source_descriptor: dict[str, str]
     image_id: str
@@ -27,6 +29,7 @@ class VendorReceipt(TypedDict):
 
 
 def database_metadata(value: object) -> dict[str, object]:
+    """Validate and return the vulnerability database provenance."""
     if not isinstance(value, dict) or not isinstance(value.get("Version"), int):
         raise TypeError("missing database provenance")
     for key in ("UpdatedAt", "NextUpdate", "DownloadedAt"):
@@ -47,6 +50,7 @@ def database_metadata(value: object) -> dict[str, object]:
 
 
 def verify_manifest_chain(index_raw: bytes, manifest_raw: bytes, expected: dict[str, str]) -> None:
+    """Verify the vendor image index and manifest digests against the expected values."""
     index_digest = expected["reference"].split("@")[1]
     if (
         "sha256:" + hashlib.sha256(index_raw).hexdigest() != index_digest
@@ -65,6 +69,7 @@ def verify_manifest_chain(index_raw: bytes, manifest_raw: bytes, expected: dict[
 
 
 def verify_registry(expected: dict[str, str]) -> None:
+    """Verify the vendor image reference against the public registry metadata."""
     # Only official public Neo4j metadata; anonymous pull token never leaves this scope.
     with urllib.request.urlopen(
         "https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/neo4j:pull",
@@ -106,6 +111,7 @@ def receipt(
     scanner: dict[str, object],
     expected: dict[str, str] | None = None,
 ) -> VendorReceipt:
+    """Build a vendor image receipt from a scanner report."""
     summary = evaluate(raw, image_id)
     report = json.loads(raw)
     expected = (
@@ -209,6 +215,7 @@ def receipt(
 
 
 def main() -> None:
+    """Parse arguments and write the database security receipt."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--image-id-file", type=Path, required=True)
