@@ -40,8 +40,7 @@ profile is for local verification and does not check RSS growth.
 
 - The load run exercises routers, middleware and workflow, not PostgreSQL, Neo4j or a
   provider; it bounds API overhead, not end-to-end latency.
-- The local smoke run (5 users, 20 s) met every budget; the soak numbers are unverified
-  until the first nightly.
+- The local smoke run (5 users, 20 s) met every budget; the soak numbers are measured by the hosted nightly. Three recent hosted full-profile nightlies (2026-12-02 to 12-04) are seeded in `tests/load/reference.json`: ttfe p95 9 to 15 ms, gap p95 21 to 22 ms, no errors, RSS growth 6.5 to 6.8 percent, about 70,000 streams each, all far inside the budgets.
 
 ## Confirmation
 

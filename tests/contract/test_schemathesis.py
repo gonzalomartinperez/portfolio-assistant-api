@@ -11,8 +11,8 @@ Known gaps (tracked by name, narrow on purpose; every other check still runs):
 - `recordProductEvent` enforces cross-field rules that OpenAPI cannot express, so schema-valid bodies
   can get 422; only positive-data acceptance is skipped there.
 - Calls send `Accept: application/problem+json` (contract v1.1, ADR 030). The legacy
-  `application/json` 422 entry of `recordProductEvent` is the stale FastAPI `HTTPValidationError` schema
-  kept until a contract phase; test_problem_documents.py pins the `application/json` body instead.
+  `application/json` and `application/problem+json` 422 entries of `recordProductEvent` both document
+  `ErrorBody` (the stale FastAPI `HTTPValidationError` was removed); test_problem_documents.py pins the body.
 - Starlette answers an unsupported method with a partial `Allow` header on paths that declare several
   routes, so the `allow_header_conformance` check is skipped everywhere.
 """
