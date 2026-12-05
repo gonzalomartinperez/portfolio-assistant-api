@@ -108,14 +108,14 @@ PROFILE_NAMES = {
 }
 
 
-def as_list(value) -> list:
+def as_list(value: str | Iterable[object] | None) -> list:
     """Normalize a missing, single or iterable value to a list."""
     if value is None:
         return []
     return [value] if isinstance(value, str) else list(value)
 
 
-def gate_references(condition, key: str) -> bool:
+def gate_references(condition: object, key: str) -> bool:
     """Return whether a job condition gates on the classified job key."""
     expected = f"contains(fromJSON(needs.classify.outputs.jobs), '{key}')"
     return isinstance(condition, str) and condition.strip() in (
@@ -470,7 +470,7 @@ def standalone_errors(name: str, workflow: dict) -> list[str]:
     return errors
 
 
-def main():
+def main() -> None:
     """Validate the CI workflow profiles and exit non-zero on any error."""
     errors = profile_errors(
         yaml.safe_load(WORKFLOW_PATH.read_text()),

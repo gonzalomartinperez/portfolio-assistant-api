@@ -133,7 +133,7 @@ def remove_owned(kind: str, name: str, fixture: str) -> None:
 class ProjectPostgres:
     """Owned PostgreSQL fixture container hosting the project databases."""
 
-    def __init__(self, identity: str, fixture: str, passwords: dict[str, str]):
+    def __init__(self, identity: str, fixture: str, passwords: dict[str, str]) -> None:
         """Bind the fixture to its container identity, label and role passwords."""
         self.identity = identity
         self.fixture = fixture
@@ -363,7 +363,9 @@ def wait_for_postmaster(target: ProjectPostgres) -> None:
 
 
 @contextmanager
-def project_fixture(image: str, *, authorized: bool = False, delay_initialization: bool = False):
+def project_fixture(
+    image: str, *, authorized: bool = False, delay_initialization: bool = False
+) -> Iterator[ProjectPostgres]:
     """Provide an authorized, fixture-only PostgreSQL container and clean it up afterwards."""
     if not authorized:
         raise ValueError("explicit owned-fixture authorization is required")

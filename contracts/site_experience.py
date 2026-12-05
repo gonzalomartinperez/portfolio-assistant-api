@@ -96,7 +96,7 @@ class SiteExperience(BaseModel):
         return 1
 
     @model_validator(mode="after")
-    def dimensions(self):
+    def dimensions(self) -> Self:
         """Validate click cell coordinates and commerce-event fields for the event name."""
         if self.event_name == "public_click":
             if self.cell_x is None or self.cell_y is None:
@@ -142,7 +142,7 @@ class PortfolioExperience(SiteExperience):
     section_id: Region
 
     @model_validator(mode="after")
-    def reviewed_region(self):
+    def reviewed_region(self) -> Self:
         """Require the route and section to belong to a reviewed region."""
         for section, path in SECTION_ROUTES.items():
             expected = path if self.locale == "en" else "/es" + (path if path != "/" else "")

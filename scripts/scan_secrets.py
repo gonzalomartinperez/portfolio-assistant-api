@@ -19,7 +19,7 @@ def matches(data: bytes) -> list[str]:
     return [name for name, pattern in PATTERNS.items() if pattern.search(data)]
 
 
-def main():
+def main() -> None:
     """Scan git history and tracked files for secrets and report the findings."""
     objects = subprocess.check_output(["git", "rev-list", "--objects", "--all"]).splitlines()
     paths = {}

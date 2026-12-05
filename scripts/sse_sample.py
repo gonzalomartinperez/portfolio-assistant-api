@@ -48,7 +48,7 @@ SCRIPTS = {
 def request_for(script: list[tuple[str, dict[str, object]]]) -> SimpleNamespace:
     """Build a fake request whose run use case yields the scripted events."""
 
-    async def execute(*_args: object):
+    async def execute(*_args: object) -> AsyncIterator[SimpleNamespace]:
         for name, payload in script:
             yield SimpleNamespace(name=name, payload=payload)
 

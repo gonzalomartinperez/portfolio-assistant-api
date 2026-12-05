@@ -54,7 +54,7 @@ def metric(value: float | None, source: str) -> dict:
     return {"value": value, "status": "ok", "source": source}
 
 
-def read_json(path: Path):
+def read_json(path: Path) -> object:
     """Return the parsed JSON file, or None when it is unreadable or invalid."""
     try:
         return json.loads(path.read_text())

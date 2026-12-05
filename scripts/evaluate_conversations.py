@@ -99,7 +99,7 @@ def fixture_server() -> Iterator[str]:
                 raise RuntimeError("fixture server did not shut down")
 
 
-def main():
+def main() -> None:
     """Run the conversation scenarios and write the results."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)

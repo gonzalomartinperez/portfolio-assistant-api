@@ -29,7 +29,7 @@ def latest_snapshot(root: Path) -> Path:
     return snapshots[-1]
 
 
-def read_json(path: Path):
+def read_json(path: Path) -> object:
     """Return the parsed JSON file, or None when it is unreadable or invalid."""
     try:
         return json.loads(path.read_text())
@@ -45,7 +45,7 @@ def measured(scorecard: dict, key: str) -> int | float | None:
     return entry.get("value")
 
 
-def count(value) -> str:
+def count(value: float) -> str:
     """Format a number with thousands separators."""
     return f"{int(value):,}"
 

@@ -77,7 +77,7 @@ def openapi_breaking(base: Path, head: Path) -> subprocess.CompletedProcess:
     )
 
 
-def main(argv=None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     """Compare the base and head API contracts and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-sha", required=True)

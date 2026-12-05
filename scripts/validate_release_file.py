@@ -7,7 +7,7 @@ from pathlib import Path
 from scripts.release_manifest import manifest
 
 
-def main():
+def main() -> None:
     """Validate a release manifest file given on the command line."""
     data = json.loads(Path(sys.argv[1]).read_text())
     checked = manifest(
