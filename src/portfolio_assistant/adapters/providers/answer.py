@@ -82,6 +82,8 @@ def assemble_request(
 
 
 class FixtureProvider:
+    """Deterministic provider that streams a fixture excerpt answer."""
+
     async def stream(
         self,
         question: str,
@@ -90,6 +92,7 @@ class FixtureProvider:
         history: tuple[Turn, ...] = (),
         context: PresentationContext | None = None,
     ) -> AsyncGenerator[str | Usage]:
+        """Stream the fixture answer in 48-character chunks."""
         answer = fixture_message(retrieval_question(question, history), evidence, locale)
         for offset in range(0, len(answer), 48):
             yield answer[offset : offset + 48]
@@ -97,6 +100,8 @@ class FixtureProvider:
 
 
 class ResponsesProvider:
+    """Provider that streams answers from the OpenAI Responses API."""
+
     def __init__(
         self,
         client: AsyncOpenAI,
@@ -107,6 +112,7 @@ class ResponsesProvider:
         *,
         clock: Clock,
     ) -> None:
+        """Store the client, model and the optional language, web search and date hooks."""
         self.today = today if today is not None else (lambda: clock.now().date())
         self.client = client
         self.model = model

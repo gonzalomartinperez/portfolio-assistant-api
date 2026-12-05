@@ -54,6 +54,7 @@ class ReportCountry(StrictAggregate):
     @field_validator("country")
     @classmethod
     def reviewed_country(cls, value: str) -> str:
+        """Accept only reviewed country codes, "unknown" or "withheld"."""
         if value not in COUNTRIES and value not in ("unknown", "withheld"):
             raise ValueError("invalid_country_label")
         return value

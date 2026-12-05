@@ -15,12 +15,16 @@ if TYPE_CHECKING:
 
 
 class PublicSource(Protocol):
+    """Port that resolves the approved published revision."""
+
     async def latest(self) -> str:
         """Resolve only the approved published branch to an immutable revision."""
         ...
 
 
 class KnowledgePublisher(Protocol):
+    """Port that records freshness checks and publishes new knowledge revisions."""
+
     async def observe(self, revision: str) -> None:
         """Persist a successful freshness check independently of indexing."""
         ...
@@ -37,6 +41,7 @@ async def watch(
     interval: float,
     report: Callable[[str], None],
 ) -> None:
+    """Poll the source for new revisions and publish each one until stopped."""
     job: asyncio.Task[bool] | None = None
     desired: str | None = None
     indexing: str | None = None

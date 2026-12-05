@@ -53,4 +53,5 @@ def grade(
 def grade_item(
     item: Item, result: RunResult, ctx: GradingContext | None = None
 ) -> tuple[GradeResult, ...]:
+    """Run every assertion of an item and return the grade results."""
     return tuple(grade(name, item, result, ctx) for name in item.assertions)

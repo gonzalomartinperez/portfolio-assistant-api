@@ -139,6 +139,7 @@ def _kind(question: str) -> str:
 
 
 def classify(family: dict[str, object]) -> dict[str, str]:
+    """Classify an intent family into its topic, behavior, kind and variation."""
     identifier = str(family["id"])
     variants = family["variants"]
     if not isinstance(variants, list):
@@ -173,6 +174,7 @@ def _round_robin(
 
 
 def select() -> dict[str, object]:
+    """Select the families that make up the distilled set."""
     bank = json.loads((ROOT / "evals" / "assistant-intents.json").read_text())
     families = [classify(f) for f in bank["families"]]
     usable = [f for f in families if f["family"] not in NOT_IN_CORPUS]
@@ -278,6 +280,7 @@ def write_manifest() -> None:
 
 
 def main() -> None:
+    """Run the command line: write the manifest or the selection."""
     if "--write-manifest" in sys.argv[1:]:
         write_manifest()
         return

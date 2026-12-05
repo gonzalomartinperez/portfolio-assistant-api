@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 
 def digest(value: str) -> str:
+    """Return the SHA-256 hex digest of a value."""
     return hashlib.sha256(value.encode()).hexdigest()
 
 
@@ -94,23 +95,27 @@ class Conversations:
     def __init__(
         self, store: ConversationStore, retention_days: int, rate_hash_key: str, *, clock: Clock
     ) -> None:
+        """Store the conversation store, retention policy, rate-limit key and clock."""
         self.clock = clock
         self.store = store
         self.retention_days = retention_days
         self.rate_hash_key = rate_hash_key
 
     def authenticate(self, raw: str | None) -> Session:
+        """Return the session for a raw secret, or raise when it is missing or unknown."""
         session = self.store.session(digest(raw)) if raw else None
         if session is None:
             raise RejectedError("session_required", 401)
         return session
 
     def authorize_mutation(self, session: Session, token: str) -> Session:
+        """Return the session when the CSRF token matches, or raise a denial."""
         if not secrets.compare_digest(token, session.csrf_token):
             raise RejectedError("csrf_denied", 403)
         return session
 
     def bootstrap(self, subject: str) -> tuple[str, Session]:
+        """Rate-limit and create a session, returning its raw secret and the session."""
         self.store.rate_limit(digest(self.rate_hash_key + subject), "bootstrap", 20)
         raw, csrf = secrets.token_urlsafe(48), secrets.token_urlsafe(32)
         session = Session(uuid4(), csrf, self.clock.now() + timedelta(days=self.retention_days))
@@ -118,22 +123,27 @@ class Conversations:
         return raw, session
 
     def delete_session(self, session: Session) -> None:
+        """Delete a session."""
         self.store.delete_session(session.id)
 
     def create(self, session: Session, title: str) -> Conversation:
+        """Create a conversation owned by the session."""
         return self.store.create(session.id, title)
 
     def list_conversations(
         self, session: Session, limit: int, cursor: datetime | None
     ) -> list[Conversation]:
+        """List the session's conversations, validating the page size."""
         if not 1 <= limit <= 50:
             raise RejectedError("invalid_limit")
         return self.store.list_conversations(session.id, limit + 1, cursor)
 
     def rename(self, session: Session, conversation_id: UUID, title: str) -> Conversation:
+        """Rename a conversation owned by the session."""
         return self.store.rename(session.id, conversation_id, title)
 
     def delete(self, session: Session, conversation_id: UUID) -> None:
+        """Delete a conversation owned by the session."""
         self.store.delete(session.id, conversation_id)
 
     def messages(
@@ -143,6 +153,7 @@ class Conversations:
         limit: int,
         cursor: datetime | None,
     ) -> list[Message]:
+        """List a conversation's messages, validating the page size."""
         if not 1 <= limit <= 100:
             raise RejectedError("invalid_limit")
         return self.store.messages(session.id, conversation_id, limit + 1, cursor)
@@ -155,11 +166,14 @@ class Conversations:
         payload_hash: str,
         key: str,
     ) -> UUID:
+        """Rate-limit and prepare a run for a message, returning the run id."""
         self.store.rate_limit(digest(self.rate_hash_key + str(session.id)), "message", 30)
         return self.store.prepare_run(session.id, conversation_id, content, payload_hash, key)
 
     def run(self, session: Session, run_id: UUID, cancel: bool = False) -> Run:
+        """Return a run owned by the session, optionally requesting its cancellation."""
         return self.store.run(session.id, run_id, cancel)
 
     def feedback(self, session: Session, message_id: UUID, rating: str) -> None:
+        """Record feedback on a message owned by the session."""
         self.store.feedback(session.id, message_id, rating)

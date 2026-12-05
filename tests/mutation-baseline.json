@@ -4,7 +4,7 @@
   "break": 60,
   "groups": {
     "domain": {
-      "ratchet": 76.0,
+      "ratchet": 93.0,
       "target": 75
     },
     "application": {
@@ -30,10 +30,10 @@
     "max_children": 3,
     "groups": {
       "domain": {
-        "killed": 701,
-        "survived": 212,
+        "killed": 856,
+        "survived": 57,
         "total": 913,
-        "score": 76.78
+        "score": 93.76
       },
       "application": {
         "killed": 573,
@@ -59,7 +59,8 @@
     "modules": {
       "src/portfolio_assistant/domain/budget.py": 100.0
     },
-    "note": "Full local campaign over develop plus the M6-1 test PRs (#229, #230) and this PR; ratchets are the measured scores truncated to whole points. Every scoped module is at or above the 60 break floor (lowest: domain/evidence.py 64.4)."
+    "note": "Full local campaign over develop plus the M6-1 test PRs (#229, #230) and this PR; ratchets are the measured scores truncated to whole points. Every scoped module is at or above the 60 break floor (lowest: domain/evidence.py 64.4).",
+    "domain_remeasured": "2026-12-05 local mutmut over the six domain files with tests/unit/test_evidence_keywords.py in tests_dir"
   },
   "module_targets": {
     "src/portfolio_assistant/domain/budget.py": 85

@@ -19,9 +19,12 @@ PROJECT = "portfolio-synthetic-evaluations"
 
 
 class EvaluationSession(Session):
+    """Requests session limited to one POST to the LangSmith runs endpoint, without redirects."""
+
     def request(  # type: ignore[override]  # requests declares many keyword parameters; kwargs are forwarded unchanged
         self, method: str, url: str | bytes, **kwargs: Any
     ) -> Response:
+        """Send a request after checking its destination and rejecting redirects."""
         if method != "POST" or url != ENDPOINT + "/runs":
             raise ValueError("unexpected evaluation export destination")
         kwargs["allow_redirects"] = False
@@ -32,12 +35,16 @@ class EvaluationSession(Session):
 
 
 class LangSmithEvaluationExporter:
+    """Exports an aggregate synthetic evaluation summary to LangSmith as one run."""
+
     def __init__(self, key: str, *, clock: Clock) -> None:
+        """Store the LangSmith API key and the clock used for run timestamps."""
         self._clock = clock
         self._key = key
 
     def export(self, summary: EvaluationSummary) -> bool:
         # Client construction is invocation-scoped; importing this adapter has no I/O.
+        """Create one aggregate run for the summary and return whether it succeeded."""
         session = EvaluationSession()
         session.trust_env = False
         client = None

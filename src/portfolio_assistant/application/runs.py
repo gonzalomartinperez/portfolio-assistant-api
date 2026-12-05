@@ -87,6 +87,7 @@ _MARKDOWN_REFERENCE = re.compile(r"```[\s\S]*?```|`[^`\n]*`|(?<![\w])\[([0-9]+)\
 
 
 def referenced_sources(answer: str, count: int) -> tuple[int, ...]:
+    """Return the sorted source numbers cited in an answer, rejecting out-of-range ones."""
     used = {int(match[1]) for match in _MARKDOWN_REFERENCE.finditer(answer) if match[1]}
     if any(number < 1 or number > count for number in used):
         raise ValueError("invalid source reference")
@@ -106,6 +107,7 @@ def citations(
     answer: str,
     citation_support: Callable[[str, str, str], bool] | None = None,
 ) -> list[dict[str, object]]:
+    """Build the citation records for the sources an answer actually references."""
     if citation_support is not None:
         if answer in (insufficient_message("en"), insufficient_message("es")):
             sources = ()
@@ -164,6 +166,7 @@ class RunService:
         observer: ExecutionObserver | None = None,
         clock: Clock,
     ) -> None:
+        """Configure the run service, requiring citation support only in fixture mode."""
         self.clock = clock
         if fixture != (citation_support is not None):
             raise ValueError("fixture mode requires citation_support, and only fixture mode")
@@ -215,6 +218,7 @@ class RunService:
         locale: str,
         context: PresentationContext | None = None,
     ) -> AsyncGenerator[RunEvent]:
+        """Execute a run and yield its progress events, enforcing the timeout."""
         started_at = self.clock.now()
         started = perf_counter()
         first_token = None

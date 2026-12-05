@@ -43,10 +43,12 @@ GOLDEN_PATH = Path("evals/golden/golden.jsonl")
 
 
 def golden_items(path: Path = GOLDEN_PATH) -> list[Item]:
+    """Return the active golden items."""
     return [item for item in load_items(path) if item.status == "active"]
 
 
 def has_cassettes(root: Path = CASSETTE_ROOT) -> bool:
+    """Return whether any cassette files exist under the root."""
     return any(root.glob("*/*.jsonl"))
 
 
@@ -62,6 +64,7 @@ def lane_settings() -> Settings:
 
 
 def failing_by_stratum(outcomes: list[ItemOutcome]) -> dict[str, list[str]]:
+    """Map each stratum to the ids of its failing items."""
     report = build_report(outcomes, tier="golden", run_id="local")
     failing = report["failing_ids_by_stratum"]
     if not isinstance(failing, dict):
@@ -70,6 +73,7 @@ def failing_by_stratum(outcomes: list[ItemOutcome]) -> dict[str, list[str]]:
 
 
 async def run_golden(provider: Provider, config: Settings, items: list[Item]) -> list[ItemOutcome]:
+    """Run the golden items against a provider and return their outcomes."""
     return await run_items(items, config, provider, ctx=GradingContext())
 
 
@@ -142,6 +146,7 @@ def _finish(outcomes: list[ItemOutcome]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the golden harness command line; return its exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--record", action="store_true")
     parser.add_argument("--campaign-budget-usd")

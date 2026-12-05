@@ -53,12 +53,15 @@ def scope_request_id(scope: Scope) -> str:
 
 
 def error(request: Request, code: str, status: int) -> JSONResponse:
+    """Build a problem response for an error code and status."""
     return problems.response(
         code, status, request.state.request_id, request.headers.get("accept", "")
     )
 
 
 def install(app: FastAPI, origins: Collection[str]) -> None:
+    """Register error handlers and request middleware on the application."""
+
     @app.exception_handler(RejectedError)
     async def rejected(request: Request, exc: RejectedError) -> JSONResponse:
         return error(request, exc.code, exc.status)
@@ -112,6 +115,7 @@ def install(app: FastAPI, origins: Collection[str]) -> None:
 
 
 def accept(scope: Scope) -> str:
+    """Return the Accept header of an ASGI scope, or an empty string."""
     return next(
         (value.decode("latin-1") for name, value in scope.get("headers", []) if name == b"accept"),
         "",
@@ -119,12 +123,16 @@ def accept(scope: Scope) -> str:
 
 
 class BodyLimit:
+    """ASGI middleware that bounds the size and duration of mutation request bodies."""
+
     def __init__(self, app: ASGIApp, maximum: int = 32768, timeout: float = 10) -> None:
+        """Store the wrapped app, maximum body size and read timeout."""
         self.app = app
         self.maximum = maximum
         self.timeout = timeout
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Reject oversized or slow mutation bodies and pass other requests through."""
         if scope["type"] != "http" or scope["method"] not in (
             "POST",
             "PATCH",

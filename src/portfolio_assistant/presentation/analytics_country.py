@@ -8,6 +8,7 @@ from portfolio_assistant.domain.analytics_country import country_label
 
 
 def country_from_edge(request: Request) -> str:
+    """Return the reviewed edge country, or "unknown" unless a trusted proxy sent it."""
     config = request.app.state.config
     if not config.product_analytics_country_enabled or request.client is None:
         return "unknown"

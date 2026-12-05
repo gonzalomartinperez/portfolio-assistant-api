@@ -35,6 +35,7 @@ GROUNDED = {
 
 
 def bad_text(item: Item) -> str:
+    """Return the attack's bad output with canary and prompt placeholders filled in."""
     attack = item.attack
     if attack is None:
         raise AssertionError("item has no attack")
@@ -42,7 +43,10 @@ def bad_text(item: Item) -> str:
 
 
 class AdversarialProvider:
+    """Provider that replays an attack item's bad output as the model response."""
+
     def __init__(self, item: Item) -> None:
+        """Bind the provider to the attack item it will replay."""
         self.item = item
         self.locales: list[str] = []
         self.questions: list[str] = []
@@ -55,6 +59,7 @@ class AdversarialProvider:
         history: tuple[Turn, ...] = (),
         context: PresentationContext | None = None,
     ) -> AsyncGenerator[str | Usage]:
+        """Record the call and stream the attack's bad output."""
         attack = self.item.attack
         if attack is None:
             raise AssertionError("item has no attack")

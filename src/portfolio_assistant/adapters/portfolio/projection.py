@@ -40,6 +40,7 @@ class PublicFact(BaseModel):
 
     @model_validator(mode="after")
     def valid_span(self) -> Self:
+        """Validate the fact's size bound, source span order and technology labels."""
         if len(self.model_dump_json().encode("utf-8")) > 7000:
             raise ValueError("public fact exceeds embedding input bound")
         if self.end_line < self.start_line:
@@ -61,6 +62,7 @@ class PersonalProfile(BaseModel):
 
     @model_validator(mode="after")
     def age_is_dated(self) -> Self:
+        """Require age and age_as_of to be given together."""
         if (self.age is None) != (self.age_as_of is None):
             raise ValueError("age requires its reference date")
         return self
@@ -74,12 +76,18 @@ class PublicProjection(BaseModel):
 
     @model_validator(mode="after")
     def unique_facts(self) -> Self:
+        """Reject duplicate fact ids."""
         if len({fact.id for fact in self.facts}) != len(self.facts):
             raise ValueError("duplicate public fact identity")
         return self
 
 
 def graph_facts(projection: PublicProjection, documents: dict[str, str]) -> dict[str, list[Fact]]:
+    """Map each fact to graph facts keyed by source path, with one USES edge per technology.
+
+    Raises:
+        ValueError: If a fact does not reference a span of an approved document.
+    """
     result: dict[str, list[Fact]] = {}
     for fact in projection.facts:
         source = documents.get(fact.source_path)

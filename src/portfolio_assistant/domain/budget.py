@@ -9,6 +9,8 @@ MAX_OUTPUT_TOKENS = 8192
 
 @dataclass(frozen=True)
 class Budget:
+    """Monthly spending limits and token prices for provider calls."""
+
     monthly: Decimal
     cutoff: Decimal
     reservation: Decimal
@@ -16,6 +18,7 @@ class Budget:
     output_price: Decimal
 
     def __post_init__(self) -> None:
+        """Reject non-positive values, misordered limits or a reservation below the maximum request."""
         values = (
             self.monthly,
             self.cutoff,
@@ -33,6 +36,7 @@ class Budget:
             raise ValueError("reservation must cover the bounded maximum model request")
 
     def cost(self, input_tokens: int, output_tokens: int) -> Decimal:
+        """Return the cost in USD of the given input and output tokens."""
         if input_tokens < 0 or output_tokens < 0:
             raise ValueError("usage cannot be negative")
         return (

@@ -44,6 +44,7 @@ class RecordingProvider:
     """Wrap a provider and record the evidence it was given, usage and call count."""
 
     def __init__(self, inner: Provider) -> None:
+        """Wrap a provider to capture its evidence, usage and first-text times."""
         self.inner = inner
         self.evidence: list[str] = []
         self.usage: list[Usage] = []
@@ -57,6 +58,7 @@ class RecordingProvider:
         history: tuple[Turn, ...] = (),
         context: PresentationContext | None = None,
     ) -> AsyncGenerator[str | Usage]:
+        """Record the call, then forward the inner provider's stream."""
         self.evidence.append(evidence)
         self.first_text_at.append(None)
         call = len(self.first_text_at) - 1
