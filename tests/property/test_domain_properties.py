@@ -143,6 +143,19 @@ def test_email_local_parts_of_any_length_are_redacted(length, filler):
     assert minimize_visitor_text(result) == result
 
 
+@given(
+    st.from_regex(r"[a-z0-9._%+-]{1,12}@[a-z0-9]{1,8}\.[a-z]{2,6}", fullmatch=True),
+    st.from_regex(r"[a-z0-9._%+-]{1,12}@[a-z0-9]{1,8}\.[a-z]{2,6}", fullmatch=True),
+    st.sampled_from([" ", "+", "-", "%", "."]),
+)
+def test_joined_emails_are_redacted_idempotently(first, second, joiner):
+    text = first + joiner + second
+    result = minimize_visitor_text(text)
+    assert "@" not in result
+    assert len(result) <= len(text)
+    assert minimize_visitor_text(result) == result
+
+
 @given(VISITOR_TEXT)
 def test_minimized_text_has_no_remaining_secret_matches(text):
     result = minimize_visitor_text(text)

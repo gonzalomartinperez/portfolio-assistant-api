@@ -48,6 +48,10 @@ from tests.support import FixedClock
         ("a" * 70 + "@example.com", "(email)"),
         ("a" * 65 + "@example.com", "(email)"),
         ("a" * 200 + "@example.com", "(email)"),
+        ("a@b.com+c@d.com", "(email)(email)"),
+        ("a@b.com.c@d.com", "(email)(email)"),
+        ("a@b.com-c@d.com", "(email)(email)"),
+        ("a@b.com%c@d.com", "(email)(email)"),
         ("x " + "a" * 3900 + "@example.com", "x (email)"),
     ],
 )
@@ -152,20 +156,37 @@ def test_real_sdk_sends_minimized_context_and_unchanged_public_evidence(locale):
     assert "does not train you or update the corpus" in instructions
 
 
+def test_fuzzed_joined_email_input_is_idempotent():
+    result = minimize_visitor_text("%o@l.atA%tl_@imb.lA%@om/ @i@m1it /")
+    assert minimize_visitor_text(result) == result
+
+
+def _best_of(text, runs=5):
+    best = float("inf")
+    for _ in range(runs):
+        started = time.perf_counter()
+        minimize_visitor_text(text)
+        best = min(best, time.perf_counter() - started)
+    return best
+
+
 @pytest.mark.parametrize(
-    "text",
+    "build",
     [
-        "." * 4000,
-        "a." * 2000,
-        "a" * 4000,
-        "-" * 3990 + "@x",
-        "a@" * 2000,
-        "a" * 3990 + "@a" * 5,
+        lambda n: "." * n,
+        lambda n: "a." * (n // 2),
+        lambda n: "a" * n,
+        lambda n: "-" * (n - 2) + "@x",
+        lambda n: "a@" * (n // 2),
+        lambda n: "a@b.cc+" * (n // 7),
     ],
 )
-def test_email_scanning_is_linear_time_on_adversarial_input(text):
-    started = time.perf_counter()
-    result = minimize_visitor_text(text)
-    assert time.perf_counter() - started < 0.5
-    assert len(result) <= len(text)
+def test_email_scanning_scales_linearly_on_adversarial_input(build):
+    small, large = build(4000), build(16000)
+    small_time, large_time = _best_of(small), _best_of(large)
+    assert large_time < 2.0
+    # Linear input growth is 4x; quadratic scanning measured 17-26x.
+    assert large_time / max(small_time, 1e-5) < 8
+    result = minimize_visitor_text(small)
+    assert len(result) <= len(small)
     assert minimize_visitor_text(result) == result
