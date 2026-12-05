@@ -8,8 +8,11 @@ either with an approved ``budget-change`` ADR, which edits this file.
 
 import json
 import math
-from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 REGRESSION_FACTOR = 1.2
 BASELINE_PATH = Path("evals/baselines/budgets.json")
@@ -24,6 +27,7 @@ def p95(values: Sequence[float]) -> float:
 
 
 def load_budgets(path: Path = BASELINE_PATH) -> dict[str, dict[str, float]]:
+    """Load and validate the budget limits and measured baseline from a JSON file."""
     raw = json.loads(path.read_text(encoding="utf-8"))
     limits = raw["limits"]
     measured = raw.get("measured", {})

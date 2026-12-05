@@ -82,9 +82,11 @@ def test_private_errors_and_suggestions_are_not_cacheable():
     assert response.json()["source_commit"] == "a" * 40
     assert "no-store" in response.headers["cache-control"]
     invalid = client.get("/api/v1/knowledge/suggestions?locale=fr")
-    assert invalid.status_code == 422 and "no-store" in invalid.headers["cache-control"]
+    assert invalid.status_code == 422
+    assert "no-store" in invalid.headers["cache-control"]
     error = client.post("/api/v1/session", headers={"Origin": "https://evil.example"})
-    assert error.status_code == 403 and "no-store" in error.headers["cache-control"]
+    assert error.status_code == 403
+    assert "no-store" in error.headers["cache-control"]
 
 
 def test_starters_disappear_when_their_source_is_removed():
@@ -238,7 +240,8 @@ def test_watcher_coalesces_changes_and_never_marks_failed_checks_fresh():
 
         await asyncio.wait_for(watch(Source(), Publisher(), stop, 0.005, statuses.append), 2)
         assert started == ["a" * 40, "c" * 40]
-        assert "source_unavailable" in statuses and "superseded" in statuses
+        assert "source_unavailable" in statuses
+        assert "superseded" in statuses
         assert observations == ["a" * 40, "c" * 40, "c" * 40]
 
     asyncio.run(run())
@@ -280,7 +283,8 @@ def test_semantic_neighbors_are_not_discarded_for_lack_of_shared_words():
             return ()
 
     sources = asyncio.run(PublicRetrieval(Index()).search("snappier pages", "en"))
-    assert sources and sources[0].id == "semantic"
+    assert sources
+    assert sources[0].id == "semantic"
 
 
 def test_query_embedding_cancellation_preserves_unknown_reservation():
@@ -313,7 +317,8 @@ def test_query_embedding_cancellation_preserves_unknown_reservation():
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
-        assert closed.is_set() and not accounting.settled
+        assert closed.is_set()
+        assert not accounting.settled
 
     asyncio.run(run())
 
@@ -332,7 +337,8 @@ def test_evaluation_bank_is_bilingual_and_holdout_is_separate():
     from pathlib import Path
 
     bank = json.loads(Path("evals/assistant.json").read_text())["cases"]
-    assert len(bank) == 1000 and len({case["id"] for case in bank}) == 1000
+    assert len(bank) == 1000
+    assert len({case["id"] for case in bank}) == 1000
     assert sum(case["locale"] == "en" for case in bank) == 500
     assert sum(case["locale"] == "es" for case in bank) == 500
     assert sum(case["split"] == "holdout" for case in bank) == 330
@@ -452,7 +458,7 @@ def test_small_evaluation_sample_spans_topics_and_locale_hints_without_replaceme
 
 
 @pytest.mark.parametrize(
-    "question,expected",
+    ("question", "expected"),
     [
         ("What spoken languages does Gonzalo list?", True),
         ("¿Qué idiomas publica Gonzalo?", True),
@@ -473,7 +479,7 @@ def test_spoken_language_queries_do_not_capture_programming_or_response_preferen
 
 
 @pytest.mark.parametrize(
-    "locale,question",
+    ("locale", "question"),
     [("en", "What spoken languages?"), ("es", "¿Qué idiomas? Responde breve.")],
 )
 def test_language_retrieval_and_fixture_preserve_the_source_levels(locale, question):
@@ -510,12 +516,15 @@ def test_language_retrieval_and_fixture_preserve_the_source_levels(locale, quest
             return ()
 
     sources = asyncio.run(PublicRetrieval(Index()).search(question, locale))
-    assert sources and sources[0].id == "languages"
+    assert sources
+    assert sources[0].id == "languages"
     evidence = (
         context(sources)
         + '\nPUBLIC SOURCE [2] src/content/en/experience.ts lines 1-1:\nsummary: "Unrelated software delivery context should not answer a spoken-language question."'
     )
     answer = fixture_message(question, evidence, locale)
-    assert "English: B2" in answer and "Spanish: Native" in answer
-    assert "C2" not in answer and "Unrelated software" not in answer
+    assert "English: B2" in answer
+    assert "Spanish: Native" in answer
+    assert "C2" not in answer
+    assert "Unrelated software" not in answer
     assert fixture_supports(content, answer, path)

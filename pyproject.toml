@@ -114,6 +114,7 @@ ignore_names = [
     "cls", # Pydantic classmethod validators.
     # Type imports used only in string arguments to cast().
     "AsyncConnection",
+    "Content",
     "DictRow",
     "ResponseInputParam",
 ]
@@ -131,10 +132,33 @@ max-complexity = 10
 [tool.ruff.lint.per-file-ignores]
 # The complexity gate covers the application package (roadmap M4-2); tooling, tests and the
 # frozen legacy copies kept for characterization are outside it.
-"tests/**" = ["C901"]
-"scripts/**" = ["C901"]
-"evals/**" = ["C901"]
+# Command-line entry points write their report to stdout (T201) and run fixed, argument-list
+# tool commands such as git, docker and uv without a shell (S603, S607); none of them
+# interpolates untrusted input into a command.
+# Docstrings of wire models and route handlers become published schema and OpenAPI
+# descriptions, so adding one is a contract change reviewed with the contract files (D101, D103).
+"src/portfolio_assistant/presentation/analytics.py" = ["D101", "D103"]
+"src/portfolio_assistant/presentation/analytics_report_models.py" = ["D101"]
+"src/portfolio_assistant/presentation/events.py" = ["D101"]
+"src/portfolio_assistant/presentation/feedback.py" = ["D101", "D103"]
+"src/portfolio_assistant/presentation/interaction_models.py" = ["D101"]
+"src/portfolio_assistant/presentation/operations.py" = ["D101", "D103"]
+"src/portfolio_assistant/presentation/problems.py" = ["D101"]
+# Docstrings on these Pydantic models would be published in contracts/knowledge.schema.json (D101).
+"src/portfolio_assistant/adapters/portfolio/projection.py" = ["D101"]
+# Docstrings on the Pydantic item models would be copied into the committed item schema (D101).
+"evals/harness/items.py" = ["D101"]
+# FastAPI and pydantic resolve these annotations at runtime, so presentation imports must
+# stay importable at runtime (TC001-TC003).
+"src/portfolio_assistant/presentation/**" = ["TC001", "TC002", "TC003"]
+"tests/**" = ["C901", "S603", "S607"]
+"scripts/**" = ["C901", "T201", "S603", "S607"]
+"evals/**" = ["C901", "T201"]
+"scorecard/**" = ["T201"]
 "contracts/**" = ["C901"]
+
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = ["pydantic.BaseModel", "typing.TypedDict"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -148,6 +172,7 @@ pythonpath = ["."]
 markers = [
     "integration: requires isolated PostgreSQL/pgvector and Neo4j",
     "contract: public API contract, schema and SSE conformance (offline)",
+    "e2e: one visitor journey through the whole composed API over fakes (offline)",
     "property: Hypothesis property-based tests (profiles ci and nightly)",
 ]
 
@@ -226,13 +251,15 @@ tests_dir = [
     "tests/evals/test_retrieval_harness.py",
 ]
 # The sealed holdout (evals/full) is never copied into the mutants sandbox; see the gate test.
+# Directories come before evals/__init__.py: mutmut copies files without creating parents, so a
+# pull request that selects no evals file would otherwise fail before the first mutant.
 also_copy = [
     "src/portfolio_assistant",
     "src/app",
     "contracts",
     "scripts",
-    "evals/__init__.py",
     "evals/archive",
+    "evals/__init__.py",
     "evals/assistant-intents.json",
     "evals/assistant.json",
     "evals/attacks",

@@ -49,6 +49,8 @@ ErrorCode = Literal[
 
 @dataclass(frozen=True, slots=True)
 class Problem:
+    """A closed problem entry with localized messages and retry guidance."""
+
     status: int
     title: str
     en: str
@@ -336,6 +338,7 @@ class ErrorBody(BaseModel):
 
 
 def document(code: ErrorCode, request_id: str, status: int | None = None) -> dict[str, object]:
+    """Build the problem document for an error code and request id."""
     problem = CATALOG[code]
     return {
         "type": TYPE_PREFIX + code,
@@ -353,6 +356,7 @@ def document(code: ErrorCode, request_id: str, status: int | None = None) -> dic
 
 
 def headers(code: ErrorCode) -> dict[str, str]:
+    """Return the response headers for an error code, including Retry-After."""
     after = CATALOG[code].retry_after_s
     return {"Retry-After": str(after)} if after is not None else {}
 

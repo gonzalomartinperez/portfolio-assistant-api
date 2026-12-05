@@ -2,8 +2,8 @@
 
 from collections import Counter
 from datetime import UTC
+from typing import TYPE_CHECKING
 
-from portfolio_assistant.adapters.postgres.db import Connect
 from portfolio_assistant.domain.analytics_country import country_label
 from portfolio_assistant.domain.analytics_interactions import REGIONS, SHELL_REGIONS
 from portfolio_assistant.domain.analytics_periods import calendar_window
@@ -19,8 +19,15 @@ from portfolio_assistant.domain.analytics_report import (
     SemanticActivity,
 )
 
+if TYPE_CHECKING:
+    from portfolio_assistant.adapters.postgres.db import Connect
+
 
 def read_report(connection: Connect, query: AnalyticsQuery) -> ProductReport:
+    """Read a consistent read-only snapshot of aggregates as a product report.
+
+    Small country and heatmap counts are withheld or suppressed.
+    """
     with connection() as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         conn.execute("SET LOCAL statement_timeout='2000ms'")

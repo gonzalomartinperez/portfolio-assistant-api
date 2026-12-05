@@ -10,6 +10,8 @@ Locale = Literal["en", "es"]
 
 @dataclass(frozen=True)
 class Suggestion:
+    """A suggested question for a topic of the public profile."""
+
     id: str
     topic: str
     question: str
@@ -41,6 +43,7 @@ PROMPTS = (
 def suggestions(
     paths: frozenset[str], locale: Locale, *, achievements: bool = False
 ) -> tuple[Suggestion, ...]:
+    """Return the suggested questions whose profile sources exist in the corpus."""
     result = tuple(
         Suggestion(identifier, topic, spanish if locale == "es" else english)
         for identifier, topic, english, spanish in PROMPTS
@@ -58,5 +61,5 @@ def suggestions(
             if locale == "en"
             else "¿Qué logros están respaldados por evidencia pública?",
         )
-        return result[:3] + (metric,) + result[3:]
+        return (*result[:3], metric, *result[3:])
     return result

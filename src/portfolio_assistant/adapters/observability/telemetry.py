@@ -4,7 +4,7 @@ import logging
 import os
 import secrets
 from contextvars import ContextVar
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import requests
 from opentelemetry.context import Context
@@ -19,21 +19,29 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.sdk.trace.id_generator import IdGenerator
 from opentelemetry.sdk.trace.sampling import TraceIdRatioBased
 
-from portfolio_assistant.application.observability import Execution
+if TYPE_CHECKING:
+    from portfolio_assistant.application.observability import Execution
 
 trace_override: ContextVar[int | None] = ContextVar("operational_trace_id", default=None)
 
 
 class OperationalIDs(IdGenerator):
+    """Id generator that can reuse a trace id supplied through the context variable."""
+
     def generate_span_id(self) -> int:
+        """Return a random non-zero 64-bit span id."""
         return secrets.randbits(64) or 1
 
     def generate_trace_id(self) -> int:
+        """Return the overridden trace id when set, otherwise a random non-zero 128-bit id."""
         return trace_override.get() or secrets.randbits(128) or 1
 
 
 class SafeTelemetryLog(logging.Formatter):
+    """Log formatter that emits only the level, never exporter messages or payloads."""
+
     def format(self, record: logging.LogRecord) -> str:
+        """Format a record as a fixed JSON diagnostic containing only its level."""
         return (
             '{"operation":"telemetry_export","status":"diagnostic","level":"'
             + record.levelname.lower()
@@ -42,16 +50,26 @@ class SafeTelemetryLog(logging.Formatter):
 
 
 class PrivateSession(requests.Session):
+    """HTTP session for the private OTLP endpoint that never follows redirects."""
+
     def request(  # type: ignore[override]  # requests declares many keyword parameters; kwargs are forwarded unchanged
         self, method: str, url: str | bytes, **kwargs: Any
     ) -> requests.Response:
+        """Send a request with redirects disabled."""
         kwargs["allow_redirects"] = False
         return super().request(method, url, **kwargs)
 
 
 class PrivateTelemetry:
+    """Private OTLP exporter for execution traces and metrics."""
+
     def __init__(self, endpoint: str, revision: str, sample_ratio: float):
         # Vendor environment hooks can inject headers, credentials or extensions.
+        """Configure tracer and meter providers for the private endpoint.
+
+        Raises:
+            ValueError: If unsupported OTEL_ environment variables are set.
+        """
         if any(
             key.startswith("OTEL_") and key not in ("OTEL_SDK_DISABLED", "OTEL_PRIVATE_ENDPOINT")
             for key in os.environ
@@ -115,6 +133,7 @@ class PrivateTelemetry:
         self.first_token = meter.create_histogram("assistant.first_chunk.duration", unit="s")
 
     def record(self, execution: Execution) -> bool:
+        """Record one execution as metrics and spans and return whether its trace was sampled."""
         labels = {"outcome": execution.outcome}
         self.executions.add(1, labels)
         self.duration.record(execution.duration_ms / 1000, labels)
@@ -147,6 +166,7 @@ class PrivateTelemetry:
             trace_override.reset(token)
 
     def close(self) -> None:
+        """Flush pending telemetry, shut down the providers and close the sessions."""
         self.traces.force_flush(timeout_millis=1000)
         self.meters.shutdown(timeout_millis=1000)
         self.traces.shutdown()

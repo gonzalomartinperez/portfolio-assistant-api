@@ -3,7 +3,7 @@
 import asyncio
 import os
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
@@ -16,6 +16,9 @@ from portfolio_assistant.ai.retrieval import PublicRetrieval
 from portfolio_assistant.application.knowledge_watch import watch
 from portfolio_assistant.bootstrap.config import Settings
 from portfolio_assistant.bootstrap.maintenance import connect
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = [
     pytest.mark.integration,
@@ -137,7 +140,8 @@ def test_worker_follows_layout_and_content_changes_without_losing_graph_provenan
 
         asyncio.run(run_worker())
         assert [result["knowledge_version"] for result in results] == versions
-        assert results[1]["files"] == 9 and results[1]["reused_files"] == 1
+        assert results[1]["files"] == 9
+        assert results[1]["reused_files"] == 1
         assert results[2]["reused_files"] == 8
         assert (
             indexing.sync(
@@ -159,15 +163,16 @@ def test_worker_follows_layout_and_content_changes_without_losing_graph_provenan
         index.verify_ready(versions[-1])
         for locale in ("en", "es"):
             current, commit, prompts = index.starter_prompts(locale)
-            assert current == versions[-1] and commit == revisions[-1] and len(prompts) == 4
+            assert current == versions[-1]
+            assert commit == revisions[-1]
+            assert len(prompts) == 4
             evidence = asyncio.run(
                 PublicRetrieval(index, "graph").search(
                     "Compare RootFixtureProject and RootFixtureCompany", locale
                 )
             )
-            assert evidence and all(
-                source.path.startswith(f"content/{locale}/") for source in evidence
-            )
+            assert evidence
+            assert all(source.path.startswith(f"content/{locale}/") for source in evidence)
             assert any(source.path.endswith("/projects.ts") for source in evidence)
             assert any(source.path.endswith("/experience.ts") for source in evidence)
             assert all(f"/{revisions[-1]}/{source.path}#L" in source.url for source in evidence)
@@ -190,7 +195,8 @@ def test_worker_follows_layout_and_content_changes_without_losing_graph_provenan
                         version=version,
                     )
                 )
-                assert edges and all(
+                assert edges
+                assert all(
                     f"/blob/{revision}/" in edge["url"] and edge["start"] <= edge["end"]
                     for edge in edges
                 )

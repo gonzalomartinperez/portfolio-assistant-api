@@ -15,6 +15,8 @@ TERMINAL = frozenset({"run.completed", "run.failed", "run.cancelled"})
 
 @dataclass(slots=True)
 class ProgressPhases:
+    """Tracks whether the writing phase was announced while expanding events."""
+
     writing: bool = False
 
     def expand(self, name: str, payload: dict[str, object]) -> Iterator[Frame]:

@@ -15,6 +15,11 @@ def project(
     *,
     explicit_facts: Mapping[str, Sequence[Any]],
 ) -> int:
+    """Replace one version's graph projection and return the number of facts written.
+
+    Raises:
+        RuntimeError: If the stored Document count differs from the records.
+    """
     graph.run(
         "CREATE CONSTRAINT document_identity IF NOT EXISTS FOR (d:Document) REQUIRE d.id IS UNIQUE"
     ).consume()

@@ -1,18 +1,21 @@
 """Transactional deduplication, global quotas and server-UTC aggregates."""
 
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from psycopg import sql
 
 from portfolio_assistant.adapters.postgres.analytics_report import read_report
-from portfolio_assistant.adapters.postgres.db import Connect
 from portfolio_assistant.domain.analytics import ProductEvent
 from portfolio_assistant.domain.analytics_country import country_label
-from portfolio_assistant.domain.analytics_interactions import PublicInteraction
-from portfolio_assistant.domain.analytics_report import AnalyticsQuery, ProductReport
+
+if TYPE_CHECKING:
+    from portfolio_assistant.adapters.postgres.db import Connect
+    from portfolio_assistant.domain.analytics_interactions import PublicInteraction
+    from portfolio_assistant.domain.analytics_report import AnalyticsQuery, ProductReport
 
 
 def prune_product_counts(conn: Any) -> None:
+    """Delete expired event, daily and interaction counts."""
     conn.execute("DELETE FROM product_event_counts WHERE day < (now() AT TIME ZONE 'UTC')::date-6")
     for table in ("product_daily_counts", "product_interaction_counts"):
         conn.execute(
@@ -23,12 +26,16 @@ def prune_product_counts(conn: Any) -> None:
 
 
 class PostgresProductAnalytics:
+    """PostgreSQL store for product events, quotas and aggregates."""
+
     def __init__(self, connection: Connect) -> None:
+        """Store the connection factory."""
         self.connection = connection
 
     def record(
         self, event: ProductEvent | PublicInteraction, country: str = "unknown"
     ) -> Literal["accepted", "duplicate", "limited"]:
+        """Record an event once and return whether it was accepted, a duplicate or rate limited."""
         with self.connection() as conn:
             # One bounded global lane avoids retaining IPs and makes quotas atomic.
             conn.execute("SET LOCAL statement_timeout='2000ms'")
@@ -95,6 +102,7 @@ class PostgresProductAnalytics:
         return "accepted"
 
     def snapshot(self) -> dict[str, Any]:
+        """Return the last seven days of event counts as a public snapshot."""
         with self.connection() as conn:
             conn.execute("SET LOCAL statement_timeout='2000ms'")
             rows = conn.execute(
@@ -109,4 +117,5 @@ class PostgresProductAnalytics:
             }
 
     def report(self, query: AnalyticsQuery) -> ProductReport:
+        """Read the aggregate product report for a query."""
         return read_report(self.connection, query)

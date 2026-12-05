@@ -117,12 +117,14 @@ ABLATIONS: dict[str, dict[str, str]] = {
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    """Read a JSON Lines file into a list of dicts, skipping blank lines."""
     return [
         json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
 
 
 def load_queries(path: Path = QUERIES) -> list[Query]:
+    """Load the queries, rejecting duplicate ids."""
     queries = read_jsonl(path)
     ids = [q["id"] for q in queries]
     if len(ids) != len(set(ids)):
@@ -131,6 +133,7 @@ def load_queries(path: Path = QUERIES) -> list[Query]:
 
 
 def qrels_from_rows(rows: Sequence[dict[str, Any]], field: str) -> Qrels:
+    """Build qrels from rows, keeping entries whose field is positive."""
     qrels: Qrels = {}
     for row in rows:
         if row[field] > 0:
@@ -159,16 +162,19 @@ def ranked_keys(record: Record) -> list[str]:
 
 
 def runs_from_records(records: Records) -> dict[str, list[str]]:
+    """Map each query id to its ranked keys."""
     return {qid: ranked_keys(record) for qid, record in records.items()}
 
 
 def recall_at(ranked: Sequence[str], relevant: Sequence[str], k: int = 5) -> float:
+    """Return recall at k of a ranking against the relevant keys."""
     if not relevant:
         raise ValueError("recall is undefined without relevant keys")
     return len(set(ranked[:k]) & set(relevant)) / len(relevant)
 
 
 def ranx_run(runs: dict[str, list[str]], qids: Sequence[str], name: str) -> Any:
+    """Build a ranx Run with reciprocal-rank scores for the given queries."""
     ranx = importlib.import_module("ranx")
     data = {
         qid: ({key: 1.0 / (rank + 1) for rank, key in enumerate(runs.get(qid, []))} or {EMPTY: 0.0})
@@ -206,10 +212,12 @@ def finite(value: Any) -> Any:
 
 
 def mean(values: Sequence[float]) -> float:
+    """Return the arithmetic mean, NaN for no values."""
     return sum(values) / len(values) if values else math.nan
 
 
 def mean_metrics(per_query: PerQuery, qids: Sequence[str]) -> dict[str, Any]:
+    """Return the mean of each metric over the chosen queries."""
     chosen = [qid for qid in qids if qid in per_query]
     return {
         "n": len(chosen),
@@ -218,6 +226,7 @@ def mean_metrics(per_query: PerQuery, qids: Sequence[str]) -> dict[str, Any]:
 
 
 def stratum_of(query: Query) -> str:
+    """Return the stratum of a query: cross-lingual or monolingual."""
     return "cross_lingual" if query.get("cross_lingual") else "monolingual"
 
 
@@ -408,6 +417,7 @@ def compare_reports(
     alpha: float = ALPHA,
     p_value: Callable[..., float] = paired_p_value,
 ) -> dict[str, Any]:
+    """Compare current runs against a baseline on the gated strategies and families."""
     gate = {q["id"] for q in queries if q["family"] in families}
     results: dict[str, Any] = {}
     failed = False
@@ -451,6 +461,7 @@ def assemble_report(
     *,
     commit: str | None = None,
 ) -> dict[str, Any]:
+    """Assemble the retrieval report with metrics per strategy and breakdown."""
     strategies: dict[str, Any] = {}
     for name, scores in per_query.items():
         strategies[name] = {
@@ -547,6 +558,7 @@ def _ablation_report(report: dict[str, Any], qrels: Qrels) -> dict[str, Any]:
 
 
 def count_by(queries: Sequence[Query], field: str) -> dict[str, int]:
+    """Count queries by the value of a field, sorted by key."""
     counts: dict[str, int] = defaultdict(int)
     for query in queries:
         counts[str(query[field])] += 1
@@ -642,6 +654,7 @@ def real_retriever() -> Iterator[Retriever]:
 def collect(
     retrieve: Retriever, queries: Sequence[Query], strategies: Sequence[str]
 ) -> dict[str, Records]:
+    """Retrieve for every query under every strategy."""
     return {
         strategy: {q["id"]: retrieve(strategy, q["question"], q["locale"]) for q in queries}
         for strategy in strategies
@@ -678,6 +691,7 @@ def run_harness(
 
 
 def write_json(path: Path, data: dict[str, Any]) -> None:
+    """Write data as stable, finite JSON, creating parent directories."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(finite(data), indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
@@ -687,6 +701,7 @@ def write_json(path: Path, data: dict[str, Any]) -> None:
 
 
 def summary(report: dict[str, Any]) -> str:
+    """Return a short text summary of the report."""
     lines = [f"qrels: {report['qrels_source']}; queries: {report['queries']['scored']} scored"]
     for name, data in report["strategies"].items():
         overall = data["overall"]
@@ -699,6 +714,7 @@ def summary(report: dict[str, Any]) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Run the retrieval harness command line; return its exit code."""
     parser = argparse.ArgumentParser(description="Retrieval harness (ranx).")
     parser.add_argument("--queries", type=Path, default=QUERIES)
     parser.add_argument("--qrels", type=Path, default=QRELS)

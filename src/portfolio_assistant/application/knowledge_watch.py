@@ -1,8 +1,8 @@
 """Coalesce public revisions while one index job runs; no HTTP lifecycle coupling."""
 
 import asyncio
-from collections.abc import Callable
-from typing import Protocol
+import contextlib
+from typing import TYPE_CHECKING, Protocol
 
 from portfolio_assistant.domain.errors import (
     BudgetExhaustedError,
@@ -10,14 +10,21 @@ from portfolio_assistant.domain.errors import (
     ProviderUnavailableError,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
 
 class PublicSource(Protocol):
+    """Port that resolves the approved published revision."""
+
     async def latest(self) -> str:
         """Resolve only the approved published branch to an immutable revision."""
         ...
 
 
 class KnowledgePublisher(Protocol):
+    """Port that records freshness checks and publishes new knowledge revisions."""
+
     async def observe(self, revision: str) -> None:
         """Persist a successful freshness check independently of indexing."""
         ...
@@ -34,6 +41,7 @@ async def watch(
     interval: float,
     report: Callable[[str], None],
 ) -> None:
+    """Poll the source for new revisions and publish each one until stopped."""
     job: asyncio.Task[bool] | None = None
     desired: str | None = None
     indexing: str | None = None
@@ -63,10 +71,8 @@ async def watch(
             if job is None and desired is not None and desired != published:
                 indexing = desired
                 job = asyncio.create_task(publisher.publish(desired))
-            try:
+            with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=interval)
-            except TimeoutError:
-                pass
     finally:
         if job is not None:
             # Do not abandon a transaction or close its source repo during shutdown.

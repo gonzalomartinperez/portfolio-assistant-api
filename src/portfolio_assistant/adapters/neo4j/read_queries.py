@@ -1,9 +1,11 @@
 """Fixed public graph reads and separately bounded publication preparation."""
 
-from collections.abc import Callable
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from neo4j import Query, Result, Session
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 READ_TIMEOUT = 2.0
 PREPARATION_TIMEOUT = 5.0
@@ -69,6 +71,8 @@ def _verify_reads(
 
 
 def prepare_reads(session: Session, version: str, document_id: str) -> None:
+    """Verify the public graph reads for both locales under the preparation timeout."""
+
     def run(text: str, parameters: dict[str, object]) -> Result:
         return session.run(Query(text, timeout=PREPARATION_TIMEOUT), parameters)
 
@@ -76,6 +80,7 @@ def prepare_reads(session: Session, version: str, document_id: str) -> None:
 
 
 def probe_reads(session: Session, version: str, document_id: str) -> None:
+    """Probe the English public graph reads in a read transaction under the read timeout."""
     with session.begin_transaction(timeout=READ_TIMEOUT) as transaction:
 
         def run(text: str, parameters: dict[str, object]) -> Result:

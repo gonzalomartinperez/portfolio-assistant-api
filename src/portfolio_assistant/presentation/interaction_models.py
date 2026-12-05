@@ -34,11 +34,13 @@ class ProductInteractionBody(BaseModel):
     @field_validator("schema_version", mode="before")
     @classmethod
     def exact_version(cls, value: object) -> int:
+        """Accept only the integer schema version 2."""
         if type(value) is not int or value != 2:
             raise ValueError("invalid_analytics_version")
         return 2
 
     def event(self) -> PublicInteraction:
+        """Convert the body into a validated domain interaction."""
         return PublicInteraction(
             self.event_id,
             self.event_name,
@@ -53,5 +55,6 @@ class ProductInteractionBody(BaseModel):
 
     @model_validator(mode="after")
     def semantic_dimensions(self) -> Self:
+        """Reject combinations of dimensions the domain does not allow."""
         self.event()
         return self

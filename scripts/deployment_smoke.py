@@ -10,6 +10,7 @@ NO_EVIDENCE_QUESTION = "the what"
 
 
 def main():
+    """Smoke-test a deployed origin over verified HTTPS."""
     origin = sys.argv[1].rstrip("/")
     if not origin.startswith("https://"):
         raise ValueError("deployment smoke requires verified HTTPS")

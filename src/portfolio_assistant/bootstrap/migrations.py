@@ -8,5 +8,6 @@ from portfolio_assistant.bootstrap.config import settings
 
 
 def main() -> None:
+    """Apply database migrations using the configured database URL."""
     config = settings()
     migrate(partial(connect, config.database_url), config.database_url)

@@ -2,9 +2,12 @@
 
 import hashlib
 import json
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from string import Formatter
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 FRONT_MATTER_KEYS = ("id", "version", "owner", "last-reviewed")
 PLACEHOLDERS = frozenset({"current_date", "language"})
@@ -16,6 +19,8 @@ class PromptError(ValueError):
 
 @dataclass(frozen=True)
 class PromptSpec:
+    """A parsed prompt with its version, digest and body."""
+
     id: str
     version: str
     sha256: str
@@ -39,6 +44,7 @@ def placeholders(body: str) -> set[str]:
 
 
 def parse_prompt(data: bytes) -> PromptSpec:
+    """Parse a prompt file with front matter into a prompt spec."""
     lines = data.decode("utf-8").split("\n")
     if lines[0] != "---" or "---" not in lines[1:]:
         raise PromptError("prompt file needs front matter")
@@ -78,6 +84,7 @@ def verify_lock(files: Mapping[str, bytes], lock_text: str) -> dict[str, PromptS
 
 
 def lock_text(files: Mapping[str, bytes]) -> str:
+    """Render the lock file text that pins each prompt's id, version and digest."""
     entries = {}
     for name, data in sorted(files.items()):
         spec = parse_prompt(data)

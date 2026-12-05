@@ -12,9 +12,13 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 from collections import Counter
-from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
 
 # standards.md "Lint": the ecosystem ruleset, never ALL.
 TARGET = [
@@ -63,6 +67,7 @@ def family(code: str, families: Iterable[str] = TARGET) -> str:
 
 
 def summarize(findings: Sequence[dict[str, object]]) -> dict[str, object]:
+    """Count the findings per target rule family."""
     counts = Counter(family(str(item["code"])) for item in findings)
     return {
         "total": len(findings),
@@ -70,8 +75,24 @@ def summarize(findings: Sequence[dict[str, object]]) -> dict[str, object]:
     }
 
 
+def per_file_ignores(root: Path = Path()) -> dict[str, list[str]]:
+    """Merge the reviewed pyproject ignores with the target ruleset's test ignores."""
+    configured = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    ignores: dict[str, list[str]] = dict(
+        configured["tool"]["ruff"]["lint"].get("per-file-ignores", {})
+    )
+    ignores["tests/**"] = [*ignores.get("tests/**", []), *TEST_IGNORES]
+    return ignores
+
+
+def inline_table(table: dict[str, list[str]]) -> str:
+    """Render a TOML inline table, the syntax of ruff's `--config` overrides."""
+    items = (f"{json.dumps(key)} = {json.dumps(codes)}" for key, codes in table.items())
+    return "{" + ", ".join(items) + "}"
+
+
 def run_ruff() -> list[dict[str, object]]:
-    test_ignores = ", ".join(f"'{code}'" for code in TEST_IGNORES)
+    """Run Ruff over the repository and return its findings."""
     command = [
         sys.executable,
         "-m",
@@ -83,7 +104,7 @@ def run_ruff() -> list[dict[str, object]]:
         "--ignore",
         ",".join(IGNORE),
         "--config",
-        f"lint.per-file-ignores = {{'tests/**' = [{test_ignores}]}}",
+        "lint.per-file-ignores = " + inline_table(per_file_ignores()),
         "--exit-zero",
         "--output-format",
         "json",
@@ -94,6 +115,7 @@ def run_ruff() -> list[dict[str, object]]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Write the Ruff backlog summary to the output file and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)

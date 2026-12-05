@@ -26,10 +26,12 @@ app = create_app(provider_override=SlowFixture())
 
 
 def docker(*args):
+    """Run a docker command and return its stripped output."""
     return subprocess.check_output(["docker", *args], text=True).strip()
 
 
 def consume(client, cid, auth, run_ids, events, first_delta, slow, failures):
+    """Stream one assistant message and record its events, timing and failures."""
     try:
         with client.stream(
             "POST",
@@ -53,6 +55,7 @@ def consume(client, cid, auth, run_ids, events, first_delta, slow, failures):
 
 
 def main():
+    """Run the assistant container smoke test."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--image", default="portfolio-assistant-api:fixture")
     parser.add_argument("--port", type=int, default=58080)
@@ -198,7 +201,8 @@ def main():
                     if slow:
                         docker("stop", "--time", "15", name)
                     worker.join(timeout=20)
-                    assert not worker.is_alive() and not failures
+                    if worker.is_alive() or failures:
+                        raise AssertionError("slow-client worker did not finish cleanly")
                     if not slow:
                         assert events[-2:] == ["message.completed", "run.completed"]
                         client.delete("/api/v1/session", headers=auth).raise_for_status()

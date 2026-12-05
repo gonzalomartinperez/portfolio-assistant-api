@@ -10,6 +10,8 @@ from portfolio_assistant.domain.portfolio_paths import profile_parts
 
 
 class EvidenceRecord(TypedDict):
+    """A stored span of public source text with its provenance."""
+
     path: str
     content: str
     start_line: int
@@ -115,6 +117,7 @@ def requested_affiliation(question: str) -> str | None:
 
 
 def tokens(text: str) -> set[str]:
+    """Return the normalized, accent-free search terms of a text without stop words."""
     normalized = unicodedata.normalize("NFKD", text.lower())
     normalized = "".join(char for char in normalized if not unicodedata.combining(char))
     return {
@@ -125,6 +128,7 @@ def tokens(text: str) -> set[str]:
 
 
 def asks_spoken_languages(terms: set[str]) -> bool:
+    """Return whether the terms ask about spoken languages rather than programming ones."""
     if terms & {"programming", "programacion", "coding", "codigo"}:
         return False
     if not terms & {
@@ -165,6 +169,7 @@ def asks_spoken_languages(terms: set[str]) -> bool:
 
 
 def lexical_score(row: EvidenceRecord, terms: set[str], locale: str) -> float:
+    """Score how well a record matches the terms for a locale, or 0 without anchors."""
     content = tokens(row["content"])
     path = tokens(row["path"])
     if row["path"] == "README.md":
@@ -213,6 +218,7 @@ def _boost_path_score(
 
 
 def verified(row: EvidenceRecord, source_commit: str, known_paths: set[str]) -> bool:
+    """Return whether a record has a known path, valid lines, matching URL and content hash."""
     path = row["path"]
     if path not in known_paths or row["start_line"] < 1 or row["end_line"] < row["start_line"]:
         return False
@@ -224,6 +230,7 @@ def verified(row: EvidenceRecord, source_commit: str, known_paths: set[str]) -> 
 
 
 def blocks_private_query(question: str, terms: set[str]) -> bool:
+    """Return whether the question asks for private or secret information."""
     if "career-ops" in question.lower() or terms & {
         "salary",
         "salario",

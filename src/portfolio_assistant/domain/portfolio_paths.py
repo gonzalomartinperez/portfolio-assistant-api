@@ -13,6 +13,7 @@ _EVIDENCE_KEY = re.compile(EVIDENCE_KEY_PATTERN)
 
 
 def profile_parts(path: str) -> tuple[Literal["en", "es"], str] | None:
+    """Split a profile path into its locale and topic, or None if it is not one."""
     match = _PROFILE.fullmatch(path)
     if match is None:
         return None
@@ -20,6 +21,7 @@ def profile_parts(path: str) -> tuple[Literal["en", "es"], str] | None:
 
 
 def profile_paths(locale: str, topic: str) -> tuple[str, str]:
+    """Return the supported source paths of a locale's topic profile."""
     if locale not in ("en", "es") or topic not in _TOPICS:
         raise ValueError("unsupported public profile path")
     return f"content/{locale}/{topic}.ts", f"src/content/{locale}/{topic}.ts"
@@ -60,6 +62,7 @@ def key_paths(key: str) -> tuple[str, str]:
 
 
 def corpus_version(commit: str, provider: str) -> str:
+    """Return the corpus version for a commit and embedding provider."""
     if not re.fullmatch(r"[a-f0-9]{40}", commit):
         raise ValueError("invalid public source revision")
     if provider == "fixture":

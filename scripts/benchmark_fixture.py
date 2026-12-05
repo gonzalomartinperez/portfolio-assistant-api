@@ -11,6 +11,7 @@ from portfolio_assistant.main import app
 
 
 def main():
+    """Measure fixture-mode assistant request latency through the test client."""
     samples = []
     with TestClient(app, client=(str(uuid4()), 50000)) as client:
         origin = {"Origin": "http://localhost:3000", "X-Session-Bootstrap": "1"}
@@ -31,7 +32,8 @@ def main():
                     "locale": "es" if question.startswith("¿") else "en",
                 },
             )
-            assert result.status_code == 200 and "event: run.completed" in result.text
+            if result.status_code != 200 or "event: run.completed" not in result.text:
+                raise AssertionError("benchmark request did not complete")
             samples.append(
                 {
                     "question": question,

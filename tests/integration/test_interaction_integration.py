@@ -128,7 +128,8 @@ def test_real_interaction_and_legacy_routes_have_bounded_private_calendar_report
             assert "no-store" in detailed.headers["cache-control"]
             assert len(detailed.content) < 256000
             report = detailed.json()
-            assert report["timezone"] == "UTC" and report["window"]["partial"]
+            assert report["timezone"] == "UTC"
+            assert report["window"]["partial"]
             assert report["totals"] == {
                 "page_views": 5,
                 "public_clicks": 4,
@@ -152,11 +153,10 @@ def test_real_interaction_and_legacy_routes_have_bounded_private_calendar_report
                 }
             ]
             legacy = http.get("/internal/ops/v1/product-analytics", headers=authorization)
-            assert legacy.status_code == 200 and legacy.json()["schema_version"] == 1
-            assert (
-                legacy.json()["window_days"] == 7
-                and sum(row["count"] for row in legacy.json()["counts"]) == 6
-            )
+            assert legacy.status_code == 200
+            assert legacy.json()["schema_version"] == 1
+            assert legacy.json()["window_days"] == 7
+            assert sum(row["count"] for row in legacy.json()["counts"]) == 6
             for suffix in (
                 "?region_id=contact-channels",
                 "?offset=3",

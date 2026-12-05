@@ -10,21 +10,23 @@ from scorecard.ratchet import check, format_table, tighten
 
 
 def load(path: Path) -> dict:
+    """Load a JSON file into a dictionary."""
     return json.loads(path.read_text())
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the scorecard command line (collect, check or tighten) and return the exit code."""
     parser = argparse.ArgumentParser(prog="python -m scorecard")
     sub = parser.add_subparsers(dest="command", required=True)
     c = sub.add_parser("collect", help="aggregate artifacts into scorecard.json")
     c.add_argument("--artifacts", type=Path, default=Path("artifacts"))
     c.add_argument("--out", type=Path, default=Path("artifacts/scorecard.json"))
-    c.add_argument("--root", type=Path, default=Path("."))
+    c.add_argument("--root", type=Path, default=Path())
     for name in ("check", "tighten"):
         p = sub.add_parser(name)
         p.add_argument("--current", type=Path, required=True)
         p.add_argument("--ratchets", type=Path, default=Path("scorecard/ratchets"))
-        p.add_argument("--root", type=Path, default=Path("."))
+        p.add_argument("--root", type=Path, default=Path())
         if name == "check":
             p.add_argument("--strict", action="store_true", help="unmet also fails")
     args = parser.parse_args(argv)

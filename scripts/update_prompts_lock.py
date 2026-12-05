@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1] / "src/portfolio_assistant/prompts"
 
 
 def main(argv: list[str]) -> int:
+    """Check or write the prompts lock file and return the exit code."""
     expected = lock_text(prompt_files(ROOT))
     lock = ROOT / LOCK
     if argv == ["--check"]:

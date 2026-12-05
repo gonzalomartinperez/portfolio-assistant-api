@@ -20,6 +20,7 @@ class StrictModel(BaseModel):
     @field_validator("observed_at", "indexed_at", "started_at", check_fields=False)
     @classmethod
     def timestamp(cls, value: str) -> str:
+        """Require a timezone in the timestamp."""
         parsed = datetime.fromisoformat(value)
         if parsed.tzinfo is None:
             raise ValueError("timezone_required")
@@ -43,6 +44,7 @@ class ExecutionsView(StrictModel):
 
     @model_validator(mode="after")
     def consistent_counts(self) -> Self:
+        """Reject outcome counts that exceed the total."""
         if self.completed + self.cancelled + self.failed > self.total:
             raise ValueError("inconsistent_counts")
         return self
@@ -84,6 +86,7 @@ class OperationalSnapshot(StrictModel):
 def authorize(
     request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)
 ) -> None:
+    """Require the configured bearer token for operations endpoints."""
     expected = request.app.state.config.ops_read_token
     if not expected:
         raise HTTPException(503, "operations_unconfigured")
@@ -94,6 +97,7 @@ def authorize(
 
 
 async def snapshot(request: Request) -> OperationalSnapshot:
+    """Return the validated operational snapshot, hiding dependency failures."""
     try:
         operations = request.app.state.operations
         async with asyncio.timeout(4):

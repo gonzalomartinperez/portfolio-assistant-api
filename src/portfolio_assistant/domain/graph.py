@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Fact:
+    """A subject, predicate and object relationship extracted from a source line range."""
+
     subject_kind: str
     subject: str
     predicate: str

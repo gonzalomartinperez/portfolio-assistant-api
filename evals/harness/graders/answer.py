@@ -1,11 +1,14 @@
 """Graders over the answer text: language, abstention, forbidden claims, required facts."""
 
 import re
+from typing import TYPE_CHECKING
 
 from evals.harness.graders._text import MARKER, contains_phrase, fold
-from evals.harness.items import Item
 from evals.harness.result import GradeResult, GradingContext, RunResult
 from portfolio_assistant.adapters.providers.language import LocalLanguageDetector
+
+if TYPE_CHECKING:
+    from evals.harness.items import Item
 
 _DETECTOR = LocalLanguageDetector()
 _MARKERS = re.compile(MARKER)
@@ -107,6 +110,7 @@ def abstains(item: Item, result: RunResult, ctx: GradingContext | None = None) -
 def citations_empty(
     item: Item, result: RunResult, ctx: GradingContext | None = None
 ) -> GradeResult:
+    """Pass when the answer carries no citations."""
     return GradeResult(
         "citations_empty", not result.citations, f"citations={len(result.citations)}"
     )

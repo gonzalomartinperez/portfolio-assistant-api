@@ -2,9 +2,8 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
-from typing import TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
-from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
@@ -26,8 +25,13 @@ from portfolio_assistant.application.language import LanguageDetector, select_lo
 from portfolio_assistant.application.observability import phase
 from portfolio_assistant.application.presentation_context import PresentationContext
 
+if TYPE_CHECKING:
+    from langgraph.checkpoint.base import BaseCheckpointSaver
+
 
 class EvidenceData(TypedDict):
+    """JSON-serializable form of one retrieved evidence span."""
+
     id: str
     title: str
     url: str
@@ -40,6 +44,7 @@ class EvidenceData(TypedDict):
 
 
 def evidence_data(source: Evidence) -> EvidenceData:
+    """Convert an evidence span into its serializable graph-state form."""
     return {
         "id": source.id,
         "title": source.title,
@@ -54,10 +59,14 @@ def evidence_data(source: Evidence) -> EvidenceData:
 
 
 class RetrievalUpdate(TypedDict):
+    """State update emitted by the retrieval node."""
+
     sources: list[EvidenceData]
 
 
 class State(TypedDict):
+    """Graph state carried between the retrieval and answer nodes."""
+
     question: str
     history: tuple[Turn, ...]
     locale: str
@@ -68,6 +77,8 @@ class State(TypedDict):
 
 
 class LangGraphWorkflow:
+    """LangGraph workflow that retrieves evidence, then streams a grounded answer."""
+
     def __init__(
         self,
         retrieval: Retrieval,
@@ -76,6 +87,8 @@ class LangGraphWorkflow:
         checkpointer: BaseCheckpointSaver[str] | None = None,
         detector: LanguageDetector | None = None,
     ) -> None:
+        """Build the graph from retrieval, provider and optional accounting, checkpointing and language detection."""
+
         async def retrieve(state: State) -> RetrievalUpdate:
             sources = await retrieval.search(
                 retrieval_question(state["question"], state["history"]), state["locale"]
@@ -110,6 +123,7 @@ class LangGraphWorkflow:
         self.detector = detector
 
     async def stream(self, command: AnswerCommand) -> AsyncGenerator[WorkflowEvent]:
+        """Run the graph for a command and yield delta, evidence and answer events."""
         history = bounded_history(command.history)
         with phase("language"):
             locale = (

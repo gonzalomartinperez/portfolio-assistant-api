@@ -14,12 +14,14 @@ if TYPE_CHECKING:
 
 
 def connect() -> AbstractContextManager[object]:
+    """Open a database connection using the configured URL."""
     return db.connect(settings().database_url)
 
 
 def reserve(
     run_id: str, amount: Decimal, *, connection: Connect = connect, cutoff: Decimal | None = None
 ) -> None:
+    """Reserve budget for a run using the configured reserve cutoff by default."""
     ledger.reserve(
         run_id,
         amount,
@@ -37,6 +39,7 @@ def settle(
     input_price: Decimal | None = None,
     output_price: Decimal | None = None,
 ) -> None:
+    """Settle a run's token usage using the configured prices by default."""
     ledger.settle(
         run_id,
         input_tokens,
@@ -52,12 +55,14 @@ def settle(
 
 
 def delete_checkpoint(thread_id: str, database_url: str | None = None) -> None:
+    """Delete the checkpoint of a thread using the configured database by default."""
     checkpoints.delete_checkpoint(thread_id, database_url or settings().database_url)
 
 
 def drain_cleanup(
     *, connection: Connect = connect, database_url: str | None = None, limit: int = 100
 ) -> int:
+    """Drain pending checkpoint cleanups and return how many were processed."""
     return checkpoints.drain_cleanup(
         connection=connection,
         database_url=database_url or settings().database_url,
@@ -66,6 +71,7 @@ def drain_cleanup(
 
 
 def prune() -> dict[str, int]:
+    """Prune expired data and return the counts removed."""
     config = settings()
     connection = partial(db.connect, config.database_url)
     return retention.prune(

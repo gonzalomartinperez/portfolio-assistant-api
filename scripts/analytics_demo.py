@@ -9,10 +9,10 @@ import shutil
 import signal
 import socket
 import subprocess
-from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from threading import Timer
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -25,8 +25,12 @@ from portfolio_assistant.bootstrap.config import Settings
 from portfolio_assistant.bootstrap.container import create_app
 from scripts.project_postgres_fixture import project_fixture
 
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
 
 def site_origin(value: str) -> str:
+    """Validate and return a loopback HTTPS site origin."""
     try:
         url = urlsplit(value)
         if (
@@ -49,6 +53,7 @@ def site_origin(value: str) -> str:
 
 
 def require_port(port: int) -> None:
+    """Require an unprivileged port that is free on the loopback interface."""
     if not 1024 <= port <= 65535:
         raise ValueError("demo port must be unprivileged")
     try:
@@ -59,6 +64,7 @@ def require_port(port: int) -> None:
 
 
 def private_environment(path: Path, values: dict[str, str]) -> None:
+    """Write validated demo environment values to a new private file."""
     if any(not re.fullmatch(r"[A-Z][A-Z0-9_]*", key) for key in values) or any(
         "\n" in value or "\r" in value for value in values.values()
     ):
@@ -70,6 +76,7 @@ def private_environment(path: Path, values: dict[str, str]) -> None:
 
 @contextmanager
 def cleanup_signals() -> Iterator[None]:
+    """Make SIGTERM raise KeyboardInterrupt so fixtures unwind, restoring the handler afterwards."""
     # Uvicorn replays SIGTERM after its own shutdown, before outer fixtures unwind.
     previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
@@ -79,6 +86,7 @@ def cleanup_signals() -> Iterator[None]:
 
 
 def main() -> None:
+    """Parse arguments and run the analytics demo against owned fixtures."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--authorize-fixture", action="store_true")
     parser.add_argument("--postgres-image", required=True)

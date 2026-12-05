@@ -9,6 +9,7 @@ import json
 import os
 import time
 from dataclasses import replace
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import httpx
@@ -16,7 +17,6 @@ import pytest
 
 from evals.harness.graders.citations import citation_urls_allowlisted
 from evals.harness.isolation import IsolationError
-from evals.harness.items import Item
 from evals.harness.result import GradingContext, RunResult
 from evals.harness.runner import (
     RecordingProvider,
@@ -29,6 +29,9 @@ from evals.harness.runner import (
 from portfolio_assistant.application.contracts import Usage
 from portfolio_assistant.bootstrap.config import Settings
 from tests.evals.support import PINNED, make_item
+
+if TYPE_CHECKING:
+    from evals.harness.items import Item
 
 EVIDENCE = (
     "PUBLIC SOURCE [1] src/content/en/education.ts lines 1-5:\nUniversidad Nacional del Sur\n"
@@ -106,7 +109,8 @@ def test_collect_without_provider_observation_or_message():
     )
     assert result.answer == ""
     assert result.terminal == "run.failed"
-    assert result.retrieved_keys is None and result.evidence_text is None
+    assert result.retrieved_keys is None
+    assert result.evidence_text is None
     assert result.input_tokens is None
     assert not result.abstained
 
@@ -164,7 +168,8 @@ def test_run_item_replays_every_turn_and_returns_the_last():
     result = asyncio.run(go())
     assert result.answer == "Second [1]."
     assert result.llm_calls == 1  # per-turn slice, not cumulative
-    assert result.first_delta_ms is not None and result.total_ms is not None
+    assert result.first_delta_ms is not None
+    assert result.total_ms is not None
     assert [path for _, path in calls].count("/api/v1/conversations") == 1
     assert calls[-1] == ("DELETE", "/api/v1/session")
 

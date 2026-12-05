@@ -97,4 +97,5 @@ def test_retrieval_cases_use_layout_neutral_qrels():
         if case["kind"] in ("no-answer", "ambiguity"):
             assert case["qrels"] == {}, case["id"]
         else:
-            assert case["qrels"] and case["contains"], case["id"]
+            assert case["qrels"], case["id"]
+            assert case["contains"], case["id"]

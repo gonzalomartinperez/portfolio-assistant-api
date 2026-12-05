@@ -1,9 +1,10 @@
 """Reviewed public regions and bounded aggregate-only interaction dimensions."""
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from portfolio_assistant.domain.analytics import Section
+if TYPE_CHECKING:
+    from portfolio_assistant.domain.analytics import Section
 
 Region = Literal[
     "site-header",
@@ -86,6 +87,8 @@ SHELL_REGIONS: frozenset[Region] = frozenset({"site-header", "site-footer"})
 
 @dataclass(frozen=True)
 class PublicInteraction:
+    """A privacy-safe public click or section exposure within a known layout region."""
+
     event_id: str
     name: InteractionName
     section: Section
@@ -97,6 +100,7 @@ class PublicInteraction:
     cell_y: int | None = None
 
     def __post_init__(self) -> None:
+        """Reject an interaction with an unknown name, locale, layout, viewport or region."""
         if (
             self.name not in ("public_click", "section_exposure")
             or self.locale not in ("en", "es")
