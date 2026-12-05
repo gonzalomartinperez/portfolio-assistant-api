@@ -2,7 +2,9 @@
 
 import re
 
-EMAIL = re.compile(r"(?i)(?<![A-Z0-9_])[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]{1,253}\.[A-Z]{2,63}\b")
+# Starts only at the beginning of a local-part run, so scanning is linear and any length
+# of local part is redacted (fail closed); input is already bounded by the API caps.
+EMAIL = re.compile(r"(?i)(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]{1,253}\.[A-Z]{2,63}\b")
 PHONE = re.compile(r"(?<!\w)\+[0-9][0-9 ()-]{8,62}[0-9](?!\w)")
 SECRET = re.compile(
     r"\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}|\bBearer [A-Za-z0-9._~+/=-]{16,}", re.IGNORECASE

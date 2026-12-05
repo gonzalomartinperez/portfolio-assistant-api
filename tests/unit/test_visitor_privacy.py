@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 
 import httpx
 import pytest
@@ -44,8 +45,10 @@ from tests.support import FixedClock
         ("éuser@example.com", "é(email)"),
         ("日本a@b.com", "日本(email)"),
         ("_u@x.com", "(email)"),
-        # Pins current behavior: a local part over 64 characters is not matched at all.
-        ("a" * 70 + "@example.com", "a" * 70 + "@example.com"),
+        ("a" * 70 + "@example.com", "(email)"),
+        ("a" * 65 + "@example.com", "(email)"),
+        ("a" * 200 + "@example.com", "(email)"),
+        ("x " + "a" * 3900 + "@example.com", "x (email)"),
     ],
 )
 def test_common_identifiers_minimize_idempotently_without_increasing_bounds(text, expected):
@@ -147,3 +150,22 @@ def test_real_sdk_sends_minimized_context_and_unchanged_public_evidence(locale):
     instructions = request["input"][0]["content"]
     assert "without scolding" in instructions
     assert "does not train you or update the corpus" in instructions
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "." * 4000,
+        "a." * 2000,
+        "a" * 4000,
+        "-" * 3990 + "@x",
+        "a@" * 2000,
+        "a" * 3990 + "@a" * 5,
+    ],
+)
+def test_email_scanning_is_linear_time_on_adversarial_input(text):
+    started = time.perf_counter()
+    result = minimize_visitor_text(text)
+    assert time.perf_counter() - started < 0.5
+    assert len(result) <= len(text)
+    assert minimize_visitor_text(result) == result
