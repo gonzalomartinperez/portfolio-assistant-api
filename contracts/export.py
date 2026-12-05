@@ -16,7 +16,7 @@ from portfolio_assistant.presentation.operations import OperationalSnapshot
 from portfolio_assistant.presentation.problems import CATALOG, document
 
 
-def artifacts() -> dict[str, dict]:
+def artifacts() -> dict[str, dict | list]:
     return {
         "openapi.json": app.openapi(),
         "feedback.schema.json": FeedbackView.model_json_schema(),

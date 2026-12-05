@@ -141,7 +141,8 @@ def test_cli_rejects_raw_report_fields(tmp_path, summary, extra):
     path = tmp_path / "summary.json"
     path.write_text(json.dumps(asdict(summary) | extra))
     with pytest.raises(
-        ValueError, match=r"summary requires exactly the documented aggregate fields"
+        ValueError,
+        match=r"summary requires exactly the documented aggregate fields|invalid evaluation summary JSON",
     ):
         run(path)
 

@@ -69,7 +69,7 @@ def format_table(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def tighten(current: dict, directory: Path, _root: Path) -> list[str]:
+def tighten(current: dict, directory: Path, root: Path) -> list[str]:
     """Rewrite ratchets only where the measured value is better or newly seeded."""
     changes = []
     for path, ratchets in load_ratchets(directory).items():

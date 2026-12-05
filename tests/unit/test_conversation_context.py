@@ -112,7 +112,7 @@ def test_settings_errors_do_not_render_supplied_secret_values():
     with pytest.raises(
         ValueError, match=r"production requires HTTPS origins and secure cookies"
     ) as error:
-        Settings(environment="production", openai_api_key="sentinel-private-value")
+        Settings(_env_file=None, environment="production", openai_api_key="sentinel-private-value")
     assert "sentinel-private-value" not in str(error.value)
 
 

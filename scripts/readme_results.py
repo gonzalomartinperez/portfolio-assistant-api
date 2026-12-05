@@ -29,7 +29,7 @@ def latest_snapshot(root: Path) -> Path:
     return snapshots[-1]
 
 
-def read_json(path: Path) -> dict | None:
+def read_json(path: Path) -> object:
     try:
         return json.loads(path.read_text())
     except OSError, ValueError:
@@ -127,6 +127,8 @@ def baseline_rows(root: Path) -> list[tuple[str, str, str]]:
     retrieval_path = "evals/baselines/retrieval.json"
     retrieval = read_json(root / retrieval_path)
     try:
+        if not isinstance(retrieval, dict):
+            raise TypeError("retrieval baseline is not an object")
         hybrid = retrieval["strategies"]["hybrid"]["overall"]["recall@5"]
         scored = retrieval["queries"]["scored"]
     except KeyError, TypeError:

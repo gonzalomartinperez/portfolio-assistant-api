@@ -238,7 +238,8 @@ def collect(artifacts: Path, root: Path = Path(".")) -> dict:
 
 def image_within_cap(root: Path, m: dict) -> bool | None:
     """True when every measured image is within the committed size ratchet."""
-    config = read_json(root / "infra/docker/app/image.json") or {}
+    loaded = read_json(root / "infra/docker/app/image.json")
+    config = loaded if isinstance(loaded, dict) else {}
     checks = []
     for name in ("api", "worker"):
         size, cap = m[f"image.{name}_bytes"]["value"], config.get(f"{name}_max_bytes")
