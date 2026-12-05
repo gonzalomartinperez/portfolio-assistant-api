@@ -1,6 +1,7 @@
 """Coalesce public revisions while one index job runs; no HTTP lifecycle coupling."""
 
 import asyncio
+import contextlib
 from collections.abc import Callable
 from typing import Protocol
 
@@ -68,10 +69,8 @@ async def watch(
             if job is None and desired is not None and desired != published:
                 indexing = desired
                 job = asyncio.create_task(publisher.publish(desired))
-            try:
+            with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=interval)
-            except TimeoutError:
-                pass
     finally:
         if job is not None:
             # Do not abandon a transaction or close its source repo during shutdown.

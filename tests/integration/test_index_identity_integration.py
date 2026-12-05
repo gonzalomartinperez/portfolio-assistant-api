@@ -185,7 +185,8 @@ def test_profile_switch_preserves_legacy_and_retired_projections(
                             version=projected,
                         )
                     )
-                    assert edges and all(edge["document"] in documents for edge in edges)
+                    assert edges
+                    assert all(edge["document"] in documents for edge in edges)
         assert len(calls) == 1  # Reusing public vectors never repeats the synthetic paid operation.
         assert calls[0]["model"] == "text-embedding-3-small"
         assert calls[0]["dimensions"] == 1536

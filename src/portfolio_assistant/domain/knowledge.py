@@ -61,5 +61,5 @@ def suggestions(
             if locale == "en"
             else "¿Qué logros están respaldados por evidencia pública?",
         )
-        return result[:3] + (metric,) + result[3:]
+        return (*result[:3], metric, *result[3:])
     return result
