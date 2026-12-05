@@ -179,6 +179,7 @@ def tokens(text: str) -> frozenset[str]:
 
 
 def jaccard(a: frozenset[str], b: frozenset[str]) -> float:
+    """Return the Jaccard similarity of two sets, 0.0 when both are empty."""
     return len(a & b) / len(a | b) if a | b else 0.0
 
 
@@ -290,6 +291,7 @@ def _gold(codes: object, locale: str) -> list[str]:
 def assertions(
     locale: str, behavior: str, *, gold: bool, forbid: bool, numbers: bool = False
 ) -> list[str]:
+    """Return the grader assertion names for an item's locale and expected behavior."""
     base = [f"language_is:{locale}"]
     if behavior == "answer":
         base += [
@@ -330,6 +332,7 @@ def make_item(
     snapshot: str,
     numbers: bool = False,
 ) -> dict[str, object]:
+    """Build one golden item dict with its derived assertions."""
     return {
         "assertions": assertions(
             locale,
@@ -359,10 +362,14 @@ def make_item(
 
 
 class Counters:
+    """Per-prefix, part and locale counters that mint sequential item ids."""
+
     def __init__(self) -> None:
+        """Start with all counters at zero."""
         self.n: Counter[tuple[str, str, str]] = Counter()
 
     def next(self, prefix: str, part: str, locale: str) -> str:
+        """Return the next sequential item id for a prefix, part and locale."""
         self.n[(prefix, part, locale)] += 1
         return f"{prefix}-{locale}-{part}-{self.n[(prefix, part, locale)]:03d}"
 
@@ -401,6 +408,7 @@ def plan() -> dict[str, Any]:
 def build(
     holdout_phrasing: Path | None,
 ) -> tuple[list[dict[str, object]], list[dict[str, object]], dict[str, Any]]:
+    """Build the development items, the sealed holdout items and the selection decisions."""
     spec, bank, cases, snapshot = _load()
     decisions = plan()
     sealed = set(decisions["holdout_families"])
@@ -559,15 +567,19 @@ def build(
 
 
 def canonical_hash(raw: dict[str, object]) -> str:
+    """Return the SHA-256 of a record's canonical JSON."""
     canonical = json.dumps(raw, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
 def dump_jsonl(items: list[dict[str, object]]) -> str:
+    """Serialize items as stable JSON Lines text."""
     return "".join(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in items)
 
 
 def counts(items: list[dict[str, object]]) -> dict[str, object]:
+    """Return item counts in total and by part and locale."""
+
     def strata(item: dict[str, object]) -> list[str]:
         value = item["strata"]
         assert isinstance(value, list)
@@ -589,6 +601,7 @@ def counts(items: list[dict[str, object]]) -> dict[str, object]:
 
 
 def write_all(holdout_phrasing: Path | None, *, force: bool = False) -> None:
+    """Write the development file, sealed holdout and manifest."""
     sealed_path = FULL / "holdout.sealed.jsonl"
     if holdout_phrasing is not None and sealed_path.exists() and not force:
         raise SystemExit("refusing to overwrite the sealed holdout; pass --force to replace it")
@@ -652,6 +665,7 @@ def write_all(holdout_phrasing: Path | None, *, force: bool = False) -> None:
 
 
 def main() -> None:
+    """Run the command line for archiving, planning or writing the distilled set."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--archive", action="store_true")
     parser.add_argument("--plan", action="store_true", help="print selection decisions")

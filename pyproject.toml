@@ -144,6 +144,8 @@ max-complexity = 10
 "src/portfolio_assistant/presentation/interaction_models.py" = ["D101"]
 "src/portfolio_assistant/presentation/operations.py" = ["D101", "D103"]
 "src/portfolio_assistant/presentation/problems.py" = ["D101"]
+# Docstrings on the Pydantic item models would be copied into the committed item schema (D101).
+"evals/harness/items.py" = ["D101"]
 # FastAPI and pydantic resolve these annotations at runtime, so presentation imports must
 # stay importable at runtime (TC001-TC003).
 "src/portfolio_assistant/presentation/**" = ["TC001", "TC002", "TC003"]
