@@ -4,9 +4,10 @@ import argparse
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 
-def manifest(api_image: str, web_image: str, api_sha: str, web_sha: str) -> dict:
+def manifest(api_image: str, web_image: str, api_sha: str, web_sha: str) -> dict[str, Any]:
     """Return the release manifest for validated image digests and commit SHAs."""
     for image in (api_image, web_image):
         if not re.fullmatch(r"[a-z0-9./_-]+@sha256:[0-9a-f]{64}", image):

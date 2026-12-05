@@ -22,10 +22,10 @@ def matches(data: bytes) -> list[str]:
 def main() -> None:
     """Scan git history and tracked files for secrets and report the findings."""
     objects = subprocess.check_output(["git", "rev-list", "--objects", "--all"]).splitlines()
-    paths = {}
+    paths: dict[str, str] = {}
     for item in objects:
-        oid, _, path = item.partition(b" ")
-        paths[oid.decode()] = path.decode(errors="replace")
+        raw_oid, _, path = item.partition(b" ")
+        paths[raw_oid.decode()] = path.decode(errors="replace")
     info = subprocess.check_output(
         ["git", "cat-file", "--batch-check"], input=("\n".join(paths) + "\n").encode()
     ).splitlines()

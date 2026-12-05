@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from typing import Any
 
 BUILD_INPUTS = (
     "infra/docker/app/Dockerfile",
@@ -22,7 +23,7 @@ BUILD_INPUTS = (
 )
 
 
-def identity(root: Path, env: dict[str, str]) -> dict:
+def identity(root: Path, env: dict[str, str]) -> dict[str, Any]:
     """Return the CI identity for the checked-out source revision and workflow environment."""
     source = subprocess.check_output(
         ["git", "-C", str(root), "rev-parse", "HEAD"], text=True

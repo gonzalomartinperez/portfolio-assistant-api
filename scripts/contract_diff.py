@@ -16,7 +16,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -25,13 +25,13 @@ OPENAPI = "contracts/openapi.json"
 SSE = "contracts/sse.schema.json"
 
 
-def resolve(schema: dict, node: dict) -> dict:
+def resolve(schema: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
     """Return the schema node a reference points to, or the node itself."""
     ref = node.get("$ref")
     return schema["$defs"][ref.rsplit("/", 1)[-1]] if ref else node
 
 
-def sse_shape(schema: dict) -> dict[str, set[str]]:
+def sse_shape(schema: dict[str, Any]) -> dict[str, set[str]]:
     """Map each event name to its required envelope and payload fields."""
     shape = {}
     for option in schema["oneOf"]:
@@ -44,7 +44,7 @@ def sse_shape(schema: dict) -> dict[str, set[str]]:
     return shape
 
 
-def sse_breaking(base: dict, head: dict) -> list[str]:
+def sse_breaking(base: dict[str, Any], head: dict[str, Any]) -> list[str]:
     """Removed event names and removed required fields; additions are always allowed."""
     old, new = sse_shape(base), sse_shape(head)
     problems = [f"SSE event removed: {name}" for name in sorted(set(old) - set(new))]
@@ -62,7 +62,7 @@ def git_show(sha: str, path: str) -> str:
     ).stdout
 
 
-def openapi_breaking(base: Path, head: Path) -> subprocess.CompletedProcess:
+def openapi_breaking(base: Path, head: Path) -> subprocess.CompletedProcess[str]:
     """Run oasdiff to detect breaking OpenAPI changes between two specs."""
     binary = shutil.which("oasdiff")
     if binary is None:

@@ -73,7 +73,7 @@ CONTINUITY_SCENARIOS = {
 def fixture_server() -> Iterator[str]:
     """Own the actual server/provider; a loopback URL alone cannot prevent paid calls."""
     config = Settings(
-        _env_file=None,
+        _env_file=None,  # type: ignore[call-arg]  # pydantic-settings runtime option
         ai_provider="fixture",
         embeddings_provider="fixture",
         allow_paid_ai=False,
