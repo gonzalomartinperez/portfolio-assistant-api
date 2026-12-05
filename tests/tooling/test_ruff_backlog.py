@@ -40,3 +40,13 @@ def test_no_family_exceeds_its_committed_ratchet():
         and count > metrics[f"static.ruff_backlog.{name}"]["value"]
     }
     assert not over, f"family: (current, ratchet) {over}"
+
+
+def test_backlog_honors_the_reviewed_pyproject_ignores_and_adds_the_test_ignores():
+    from scripts.ruff_backlog import TEST_IGNORES, inline_table, per_file_ignores
+    from tests.support import ROOT
+
+    ignores = per_file_ignores(ROOT)
+    assert "T201" in ignores["scripts/**"]
+    assert set(TEST_IGNORES) <= set(ignores["tests/**"])
+    assert inline_table({"a/**": ["X1", "Y2"]}) == '{"a/**" = ["X1", "Y2"]}'
