@@ -27,6 +27,7 @@ ENTITIES = 200
 
 
 def statistics_ms(samples):
+    """Summarize timing samples as median, p95, minimum and maximum in milliseconds."""
     return {
         "median_ms": statistics.median(samples),
         "p95_ms": sorted(samples)[math.ceil(len(samples) * 0.95) - 1],
@@ -37,6 +38,7 @@ def statistics_ms(samples):
 
 
 def pg_measure(connection):
+    """Measure PostgreSQL read and write query timings and plans."""
     reads, writes = [], []
     for index in range(WARMUPS + REPEATS):
         read = connection.execute(
@@ -67,14 +69,17 @@ def pg_measure(connection):
 
 
 def graph_hits(profile):
+    """Sum the database hits of a Neo4j profile and its children."""
     return profile["dbHits"] + sum(graph_hits(child) for child in profile.get("children", []))
 
 
 def execute_graph(graph, query, **parameters):
+    """Run a Neo4j query with a timeout and consume its result."""
     graph.run(Query(query, timeout=60), **parameters).consume()
 
 
 def graph_measure(graph):
+    """Measure Neo4j query timings and profiles."""
     parameters = {
         "version": "benchmark-v099",
         "names": ["entity-3", "entity-8", "entity-13", "entity-25", "entity-42"],
@@ -113,6 +118,7 @@ def graph_measure(graph):
 
 
 def benchmark(config, output):
+    """Run the database benchmarks under a fixture-only configuration and write the output."""
     if (
         config.ai_provider != "fixture"
         or config.embeddings_provider != "fixture"
@@ -232,6 +238,7 @@ def benchmark(config, output):
 
 
 def main():
+    """Parse arguments and run the database query benchmark."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed-owned-fixtures", action="store_true")
     parser.add_argument("--output", type=Path, required=True)

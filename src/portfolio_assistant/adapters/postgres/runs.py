@@ -2,10 +2,13 @@
 
 import asyncio
 import json
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from portfolio_assistant.adapters.postgres.db import Connect
 from portfolio_assistant.application.conversation_context import Turn
+
+if TYPE_CHECKING:
+    from portfolio_assistant.adapters.postgres.db import Connect
 
 
 class PostgresRuns:

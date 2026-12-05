@@ -2,10 +2,12 @@
 
 import re
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 from lingua import Language, LanguageDetector, LanguageDetectorBuilder
 
-from portfolio_assistant.application.language import Locale
+if TYPE_CHECKING:
+    from portfolio_assistant.application.language import Locale
 
 
 @lru_cache(maxsize=1)

@@ -1,10 +1,13 @@
 """Checkpoint storage and durable cleanup, separate from conversation transactions."""
 
+from typing import TYPE_CHECKING
+
 import psycopg
 from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg.rows import dict_row
 
-from portfolio_assistant.adapters.postgres.db import Connect
+if TYPE_CHECKING:
+    from portfolio_assistant.adapters.postgres.db import Connect
 
 
 def delete_checkpoint(thread_id: str, database_url: str) -> None:

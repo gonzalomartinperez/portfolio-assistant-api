@@ -1,9 +1,12 @@
 """Assemble the developer prompt from versioned pieces; presentation style never changes evidence policy."""
 
-from datetime import date
+from typing import TYPE_CHECKING
 
 from portfolio_assistant.adapters.prompts import default_prompts
 from portfolio_assistant.domain.prompts import prompt_version, render
+
+if TYPE_CHECKING:
+    from datetime import date
 
 
 def developer_prompt(locale: str, web: bool, today: date) -> tuple[str, str]:

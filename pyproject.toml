@@ -114,6 +114,7 @@ ignore_names = [
     "cls", # Pydantic classmethod validators.
     # Type imports used only in string arguments to cast().
     "AsyncConnection",
+    "Content",
     "DictRow",
     "ResponseInputParam",
 ]
@@ -136,11 +137,17 @@ max-complexity = 10
 # interpolates untrusted input into a command.
 # Docstrings on these Pydantic models would be published in contracts/knowledge.schema.json (D101).
 "src/portfolio_assistant/adapters/portfolio/projection.py" = ["D101"]
+# FastAPI and pydantic resolve these annotations at runtime, so presentation imports must
+# stay importable at runtime (TC001-TC003).
+"src/portfolio_assistant/presentation/**" = ["TC001", "TC002", "TC003"]
 "tests/**" = ["C901", "S603", "S607"]
 "scripts/**" = ["C901", "T201", "S603", "S607"]
 "evals/**" = ["C901", "T201"]
 "scorecard/**" = ["T201"]
 "contracts/**" = ["C901"]
+
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = ["pydantic.BaseModel", "typing.TypedDict"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

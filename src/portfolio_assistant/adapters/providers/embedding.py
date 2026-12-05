@@ -4,12 +4,14 @@ import asyncio
 import hashlib
 import math
 import re
-from typing import Protocol
-from uuid import UUID
+from typing import TYPE_CHECKING, Protocol
 
 from openai import APIError, AsyncOpenAI, OpenAI
 
 from portfolio_assistant.domain.errors import ProviderUnavailableError
+
+if TYPE_CHECKING:
+    from uuid import UUID
 
 
 def embed(text: str) -> str:

@@ -1,15 +1,17 @@
 """Transactional deduplication, global quotas and server-UTC aggregates."""
 
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from psycopg import sql
 
 from portfolio_assistant.adapters.postgres.analytics_report import read_report
-from portfolio_assistant.adapters.postgres.db import Connect
 from portfolio_assistant.domain.analytics import ProductEvent
 from portfolio_assistant.domain.analytics_country import country_label
-from portfolio_assistant.domain.analytics_interactions import PublicInteraction
-from portfolio_assistant.domain.analytics_report import AnalyticsQuery, ProductReport
+
+if TYPE_CHECKING:
+    from portfolio_assistant.adapters.postgres.db import Connect
+    from portfolio_assistant.domain.analytics_interactions import PublicInteraction
+    from portfolio_assistant.domain.analytics_report import AnalyticsQuery, ProductReport
 
 
 def prune_product_counts(conn: Any) -> None:

@@ -1,9 +1,10 @@
 """Reviewed public regions and bounded aggregate-only interaction dimensions."""
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from portfolio_assistant.domain.analytics import Section
+if TYPE_CHECKING:
+    from portfolio_assistant.domain.analytics import Section
 
 Region = Literal[
     "site-header",

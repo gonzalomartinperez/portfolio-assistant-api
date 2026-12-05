@@ -2,10 +2,12 @@
 
 import hashlib
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from langgraph.checkpoint.postgres import PostgresSaver
 
-from portfolio_assistant.adapters.postgres.db import Connect
+if TYPE_CHECKING:
+    from portfolio_assistant.adapters.postgres.db import Connect
 
 
 def validate_history(migrations: list[Path], applied: dict[str, str]) -> None:

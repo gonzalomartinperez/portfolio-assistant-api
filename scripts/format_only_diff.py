@@ -20,6 +20,7 @@ type Formatter = Callable[[str, bytes], bytes]
 
 
 def git(*args: str) -> bytes:
+    """Run git with the arguments and return its output."""
     return subprocess.run(["git", *args], check=True, capture_output=True).stdout
 
 
@@ -71,6 +72,7 @@ def format_only(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Check whether the changed paths differ only by formatting and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", required=True, help="base ref, for example origin/develop")
     parser.add_argument("paths", nargs="+")

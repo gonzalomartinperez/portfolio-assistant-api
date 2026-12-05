@@ -14,6 +14,7 @@ import os
 import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from evals.harness.cassettes import (
     CASSETTE_DATE,
@@ -28,13 +29,15 @@ from evals.harness.cassettes import (
     SpendCapError,
     recording_enabled,
 )
-from evals.harness.items import Item
 from evals.harness.loader import load_items
 from evals.harness.report import ItemOutcome, build_report
 from evals.harness.result import GradingContext
 from evals.harness.runner import run_items
-from portfolio_assistant.application.contracts import Provider
 from portfolio_assistant.bootstrap.config import Settings
+
+if TYPE_CHECKING:
+    from evals.harness.items import Item
+    from portfolio_assistant.application.contracts import Provider
 
 GOLDEN_PATH = Path("evals/golden/golden.jsonl")
 

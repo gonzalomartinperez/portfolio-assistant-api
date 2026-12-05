@@ -1,9 +1,13 @@
 """Prune expired anonymous data and its LangGraph checkpoints."""
 
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from portfolio_assistant.adapters.postgres.analytics import prune_product_counts
-from portfolio_assistant.adapters.postgres.db import Connect
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from portfolio_assistant.adapters.postgres.db import Connect
 
 
 def prune(*, connection: Connect, cleanup: Callable[[], object]) -> dict[str, int]:

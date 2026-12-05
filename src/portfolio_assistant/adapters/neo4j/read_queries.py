@@ -1,9 +1,11 @@
 """Fixed public graph reads and separately bounded publication preparation."""
 
-from collections.abc import Callable
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from neo4j import Query, Result, Session
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 READ_TIMEOUT = 2.0
 PREPARATION_TIMEOUT = 5.0

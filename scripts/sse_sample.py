@@ -17,7 +17,10 @@ from portfolio_assistant.presentation.http import execute_run
 
 
 class FixedClock:
+    """Clock fixed at a known instant."""
+
     def now(self) -> datetime:
+        """Return the fixed instant."""
         return datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
 
 
@@ -39,6 +42,8 @@ SCRIPTS = {
 
 
 def request_for(script: list[tuple[str, dict[str, object]]]) -> SimpleNamespace:
+    """Build a fake request whose run use case yields the scripted events."""
+
     async def execute(*_args: object):
         for name, payload in script:
             yield SimpleNamespace(name=name, payload=payload)
@@ -51,11 +56,13 @@ def request_for(script: list[tuple[str, dict[str, object]]]) -> SimpleNamespace:
 
 
 async def render(script: list[tuple[str, dict[str, object]]], *, progress: bool) -> str:
+    """Render the scripted events as a server-sent event stream."""
     stream = execute_run(request_for(script), RUN, CONVERSATION, "q", "en", progress=progress)
     return "".join([frame async for frame in stream])
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Write sample server-sent event streams to the output file."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args(argv)

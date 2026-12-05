@@ -21,6 +21,7 @@ RUBRIC = ("correctness", "source_support", "scope", "language", "helpfulness")
 
 
 def compile_bank(source: dict) -> dict:
+    """Compile the assistant intent source into the evaluation bank."""
     if (
         set(source)
         != {
@@ -84,6 +85,7 @@ def compile_bank(source: dict) -> dict:
 
 
 def main() -> None:
+    """Write the compiled assistant bank, or check it for drift with --check."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Fail on generated artifact drift")
     args = parser.parse_args()
