@@ -347,7 +347,7 @@ class LegacyRetrieval:
                     key for key in goals if tokens(affiliation) <= tokens(eligible[key].content)
                 ]
             if goals:
-                ranked = list(dict.fromkeys([max(goals, key=lambda key: scores[key])] + ranked))
+                ranked = list(dict.fromkeys([max(goals, key=lambda key: scores[key]), *ranked]))
         logging.getLogger("portfolio_assistant").info(
             json.dumps(
                 {

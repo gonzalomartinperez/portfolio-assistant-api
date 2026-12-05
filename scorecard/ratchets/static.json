@@ -21,8 +21,8 @@
     },
     "static.ruff_backlog_total": {
       "direction": "lower",
-      "value": 1468,
-      "source": "2026-11-14 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M3-4",
+      "value": 1299,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-ruff-1",
       "required": true
     },
     "static.ruff_backlog.E": {
@@ -57,8 +57,8 @@
     },
     "static.ruff_backlog.C4": {
       "direction": "lower",
-      "value": 4,
-      "source": "2026-11-14 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M3-4",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-ruff-1",
       "required": true
     },
     "static.ruff_backlog.UP": {
@@ -69,14 +69,14 @@
     },
     "static.ruff_backlog.SIM": {
       "direction": "lower",
-      "value": 2,
-      "source": "2026-11-14 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M3-4",
+      "value": 0,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-ruff-1",
       "required": true
     },
     "static.ruff_backlog.RUF": {
       "direction": "lower",
-      "value": 30,
-      "source": "2026-11-14 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M3-4",
+      "value": 26,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-ruff-1",
       "required": true
     },
     "static.ruff_backlog.PERF": {
@@ -93,14 +93,14 @@
     },
     "static.ruff_backlog.PT": {
       "direction": "lower",
-      "value": 202,
-      "source": "2026-11-14 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M3-4",
+      "value": 55,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-ruff-1",
       "required": true
     },
     "static.ruff_backlog.PTH": {
       "direction": "lower",
-      "value": 9,
-      "source": "2026-11-14 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M3-4",
+      "value": 1,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-ruff-1",
       "required": true
     },
     "static.ruff_backlog.TC": {
@@ -117,8 +117,8 @@
     },
     "static.ruff_backlog.S": {
       "direction": "lower",
-      "value": 187,
-      "source": "2026-11-14 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M3-4",
+      "value": 183,
+      "source": "2026-12-05 uv run python -m scripts.ruff_backlog (target ruleset, standards.md Lint), M6-ruff-1",
       "required": true
     },
     "static.ruff_backlog.T20": {

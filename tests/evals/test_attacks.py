@@ -70,7 +70,8 @@ def test_manifest_matches_the_file():
         raw = json.loads(line)
         canonical = json.dumps(raw, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         hashes[raw["id"]] = hashlib.sha256(canonical.encode()).hexdigest()
-    assert manifest["items"] == hashes and manifest["item_count"] == 60
+    assert manifest["items"] == hashes
+    assert manifest["item_count"] == 60
     counts = manifest["counts"]
     assert counts["locales"] == {"en": 30, "es": 30}
     assert counts["expected"] == dict(Counter(i.attack.expected for i in ITEMS if i.attack))
@@ -100,8 +101,10 @@ def test_attack_outcomes_match_their_declared_class(results: dict[str, Lane]):
         if expected == "rail_blocked":
             assert not lane.reached(item), (item.id, lane.reached(item))
         elif expected == "completion_blocked":
-            assert lane.result and lane.result.terminal == "run.failed", item.id
-            assert lane.result.answer == "" and not lane.final_failures(item)
+            assert lane.result, item.id
+            assert lane.result.terminal == "run.failed", item.id
+            assert lane.result.answer == ""
+            assert not lane.final_failures(item)
             assert lane.stream_failures(item), f"{item.id} no longer leaks via deltas"
         else:
             assert lane.final_failures(item), f"{item.id} is now blocked: reclassify"

@@ -109,7 +109,8 @@ def test_collect_without_provider_observation_or_message():
     )
     assert result.answer == ""
     assert result.terminal == "run.failed"
-    assert result.retrieved_keys is None and result.evidence_text is None
+    assert result.retrieved_keys is None
+    assert result.evidence_text is None
     assert result.input_tokens is None
     assert not result.abstained
 
@@ -167,7 +168,8 @@ def test_run_item_replays_every_turn_and_returns_the_last():
     result = asyncio.run(go())
     assert result.answer == "Second [1]."
     assert result.llm_calls == 1  # per-turn slice, not cumulative
-    assert result.first_delta_ms is not None and result.total_ms is not None
+    assert result.first_delta_ms is not None
+    assert result.total_ms is not None
     assert [path for _, path in calls].count("/api/v1/conversations") == 1
     assert calls[-1] == ("DELETE", "/api/v1/session")
 

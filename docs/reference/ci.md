@@ -73,6 +73,7 @@ Test modules are grouped by purpose. Run individual lanes with these commands:
 | Property | `tests/property/` (marker `property`; Hypothesis profile `ci` by default) | `uv run pytest -q tests/property`; nightly: `HYPOTHESIS_PROFILE=nightly uv run pytest -q tests/property` |
 | Architecture | `tests/architecture/` | `uv run pytest -q tests/architecture` |
 | Contract | `tests/contract/` | `uv run pytest -q tests/contract` |
+| End to end | `tests/e2e/` (marker `e2e`; one visitor journey over the composed API with fakes) | `uv run pytest -q tests/e2e` |
 | Evals | `tests/evals/` | `uv run pytest -q tests/evals` |
 | Tooling | `tests/tooling/` | `uv run pytest -q tests/tooling` |
 | Harness | `tests/harness/` | `uv run pytest -q tests/harness` |
