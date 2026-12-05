@@ -129,13 +129,6 @@ def test_minimization_removes_the_patterns_it_redacts(prefix, secret, email, pho
         assert token not in result
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "EMAIL starts with \\b, so a local part with no leading word character "
-        'is not redacted: minimize_visitor_text(" .@0.AA ") == " .@0.AA "'
-    ),
-)
 def test_email_with_a_punctuation_only_local_part_is_redacted():
     assert ".@0.AA" not in minimize_visitor_text(" .@0.AA ")
 

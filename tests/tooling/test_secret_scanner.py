@@ -3,6 +3,7 @@
 import subprocess
 import sys
 
+from scripts.scan_secrets import matches
 from tests.support import ROOT
 
 SCANNER = ROOT / "scripts/scan_secrets.py"
@@ -50,3 +51,9 @@ def test_scanner_checks_ignored_tracked_deleted_and_unmerged_history(tmp_path):
     git("add", "README.md")
     git("commit", "-m", "fixture: clean unrelated branch")
     rejected()
+
+
+def test_openai_style_tokens_are_detected_through_a_trailing_hyphen():
+    assert matches(b"sk-" + b"-" * 32) == ["openai_token"]
+    assert matches(b"sk-" + b"a" * 31 + b"-") == ["openai_token"]
+    assert matches(b"sk-" + b"a" * 31 + b" ") == []
