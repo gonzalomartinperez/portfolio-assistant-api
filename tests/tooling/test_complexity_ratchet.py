@@ -1,4 +1,8 @@
-"""The C901 offender list outside src/ may only shrink."""
+"""Module-level (per-file) C901 ratchet: the offender list outside src/ may only shrink.
+
+The ratchet is per file, not per function: a listed file may not gain new offenders unnoticed, so
+refactor and delete the file from the list. Config shape is checked so the list cannot be bypassed.
+"""
 
 import tomllib
 from pathlib import Path
@@ -26,18 +30,22 @@ TOOLING_ROOTS = ("scripts/", "evals/", "scorecard/", "contracts/")
 
 
 def test_c901_offender_list_never_grows() -> None:
-    ignored = {
-        path
-        for path, rules in RUFF["per-file-ignores"].items()
-        if "C901" in rules and path.startswith(TOOLING_ROOTS) and "*" not in path
-    }
-    assert ignored <= FROZEN_OFFENDERS
+    ignored = {path for path, rules in RUFF["per-file-ignores"].items() if "C901" in rules}
+    assert ignored <= FROZEN_OFFENDERS | {"tests/**"}
 
 
-def test_no_blanket_c901_ignore_for_tooling() -> None:
-    for path, rules in RUFF["per-file-ignores"].items():
-        if path.startswith(TOOLING_ROOTS) and "*" in path:
-            assert "C901" not in rules, path
+def test_per_file_keys_are_normalized() -> None:
+    for path in RUFF["per-file-ignores"]:
+        assert not path.startswith("./"), path
+        if "C901" in RUFF["per-file-ignores"][path] and path != "tests/**":
+            assert "*" not in path, path
+
+
+def test_complexity_limit_is_ten_and_not_globally_ignored() -> None:
+    assert RUFF["mccabe"]["max-complexity"] <= 10
+    assert "C901" not in RUFF.get("ignore", [])
+    assert "C901" not in RUFF.get("extend-ignore", [])
+    assert "C90" in RUFF["extend-select"]
 
 
 def test_offenders_exist() -> None:

@@ -1,4 +1,8 @@
-"""The mypy offender list may only shrink; every other tracked Python file is strictly typed."""
+"""Module-level mypy ratchet: the ignore_errors offender list may only shrink.
+
+The ratchet is per module, not per error. Every other non-test module is strictly typed, and the
+config shape is checked so errors cannot be hidden another way.
+"""
 
 import tomllib
 from pathlib import Path
@@ -46,3 +50,14 @@ def test_offenders_are_real_modules() -> None:
 def test_mypy_covers_every_non_test_package() -> None:
     assert {"src", "evals", "scripts", "scorecard", "contracts"} <= set(CONFIG["files"])
     assert CONFIG["strict"] is True
+
+
+def test_no_other_way_to_hide_errors() -> None:
+    for key in ("exclude", "disable_error_code", "ignore_errors"):
+        assert key not in CONFIG, key
+    for override in CONFIG["overrides"]:
+        if override.get("ignore_errors"):
+            assert set(override) == {"module", "ignore_errors"}
+        else:
+            assert set(override) - {"module"} == {"ignore_missing_imports"}
+            assert override["module"] == ["yaml"]

@@ -128,12 +128,13 @@ extend-select = ["E", "W", "F", "I", "B", "C4", "UP", "SIM", "RUF", "PERF", "PIE
 ignore = ["E501", "TRY003", "D203", "D213"]
 
 [tool.ruff.lint.mccabe]
-# M4-2: every function in src/portfolio_assistant/ stays at cyclomatic complexity 10 or less.
+# M4-2: every function in src/portfolio_assistant/, scripts, evals, scorecard and contracts stays at
+# cyclomatic complexity 10 or less, except the shrink-only offender files listed below.
 max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
-# The complexity gate covers the application package (roadmap M4-2); tooling, tests and the
-# frozen legacy copies kept for characterization are outside it.
+# The complexity gate covers the application package (roadmap M4-2) and tooling through the
+# per-file ratchet at the end of this table; tests are outside it.
 # Command-line entry points write their report to stdout (T201) and run fixed, argument-list
 # tool commands such as git, docker and uv without a shell (S603, S607); none of them
 # interpolates untrusted input into a command.
