@@ -95,6 +95,7 @@ XLING_PREFIXES = ("answerable_core", "graph_multihop")
 
 
 def normalize(text: str) -> str:
+    """Casefold text and collapse non-word runs into single spaces."""
     return re.sub(r"\W+", " ", text.casefold()).strip()
 
 
@@ -108,6 +109,7 @@ def candidates_for(locale: str, keys: dict[str, int]) -> list[dict[str, Any]]:
 
 
 def classify_kind(text: str, strata: set[str], topic: str, expects_evidence: bool) -> str:
+    """Classify a query into a retrieval kind from its text, strata and topic."""
     if not expects_evidence:
         return "no-answer"
     if "relationship" in strata or "shared_technologies" in strata:
@@ -124,6 +126,7 @@ def classify_kind(text: str, strata: set[str], topic: str, expects_evidence: boo
 
 
 def family_of(kind: str, strata: set[str]) -> str:
+    """Return the query family for a kind and its strata."""
     if "tool_use" in strata:
         return "tool_use"
     if kind == "no-answer" or "abstain" in strata:
@@ -134,13 +137,17 @@ def family_of(kind: str, strata: set[str]) -> str:
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    """Read a JSON Lines file into a list of dicts, skipping blank lines."""
     return [
         json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
 
 
 class Builder:
+    """Accumulates deduplicated retrieval queries and qrel candidates."""
+
     def __init__(self) -> None:
+        """Start with no queries, candidates or seen questions."""
         self.queries: list[dict[str, Any]] = []
         self.candidates: list[dict[str, Any]] = []
         self.seen: set[tuple[str, str]] = set()
@@ -161,6 +168,7 @@ class Builder:
         cross_lingual: bool = False,
         query_class: str = "",
     ) -> bool:
+        """Add a query with its gold candidates; return False for a duplicate."""
         marker = (normalize(text), locale)
         if marker in self.seen:
             return False
@@ -195,6 +203,7 @@ class Builder:
 
 
 def golden_queries(builder: Builder, items: list[dict[str, Any]]) -> None:
+    """Add queries derived from the single-turn golden items."""
     by_id = {item["id"]: item for item in items}
     for item in items:
         strata = set(item["strata"])
@@ -264,10 +273,12 @@ def golden_queries(builder: Builder, items: list[dict[str, Any]]) -> None:
 
 
 def gold_topic(key: str) -> str:
+    """Return the topic embedded in an evidence key."""
     return key.split("/", 1)[1].split("#", 1)[0]
 
 
 def legacy_retrieval(builder: Builder, cases: list[dict[str, Any]]) -> None:
+    """Add queries derived from the legacy retrieval cases."""
     for case in cases:
         gold = dict.fromkeys(case["qrels"], 2)
         kind = case["kind"]
@@ -295,6 +306,7 @@ def legacy_retrieval(builder: Builder, cases: list[dict[str, Any]]) -> None:
 
 
 def family_hint(family_id: str, topic: str) -> tuple[str, ...]:
+    """Return the topics hinted by a legacy family id, falling back to its topic."""
     if family_id.startswith(("rampy-", "teamcubation-")):
         return ("experience",)
     if family_id.startswith(("filomena-", "pequeverso-")):
@@ -307,6 +319,7 @@ def family_hint(family_id: str, topic: str) -> tuple[str, ...]:
 
 
 def legacy_families(builder: Builder, data: dict[str, Any], covered: set[str]) -> None:
+    """Add queries derived from legacy development families not already covered by golden items."""
     families: dict[str, dict[str, dict[str, str]]] = {}
     topics: dict[str, str] = {}
     for case in data["cases"]:
@@ -361,6 +374,7 @@ def legacy_families(builder: Builder, data: dict[str, Any], covered: set[str]) -
 
 
 def golden_covered_families(items: list[dict[str, Any]]) -> set[str]:
+    """Return the legacy family ids already distilled into golden items."""
     covered = set()
     for item in items:
         match = re.fullmatch(r"distilled:legacy-2026-10:(.+)", item["provenance"])
@@ -370,6 +384,7 @@ def golden_covered_families(items: list[dict[str, Any]]) -> set[str]:
 
 
 def build() -> Builder:
+    """Build all queries from the golden items and the legacy retrieval and family data."""
     golden = read_jsonl(GOLDEN)
     builder = Builder()
     golden_queries(builder, golden)
@@ -383,10 +398,12 @@ def build() -> Builder:
 
 
 def dumps(rows: list[dict[str, Any]]) -> str:
+    """Serialize rows as stable JSON Lines text."""
     return "".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n" for r in rows)
 
 
 def main() -> int:
+    """Write the derived queries and qrel candidates to the output directory."""
     builder = build()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "queries.jsonl").write_text(dumps(builder.queries), encoding="utf-8")
