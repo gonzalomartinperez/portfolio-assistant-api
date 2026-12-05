@@ -10,8 +10,8 @@ from pathlib import Path
 PENDING = {
     "D1": ["guard_violations", "negative_fixtures_pass", "import_linter"],
     "D2": ["max_cc", "dead_code"],
-    "D3": ["diff_coverage", "mutation_score", "flaky_30d"],
-    "D4": ["pr_p50", "pr_p95", "single_dependabot_pr", "build_once_digest"],
+    "D3": ["diff_coverage", "mutation_score"],
+    "D4": ["single_dependabot_pr", "build_once_digest"],
     "D5": ["pinned_actions", "zizmor_high", "codeql_open_high", "sbom_attested"],
     "D6": ["ttfe_p95_stubbed", "error_rate", "rss_growth", "answer_cost_p95"],
     "D7": ["log_redaction_test", "request_id_propagation_test", "health_contract"],
@@ -22,6 +22,8 @@ PENDING = {
     "P5": ["consumer_compile"],
     "P6": ["standards_drift"],
 }
+PR_P50_MINUTES = 12  # measured 8.5 min on 2026-11-22; tighten, never loosen
+PR_P95_MINUTES = 20
 BRANCH_FLOOR = 0.85  # rubrics D3 / scorecard.md: 85% branch coverage floor
 AXES = (
     "D1",
@@ -145,6 +147,13 @@ def collect(artifacts: Path, root: Path = Path()) -> dict:
     mutation = read_json(artifacts / "mutation.json")
     score = mutation.get("score") if isinstance(mutation, dict) else None
     m["mutation.score"] = metric(score, "artifacts/mutation.json (placeholder)")
+    flaky = read_json(artifacts / "flaky.json")
+    flaky_count = flaky.get("flaky") if isinstance(flaky, dict) else None
+    m["tests.flaky_30d"] = metric(flaky_count, "artifacts/flaky.json")
+    pr_ci = flaky.get("pr_ci") if isinstance(flaky, dict) else None
+    pr_ci = pr_ci if isinstance(pr_ci, dict) else {}
+    m["ci.pr_p50_minutes"] = metric(pr_ci.get("p50_minutes"), "artifacts/flaky.json")
+    m["ci.pr_p95_minutes"] = metric(pr_ci.get("p95_minutes"), "artifacts/flaky.json")
     sizes = read_json(artifacts / "image-sizes.json")
     sizes = sizes if isinstance(sizes, dict) else {}
     for name in ("api", "worker"):
@@ -193,6 +202,21 @@ def collect(artifacts: Path, root: Path = Path()) -> dict:
                 lambda v: v >= BRANCH_FLOOR,
                 f">= {BRANCH_FLOOR}",
             ),
+            criterion(
+                "D4",
+                "pr_p50",
+                val("ci.pr_p50_minutes"),
+                lambda v: v <= PR_P50_MINUTES,
+                f"<= {PR_P50_MINUTES} min",
+            ),
+            criterion(
+                "D4",
+                "pr_p95",
+                val("ci.pr_p95_minutes"),
+                lambda v: v <= PR_P95_MINUTES,
+                f"<= {PR_P95_MINUTES} min",
+            ),
+            criterion("D3", "flaky_30d", val("tests.flaky_30d"), lambda v: v == 0, "== 0"),
             criterion(
                 "D6",
                 "image_within_ratchet",
