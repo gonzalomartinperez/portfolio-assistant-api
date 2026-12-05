@@ -393,4 +393,22 @@ def document_problem_media(schema: dict[str, Any]) -> dict[str, Any]:
     return schema
 
 
+def document_validation_errors(schema: dict[str, Any]) -> dict[str, Any]:
+    """Describe 422 with the real `ErrorBody` instead of FastAPI's unused default schema.
+
+    `RequestValidationError` is handled by the problem handler, so a client never receives
+    `HTTPValidationError`; the default entries (and their component schemas) are removed.
+    """
+    reference = {"$ref": "#/components/schemas/ErrorBody"}
+    for operations in schema.get("paths", {}).values():
+        for operation in operations.values():
+            documented = operation.get("responses", {}).get("422")
+            if documented and "application/json" in documented.get("content", {}):
+                documented["content"]["application/json"] = {"schema": reference}
+    components = schema.get("components", {}).get("schemas", {})
+    components.pop("HTTPValidationError", None)
+    components.pop("ValidationError", None)
+    return schema
+
+
 ERROR_CODES: tuple[str, ...] = get_args(ErrorCode)

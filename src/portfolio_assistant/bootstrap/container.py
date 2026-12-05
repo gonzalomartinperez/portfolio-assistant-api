@@ -53,7 +53,10 @@ from portfolio_assistant.presentation.feedback import router as feedback_router
 from portfolio_assistant.presentation.http import router
 from portfolio_assistant.presentation.middleware import BodyLimit, install
 from portfolio_assistant.presentation.operations import router as operations_router
-from portfolio_assistant.presentation.problems import document_problem_media
+from portfolio_assistant.presentation.problems import (
+    document_problem_media,
+    document_validation_errors,
+)
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
@@ -381,7 +384,7 @@ def create_app(
 
     def openapi() -> dict[str, Any]:
         # Idempotent, so it also covers a schema FastAPI regenerates after a late route.
-        return document_problem_media(generate())
+        return document_problem_media(document_validation_errors(generate()))
 
     app.openapi = openapi  # type: ignore[method-assign]  # FastAPI documents this override
     return app

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from tests.load.run_load import BUDGET_KEYS, load_budgets, metrics, verdict
+from tests.load.run_load import BUDGET_KEYS, HERE, load_budgets, metrics, verdict
 
 ROWS = {
     "stream": {"Request Count": "2000", "Failure Count": "0"},
@@ -57,3 +57,14 @@ def test_budget_file_is_valid_and_rejects_bad_keys(tmp_path):
             match=r"budgets must define exactly \['error_rate', 'gap_p95_ms', 'rss_growth', 'ttfe_p95_ms'\]|baseline keys must be budget keys",
         ):
             load_budgets(path)
+
+
+def test_seeded_reference_is_consistent_and_inside_the_budgets():
+    reference = json.loads((HERE / "reference.json").read_text())
+    budgets = load_budgets()["budgets"]
+    assert reference["profile"] == "full"
+    assert len(reference["runs"]) >= 3
+    for run in reference["runs"]:
+        assert set(BUDGET_KEYS) <= set(run)  # every budgeted metric is recorded
+        assert all(run[key] <= budgets[key] for key in BUDGET_KEYS)
+        assert run["streams"] >= reference["users"] * reference["duration_s"] // 20
