@@ -9,6 +9,8 @@ from portfolio_assistant.domain.evidence import blocks_private_query, tokens
 
 @dataclass(frozen=True)
 class WebTopic:
+    """An approved technical topic with its official domain and fixed query."""
+
     name: str
     domain: str
     query: str

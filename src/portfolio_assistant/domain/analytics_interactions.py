@@ -86,6 +86,8 @@ SHELL_REGIONS: frozenset[Region] = frozenset({"site-header", "site-footer"})
 
 @dataclass(frozen=True)
 class PublicInteraction:
+    """A privacy-safe public click or section exposure within a known layout region."""
+
     event_id: str
     name: InteractionName
     section: Section
@@ -97,6 +99,7 @@ class PublicInteraction:
     cell_y: int | None = None
 
     def __post_init__(self) -> None:
+        """Reject an interaction with an unknown name, locale, layout, viewport or region."""
         if (
             self.name not in ("public_click", "section_exposure")
             or self.locale not in ("en", "es")

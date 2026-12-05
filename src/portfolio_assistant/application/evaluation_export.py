@@ -7,6 +7,8 @@ from typing import Literal, Protocol
 
 @dataclass(frozen=True)
 class EvaluationSummary:
+    """Aggregate counts of a synthetic evaluation run at a pinned source commit."""
+
     source_commit: str
     cases: int
     completed: int
@@ -15,6 +17,7 @@ class EvaluationSummary:
     scope: Literal["synthetic_evaluation"] = "synthetic_evaluation"
 
     def __post_init__(self) -> None:
+        """Reject a summary with an invalid revision, scope or non-integer counts."""
         if not re.fullmatch(r"[a-f0-9]{40}", self.source_commit):
             raise ValueError("invalid evaluation revision")
         values = (self.cases, self.completed, self.failed, self.total_ms)
@@ -32,7 +35,10 @@ class EvaluationSummary:
 
 
 class EvaluationExporter(Protocol):
-    def export(self, summary: EvaluationSummary) -> bool: ...
+    """Port that sends an evaluation summary to an external destination."""
+
+    def export(self, summary: EvaluationSummary) -> bool:
+        """Send the summary and report whether it was exported."""
 
 
 def export_evaluation(
@@ -41,6 +47,7 @@ def export_evaluation(
     authorized: bool,
     exporter: EvaluationExporter | None = None,
 ) -> Literal["disabled", "exported", "unavailable"]:
+    """Export a summary only when authorized and an exporter is available."""
     if not authorized:
         return "disabled"
     if exporter is None:

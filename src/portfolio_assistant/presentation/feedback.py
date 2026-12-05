@@ -25,6 +25,7 @@ class FeedbackView(BaseModel):
     @field_validator("observed_at")
     @classmethod
     def timezone(cls, value: str) -> str:
+        """Require a timezone in the timestamp."""
         if datetime.fromisoformat(value).tzinfo is None:
             raise ValueError("timezone_required")
         return value

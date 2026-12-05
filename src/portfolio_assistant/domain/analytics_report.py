@@ -16,6 +16,8 @@ from portfolio_assistant.domain.analytics_periods import CalendarWindow, Period
 
 @dataclass(frozen=True)
 class AnalyticsQuery:
+    """Validated filters for a product analytics report."""
+
     period: Period = "month"
     offset: int = 0
     section: Section = "home"
@@ -24,6 +26,7 @@ class AnalyticsQuery:
     locale: Literal["all", "en", "es"] = "all"
 
     def __post_init__(self) -> None:
+        """Reject a query with an unknown period, offset, section, region, viewport or locale."""
         if (
             self.period not in ("day", "week", "month")
             or type(self.offset) is not int
@@ -38,6 +41,8 @@ class AnalyticsQuery:
 
 @dataclass(frozen=True)
 class ActivityTotals:
+    """Total page views, public clicks and section exposures in a window."""
+
     page_views: int
     public_clicks: int
     section_exposures: int
@@ -45,18 +50,24 @@ class ActivityTotals:
 
 @dataclass(frozen=True)
 class DailyViews:
+    """Page views counted on one day."""
+
     day: date
     count: int
 
 
 @dataclass(frozen=True)
 class CountryViews:
+    """Page views attributed to one country."""
+
     country: str
     count: int
 
 
 @dataclass(frozen=True)
 class SectionActivity:
+    """Page views, clicks and exposures of one section."""
+
     section: Section
     page_views: int
     public_clicks: int
@@ -65,6 +76,8 @@ class SectionActivity:
 
 @dataclass(frozen=True)
 class RegionActivity:
+    """Public clicks and section exposures of one layout region."""
+
     region_id: Region
     public_clicks: int
     section_exposures: int
@@ -72,6 +85,8 @@ class RegionActivity:
 
 @dataclass(frozen=True)
 class HeatmapCell:
+    """One cell of the click heatmap with its count."""
+
     x: int
     y: int
     count: int
@@ -79,6 +94,8 @@ class HeatmapCell:
 
 @dataclass(frozen=True)
 class SemanticActivity:
+    """Count of one semantic event for a section, locale and target."""
+
     event_name: EventName
     section: Section
     locale: Literal["en", "es"]
@@ -88,6 +105,8 @@ class SemanticActivity:
 
 @dataclass(frozen=True)
 class ProductReport:
+    """Product analytics report for one calendar window."""
+
     window: CalendarWindow
     generated_at: datetime
     first_observed_at: datetime | None

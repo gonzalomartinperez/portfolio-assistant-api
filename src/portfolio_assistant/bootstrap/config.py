@@ -1,3 +1,5 @@
+"""Environment-driven settings with safety checks for production configuration."""
+
 import ipaddress
 import re
 from decimal import Decimal
@@ -63,6 +65,8 @@ def _https_origins(origins: list[ParseResult]) -> bool:
 
 
 class Settings(BaseSettings):
+    """Application settings loaded from the environment and validated as a whole."""
+
     model_config = SettingsConfigDict(
         env_file=".env.local", extra="ignore", hide_input_in_errors=True
     )
@@ -116,6 +120,7 @@ class Settings(BaseSettings):
     @field_validator("product_analytics_country_proxy_ips")
     @classmethod
     def exact_country_proxy_addresses(cls, value: str) -> str:
+        """Normalize a comma-separated list of exact proxy IP addresses."""
         addresses = set()
         for item in value.split(","):
             if not item.strip():
@@ -136,10 +141,12 @@ class Settings(BaseSettings):
     @field_validator("ops_read_token", "ops_api_commit", "otel_private_endpoint", mode="before")
     @classmethod
     def empty_optional_operations(cls, value: object) -> object:
+        """Treat an empty optional operations value as unset."""
         return None if value == "" else value
 
     @model_validator(mode="after")
     def safe_configuration(self) -> Self:
+        """Validate the whole configuration for exposure, telemetry, prices and providers."""
         self._check_exposure()
         if not self.otel_sdk_disabled:
             self._check_telemetry()
@@ -246,13 +253,16 @@ class Settings(BaseSettings):
 
     @property
     def origins(self) -> list[str]:
+        """Return the allowed CORS origins as a list."""
         return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
 
     @property
     def cookie_name(self) -> str:
+        """Return the session cookie name for the current cookie security mode."""
         return "__Host-assistant_session" if self.secure_cookies else "assistant_session_dev"
 
 
 @lru_cache
 def settings() -> Settings:
+    """Return the cached application settings."""
     return Settings()

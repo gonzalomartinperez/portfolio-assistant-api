@@ -15,6 +15,7 @@ from portfolio_assistant.application.contracts import (
 
 
 def bounded_sources(sources: tuple[Evidence, ...]) -> tuple[Evidence, ...]:
+    """Keep at most five sources that fit within the prompt character budget."""
     result = []
     remaining = 19000
     for source in sources[:5]:
@@ -27,6 +28,7 @@ def bounded_sources(sources: tuple[Evidence, ...]) -> tuple[Evidence, ...]:
 
 
 def context(sources: tuple[Evidence, ...], *, include_urls: bool = False) -> str:
+    """Render up to five sources as the public context block for the prompt."""
     return "\n".join(
         f"PUBLIC SOURCE [{index}] {source.path} lines {source.start_line}-{source.end_line}"
         + (f" canonical_url={source.url}" if include_urls else "")
@@ -42,6 +44,7 @@ async def generate(
     accounting: Accounting | None,
     max_characters: int = 40000,
 ) -> AsyncGenerator[str]:
+    """Stream the answer text for a command, settling provider usage with accounting."""
     if accounting and sources:
         await accounting.reserve(command.run_id)
     count = 0

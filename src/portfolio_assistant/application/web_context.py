@@ -8,6 +8,8 @@ from portfolio_assistant.domain.web_policy import WebTopic, approved_web_url, te
 
 
 class SearchAccounting(Protocol):
+    """Port that accounts for the cost of a web search."""
+
     async def reserve(self) -> UUID:
         """Reserve search fee plus bounded model tokens before network I/O."""
         ...
@@ -21,18 +23,24 @@ class SearchAccounting(Protocol):
 
 @dataclass(frozen=True)
 class WebReference:
+    """Title and URL of a public web page."""
+
     title: str
     url: str
 
 
 @dataclass(frozen=True)
 class WebSupplement:
+    """Short text from a web search with its references."""
+
     topic: str
     text: str
     references: tuple[WebReference, ...]
 
 
 class WebSearch(Protocol):
+    """Port that searches the web for one fixed technical topic."""
+
     async def search(self, topic: WebTopic) -> WebSupplement | None:
         """Read one fixed public query; no visitor data, actions or automatic retry."""
         ...
@@ -41,6 +49,7 @@ class WebSearch(Protocol):
 async def supplement(
     question: str, evidence: str, search: WebSearch | None
 ) -> WebSupplement | None:
+    """Return web context for a technical topic found in the question, if allowed."""
     topic = technical_topic(question, evidence) if search else None
     if not topic or not search:
         return None

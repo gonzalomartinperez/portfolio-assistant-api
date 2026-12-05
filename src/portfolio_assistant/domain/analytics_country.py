@@ -257,4 +257,5 @@ COUNTRIES = frozenset(
 
 
 def country_label(value: str | None) -> str:
+    """Return the country code if it is known, otherwise "unknown"."""
     return value if isinstance(value, str) and value in COUNTRIES else "unknown"
