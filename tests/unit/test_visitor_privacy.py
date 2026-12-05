@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 
 import httpx
 import pytest
@@ -44,8 +45,14 @@ from tests.support import FixedClock
         ("éuser@example.com", "é(email)"),
         ("日本a@b.com", "日本(email)"),
         ("_u@x.com", "(email)"),
-        # Pins current behavior: a local part over 64 characters is not matched at all.
-        ("a" * 70 + "@example.com", "a" * 70 + "@example.com"),
+        ("a" * 70 + "@example.com", "(email)"),
+        ("a" * 65 + "@example.com", "(email)"),
+        ("a" * 200 + "@example.com", "(email)"),
+        ("a@b.com+c@d.com", "(email)(email)"),
+        ("a@b.com.c@d.com", "(email)(email)"),
+        ("a@b.com-c@d.com", "(email)(email)"),
+        ("a@b.com%c@d.com", "(email)(email)"),
+        ("x " + "a" * 3900 + "@example.com", "x (email)"),
     ],
 )
 def test_common_identifiers_minimize_idempotently_without_increasing_bounds(text, expected):
@@ -147,3 +154,39 @@ def test_real_sdk_sends_minimized_context_and_unchanged_public_evidence(locale):
     instructions = request["input"][0]["content"]
     assert "without scolding" in instructions
     assert "does not train you or update the corpus" in instructions
+
+
+def test_fuzzed_joined_email_input_is_idempotent():
+    result = minimize_visitor_text("%o@l.atA%tl_@imb.lA%@om/ @i@m1it /")
+    assert minimize_visitor_text(result) == result
+
+
+def _best_of(text, runs=5):
+    best = float("inf")
+    for _ in range(runs):
+        started = time.perf_counter()
+        minimize_visitor_text(text)
+        best = min(best, time.perf_counter() - started)
+    return best
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda n: "." * n,
+        lambda n: "a." * (n // 2),
+        lambda n: "a" * n,
+        lambda n: "-" * (n - 2) + "@x",
+        lambda n: "a@" * (n // 2),
+        lambda n: "a@b.cc+" * (n // 7),
+    ],
+)
+def test_email_scanning_scales_linearly_on_adversarial_input(build):
+    small, large = build(4000), build(16000)
+    small_time, large_time = _best_of(small), _best_of(large)
+    assert large_time < 2.0
+    # Linear input growth is 4x; quadratic scanning measured 17-26x.
+    assert large_time / max(small_time, 1e-5) < 8
+    result = minimize_visitor_text(small)
+    assert len(result) <= len(small)
+    assert minimize_visitor_text(result) == result
