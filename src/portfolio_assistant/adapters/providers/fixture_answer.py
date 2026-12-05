@@ -1,3 +1,5 @@
+"""Deterministic excerpt-based answers used by the fixture provider."""
+
 import re
 from dataclasses import dataclass, field
 
@@ -23,6 +25,7 @@ def metric_excerpts(content: str) -> list[str]:
 
 
 def language_excerpts(content: str) -> list[str]:
+    """Extract language and proficiency level pairs from source text."""
     return [
         f"{language}: {level}"
         for language, level in re.findall(
@@ -81,6 +84,7 @@ class _Scan:
 
 def fixture_message(question: str, evidence: str, locale: str) -> str:
     # A deterministic excerpt viewer, not a model-quality simulation.
+    """Build a deterministic excerpt answer from the evidence in the given locale."""
     insufficient = insufficient_message(locale)
     if not evidence:
         return _no_evidence_message(question, locale, insufficient)
@@ -250,6 +254,7 @@ def _quoted_message(question: str, evidence: str, locale: str, insufficient: str
 
 
 def query_terms(question: str) -> set[str]:
+    """Return the question's words of five or more characters, excluding stop words."""
     stop = {
         "about",
         "could",

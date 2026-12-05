@@ -24,6 +24,10 @@ if TYPE_CHECKING:
 
 
 def read_report(connection: Connect, query: AnalyticsQuery) -> ProductReport:
+    """Read a consistent read-only snapshot of aggregates as a product report.
+
+    Small country and heatmap counts are withheld or suppressed.
+    """
     with connection() as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         conn.execute("SET LOCAL statement_timeout='2000ms'")

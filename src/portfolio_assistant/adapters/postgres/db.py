@@ -1,3 +1,5 @@
+"""PostgreSQL connection pool, short-lived connections and error translation."""
+
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from typing import Any
@@ -11,6 +13,7 @@ type Connect = Callable[[], AbstractContextManager[Any]]
 
 
 def pool(database_url: str) -> ConnectionPool:
+    """Create an unopened bounded connection pool with dict rows and statement timeouts."""
     return ConnectionPool(
         database_url,
         open=False,
@@ -29,6 +32,7 @@ def pool(database_url: str) -> ConnectionPool:
 @contextmanager
 def connect(database_url: str) -> Iterator[Any]:
     # CLI operations own short-lived connections; the HTTP composition injects a pool.
+    """Open a short-lived dict-row connection with connect, statement and lock timeouts."""
     with psycopg.connect(
         database_url,
         row_factory=dict_row,

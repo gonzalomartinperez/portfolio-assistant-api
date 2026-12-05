@@ -26,14 +26,19 @@ DEVELOPER_INSTRUCTION = "Perform exactly one web search for the supplied fixed q
 
 @dataclass(frozen=True)
 class CacheEntry:
+    """Cached search result with its monotonic expiry time."""
+
     expires: float
     value: WebSupplement | None
 
 
 class OpenAIWebSearch:
+    """One-lookup OpenAI web search per topic with caching and per-topic locks."""
+
     def __init__(
         self, client: AsyncOpenAI, accounting: SearchAccounting, timeout: float = 12
     ) -> None:
+        """Store the client, accounting and timeout, and create the cache and locks."""
         self.client = client
         self.accounting = accounting
         self.timeout = timeout
@@ -41,6 +46,11 @@ class OpenAIWebSearch:
         self.locks = {topic.name: asyncio.Lock() for topic in TOPICS}
 
     async def search(self, topic: WebTopic) -> WebSupplement | None:
+        """Return the topic's web supplement, using the cache, or None when unavailable.
+
+        Raises:
+            ValueError: If the topic is not supported.
+        """
         if topic not in TOPICS:
             raise ValueError("unsupported public technical topic")
         cached = self._fresh(topic)
@@ -132,6 +142,7 @@ class OpenAIWebSearch:
         return value
 
     def unavailable(self, topic: WebTopic) -> WebSupplement | None:
+        """Cache a short-lived miss for the topic and return None."""
         self.cache[topic.name] = CacheEntry(time.monotonic() + 60, None)
         return None
 

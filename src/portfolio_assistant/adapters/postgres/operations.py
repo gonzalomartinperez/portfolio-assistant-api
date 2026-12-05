@@ -16,36 +16,61 @@ if TYPE_CHECKING:
 
 
 class OperationsConfig(Protocol):
+    """Operational settings read when building the snapshot."""
+
     @property
-    def knowledge_freshness_seconds(self) -> int: ...
+    def knowledge_freshness_seconds(self) -> int:
+        """Return the knowledge watch age in seconds after which knowledge is stale."""
+
     @property
-    def ops_api_commit(self) -> str | None: ...
+    def ops_api_commit(self) -> str | None:
+        """Return the deployed API commit, if known."""
+
     @property
-    def monthly_budget_usd(self) -> str: ...
+    def monthly_budget_usd(self) -> str:
+        """Return the monthly budget in USD."""
+
     @property
-    def input_usd_per_million(self) -> str: ...
+    def input_usd_per_million(self) -> str:
+        """Return the input token price in USD per million tokens."""
+
     @property
-    def output_usd_per_million(self) -> str: ...
+    def output_usd_per_million(self) -> str:
+        """Return the output token price in USD per million tokens."""
+
     @property
-    def embedding_usd_per_million(self) -> str: ...
+    def embedding_usd_per_million(self) -> str:
+        """Return the embedding price in USD per million tokens."""
 
 
 class ExecutionStore(Protocol):
-    def save(self, execution: Execution, sampled: bool) -> None: ...
+    """Durable store for finished executions."""
+
+    def save(self, execution: Execution, sampled: bool) -> None:
+        """Persist an execution with its sampling decision."""
 
 
 class ExecutionExporter(Protocol):
-    def record(self, execution: Execution) -> bool: ...
-    def close(self) -> None: ...
+    """Exporter of finished executions to an external telemetry system."""
+
+    def record(self, execution: Execution) -> bool:
+        """Export an execution and return whether its trace was sampled."""
+
+    def close(self) -> None:
+        """Release exporter resources."""
 
 
 class PostgresOperations:
+    """PostgreSQL store and status snapshot for operational executions."""
+
     def __init__(self, connection: Connect, config: OperationsConfig, *, clock: Clock) -> None:
+        """Store the connection factory, configuration and clock."""
         self.clock = clock
         self.connection = connection
         self.config = config
 
     def save(self, execution: Execution, sampled: bool) -> None:
+        """Insert an execution row under short statement and lock timeouts."""
         with self.connection() as conn:
             conn.execute("SET LOCAL statement_timeout=500")
             conn.execute("SET LOCAL lock_timeout=200")
@@ -64,6 +89,11 @@ class PostgresOperations:
             )
 
     def snapshot(self) -> dict[str, Any]:
+        """Return knowledge freshness, execution counts, usage and recent sampled traces.
+
+        Raises:
+            RuntimeError: If no active knowledge version exists.
+        """
         with self.connection() as conn:
             conn.execute("SET LOCAL statement_timeout=2000")
             knowledge = conn.execute(
@@ -140,6 +170,8 @@ class PostgresOperations:
 
 
 class OperationalObserver:
+    """Bounded queue that records executions off the request path, dropping when full or closed."""
+
     def __init__(
         self,
         store: ExecutionStore,
@@ -147,6 +179,7 @@ class OperationalObserver:
         sample_ratio: float,
         exporter: ExecutionExporter | None = None,
     ) -> None:
+        """Create the bounded queue and store the sampling and export settings."""
         self.store = store
         self.sample_ratio = sample_ratio
         self.exporter = exporter
@@ -156,11 +189,17 @@ class OperationalObserver:
         self.closed = False
 
     def start(self) -> None:
+        """Start the background consumer task.
+
+        Raises:
+            RuntimeError: If the observer is already started.
+        """
         if self.worker is not None:
             raise RuntimeError("observer_already_started")
         self.worker = asyncio.create_task(self._consume())
 
     def record(self, execution: Execution) -> None:
+        """Queue an execution without blocking, counting a drop when closed or full."""
         if self.closed:
             self.dropped += 1
             return
@@ -197,6 +236,7 @@ class OperationalObserver:
                 self.queue.task_done()
 
     async def close(self) -> None:
+        """Drain the queue briefly, stop the consumer and close the exporter."""
         if self.closed:
             return
         self.closed = True
