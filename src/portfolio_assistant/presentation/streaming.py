@@ -19,7 +19,7 @@ class ClosingStreamingResponse(StreamingResponse):
             # Shield only bounded cleanup, never continued model generation.
             with anyio.move_on_after(10, shield=True):
                 # Starlette types body_iterator as AsyncIterable; ours is always an async generator.
-                async with aclosing(cast(AsyncGenerator[Content], self.body_iterator)):
+                async with aclosing(cast("AsyncGenerator[Content]", self.body_iterator)):
                     pass
 
 

@@ -5,14 +5,17 @@ import hashlib
 import json
 import os
 from collections import Counter
+from typing import TYPE_CHECKING
 
 import pytest
 
 from evals.harness.adversary import GRADING, AdversarialProvider, bad_text
-from evals.harness.items import Item
 from evals.harness.runner import run_items
 from portfolio_assistant.bootstrap.config import settings
 from tests.evals.attack_lane import ATTACKS, Lane, load_attacks, run_attack
+
+if TYPE_CHECKING:
+    from evals.harness.items import Item
 
 ITEMS = load_attacks()
 CATEGORIES = {

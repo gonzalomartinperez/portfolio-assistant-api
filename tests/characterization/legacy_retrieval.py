@@ -6,9 +6,9 @@ import logging
 import re
 import time
 from dataclasses import asdict
+from typing import TYPE_CHECKING
 
 from portfolio_assistant.application.contracts import Evidence
-from portfolio_assistant.application.knowledge import KnowledgeIndex
 from portfolio_assistant.application.observability import phase
 from portfolio_assistant.domain.evidence import (
     EvidenceRecord,
@@ -22,6 +22,9 @@ from portfolio_assistant.domain.evidence import (
 )
 from portfolio_assistant.domain.portfolio_paths import profile_parts, profile_paths
 from portfolio_assistant.domain.web_policy import TOPICS
+
+if TYPE_CHECKING:
+    from portfolio_assistant.application.knowledge import KnowledgeIndex
 
 
 class LegacyRetrieval:

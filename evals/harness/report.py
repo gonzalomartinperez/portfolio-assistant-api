@@ -3,12 +3,15 @@
 import json
 import os
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from math import sqrt
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-from evals.harness.result import GradeResult
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from pathlib import Path
+
+    from evals.harness.result import GradeResult
 
 
 @dataclass(frozen=True)

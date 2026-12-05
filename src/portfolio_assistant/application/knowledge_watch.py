@@ -1,14 +1,16 @@
 """Coalesce public revisions while one index job runs; no HTTP lifecycle coupling."""
 
 import asyncio
-from collections.abc import Callable
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from portfolio_assistant.domain.errors import (
     BudgetExhaustedError,
     DependencyUnavailableError,
     ProviderUnavailableError,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class PublicSource(Protocol):

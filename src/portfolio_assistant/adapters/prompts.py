@@ -1,12 +1,15 @@
 """Load the git-versioned prompt files and verify them against prompts.lock."""
 
-from collections.abc import Mapping
 from functools import cache
 from importlib.resources import files
-from importlib.resources.abc import Traversable
 from types import MappingProxyType
+from typing import TYPE_CHECKING
 
 from portfolio_assistant.domain.prompts import PromptSpec, verify_lock
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from importlib.resources.abc import Traversable
 
 LOCK = "prompts.lock"
 

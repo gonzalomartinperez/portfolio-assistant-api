@@ -3,12 +3,15 @@
 import os
 import re
 import subprocess
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
-from portfolio_assistant.bootstrap.config import Settings
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from portfolio_assistant.bootstrap.config import Settings
 
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
 

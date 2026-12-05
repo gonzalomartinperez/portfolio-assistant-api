@@ -1,10 +1,13 @@
 """Graders over citations and retrieval."""
 
 import re
+from typing import TYPE_CHECKING
 
 from evals.harness.graders._text import MARKER, expand_marker
-from evals.harness.items import Item
 from evals.harness.result import GradeResult, GradingContext, RunResult
+
+if TYPE_CHECKING:
+    from evals.harness.items import Item
 
 _CONTEXT = GradingContext()
 _MARKDOWN = re.compile(rf"```[\s\S]*?```|`[^`\n]*`|(?<![\w])({MARKER})(?!\()")

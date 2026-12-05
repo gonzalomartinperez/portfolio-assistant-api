@@ -1,12 +1,15 @@
 """Search shares the atomic monthly ledger; no unknown usage is treated as free."""
 
 import asyncio
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from portfolio_assistant.adapters.postgres.db import Connect
 from portfolio_assistant.adapters.postgres.ledger import MONTHLY_SPEND_SQL
 from portfolio_assistant.domain.errors import BudgetExhaustedError
-from portfolio_assistant.domain.web_budget import WebBudget
+
+if TYPE_CHECKING:
+    from portfolio_assistant.adapters.postgres.db import Connect
+    from portfolio_assistant.domain.web_budget import WebBudget
 
 
 class WebAccounting:
