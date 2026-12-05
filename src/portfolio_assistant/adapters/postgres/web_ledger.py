@@ -10,11 +10,20 @@ from portfolio_assistant.domain.web_budget import WebBudget
 
 
 class WebAccounting:
+    """Web search reservations and settlements in the shared spend ledger."""
+
     def __init__(self, connection: Connect, budget: WebBudget) -> None:
+        """Store the connection factory and web budget."""
         self.connection = connection
         self.budget = budget
 
     async def reserve(self) -> UUID:
+        """Reserve the maximum search cost and return its ledger id.
+
+        Raises:
+            BudgetExhaustedError: If the reservation would exceed the monthly cutoff.
+        """
+
         def operation() -> UUID:
             identifier = uuid4()
             with self.connection() as conn:
@@ -33,6 +42,7 @@ class WebAccounting:
     async def settle(
         self, identifier: UUID, input_tokens: int, output_tokens: int, calls: int
     ) -> None:
+        """Record the actual cost of a search from its token usage and call count."""
         cost = self.budget.cost(input_tokens, output_tokens, calls)
 
         def operation() -> None:

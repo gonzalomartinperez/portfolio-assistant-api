@@ -131,6 +131,8 @@ max-complexity = 10
 [tool.ruff.lint.per-file-ignores]
 # The complexity gate covers the application package (roadmap M4-2); tooling, tests and the
 # frozen legacy copies kept for characterization are outside it.
+# Docstrings on these Pydantic models would be published in contracts/knowledge.schema.json (D101).
+"src/portfolio_assistant/adapters/portfolio/projection.py" = ["D101"]
 "tests/**" = ["C901"]
 "scripts/**" = ["C901"]
 "evals/**" = ["C901"]

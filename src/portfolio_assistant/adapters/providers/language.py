@@ -10,6 +10,7 @@ from portfolio_assistant.application.language import Locale
 
 @lru_cache(maxsize=1)
 def output_detector() -> LanguageDetector:
+    """Return the cached detector for the supported languages."""
     return LanguageDetectorBuilder.from_languages(
         Language.ENGLISH,
         Language.SPANISH,
@@ -21,7 +22,10 @@ def output_detector() -> LanguageDetector:
 
 
 class LocalLanguageDetector:
+    """Offline detector of the language of questions and model output."""
+
     def supported(self, text: str) -> Locale | None:
+        """Return the confident English or Spanish locale of text, or None."""
         cleaned = re.sub(r"https?://\S+|`[^`]*`", "", text)
         if len(re.findall(r"[^\W\d_]+", cleaned)) < 3:
             return None

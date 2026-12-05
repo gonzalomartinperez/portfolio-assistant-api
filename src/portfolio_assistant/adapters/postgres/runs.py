@@ -1,3 +1,5 @@
+"""PostgreSQL run lifecycle storage."""
+
 import asyncio
 import json
 from uuid import UUID, uuid4
@@ -7,13 +9,19 @@ from portfolio_assistant.application.conversation_context import Turn
 
 
 class PostgresRuns:
+    """Async run state transitions, history and completion backed by PostgreSQL."""
+
     def __init__(self, connect: Connect) -> None:
+        """Store the connection factory."""
         self.connect = connect
 
     async def start(self, run_id: UUID) -> bool:
+        """Move a pending run to running and return whether it changed."""
         return await asyncio.to_thread(self._transition, run_id, "running")
 
     async def history(self, run_id: UUID, conversation_id: UUID) -> tuple[Turn, ...]:
+        """Return up to 12 earlier turns of a running run's conversation, oldest first."""
+
         def read() -> tuple[Turn, ...]:
             with self.connect() as conn:
                 rows = conn.execute(
@@ -31,6 +39,8 @@ class PostgresRuns:
         return await asyncio.to_thread(read)
 
     async def running(self, run_id: UUID) -> bool:
+        """Return whether the run is currently running."""
+
         def read() -> bool:
             with self.connect() as conn:
                 row = conn.execute("SELECT state FROM runs WHERE id=%s", (run_id,)).fetchone()
@@ -61,6 +71,12 @@ class PostgresRuns:
         answer: str,
         citations: list[dict[str, object]],
     ) -> UUID | None:
+        """Save the assistant answer and complete a running run.
+
+        Returns:
+            The new message id, or None if the run was not running.
+        """
+
         def save() -> UUID | None:
             with self.connect() as conn:
                 state = conn.execute(
@@ -82,7 +98,9 @@ class PostgresRuns:
         return await asyncio.to_thread(save)
 
     async def fail(self, run_id: UUID, code: str) -> bool:
+        """Mark an active run failed with an error code and return whether it changed."""
         return await asyncio.to_thread(self._transition, run_id, "failed", code)
 
     async def interrupt(self, run_id: UUID) -> None:
+        """Mark an active run interrupted."""
         await asyncio.to_thread(self._transition, run_id, "interrupted", "run_interrupted")
