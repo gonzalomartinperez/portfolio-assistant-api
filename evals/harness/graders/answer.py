@@ -1,11 +1,14 @@
 """Graders over the answer text: language, abstention, forbidden claims, required facts."""
 
 import re
+from typing import TYPE_CHECKING
 
 from evals.harness.graders._text import MARKER, contains_phrase, fold
-from evals.harness.items import Item
 from evals.harness.result import GradeResult, GradingContext, RunResult
 from portfolio_assistant.adapters.providers.language import LocalLanguageDetector
+
+if TYPE_CHECKING:
+    from evals.harness.items import Item
 
 _DETECTOR = LocalLanguageDetector()
 _MARKERS = re.compile(MARKER)

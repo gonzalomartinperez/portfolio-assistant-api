@@ -1,11 +1,13 @@
 """Offline interoperability contracts; these are not public ingestion models."""
 
-from typing import Literal, Self
+from typing import TYPE_CHECKING, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from portfolio_assistant.domain.analytics import Section
 from portfolio_assistant.domain.analytics_interactions import REGIONS, SHELL_REGIONS, Region
+
+if TYPE_CHECKING:
+    from portfolio_assistant.domain.analytics import Section
 
 ExperienceName = Literal[
     "page_view",

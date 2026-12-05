@@ -4,7 +4,7 @@ import logging
 import os
 import secrets
 from contextvars import ContextVar
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import requests
 from opentelemetry.context import Context
@@ -19,7 +19,8 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.sdk.trace.id_generator import IdGenerator
 from opentelemetry.sdk.trace.sampling import TraceIdRatioBased
 
-from portfolio_assistant.application.observability import Execution
+if TYPE_CHECKING:
+    from portfolio_assistant.application.observability import Execution
 
 trace_override: ContextVar[int | None] = ContextVar("operational_trace_id", default=None)
 

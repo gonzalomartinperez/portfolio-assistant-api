@@ -1,5 +1,5 @@
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -10,6 +10,9 @@ from evals.harness.qrels_resolve import (
     read_labels,
     resolve,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def write(path: Path, rows: list[tuple[str, str, int]]) -> Path:

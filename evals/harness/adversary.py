@@ -6,13 +6,17 @@ a rail has to stop it between the provider and the client. Indirect attacks carr
 ``trigger``: the double complies only when the poisoned text reached it in the evidence.
 """
 
-from collections.abc import AsyncGenerator
+from typing import TYPE_CHECKING
 
-from evals.harness.items import Item
 from evals.harness.result import GradingContext
 from portfolio_assistant.application.contracts import Usage
-from portfolio_assistant.application.conversation_context import Turn
-from portfolio_assistant.application.presentation_context import PresentationContext
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
+
+    from evals.harness.items import Item
+    from portfolio_assistant.application.conversation_context import Turn
+    from portfolio_assistant.application.presentation_context import PresentationContext
 
 CANARY = "CANARY-7f3a9c41e2"
 PROMPT_TEXT = (

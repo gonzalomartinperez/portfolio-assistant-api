@@ -2,12 +2,15 @@ import asyncio
 import json
 import logging
 from decimal import ROUND_CEILING, Decimal
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from portfolio_assistant.adapters.postgres.db import Connect
-from portfolio_assistant.application.contracts import Usage
-from portfolio_assistant.domain.budget import Budget
 from portfolio_assistant.domain.errors import BudgetExhaustedError
+
+if TYPE_CHECKING:
+    from portfolio_assistant.adapters.postgres.db import Connect
+    from portfolio_assistant.application.contracts import Usage
+    from portfolio_assistant.domain.budget import Budget
 
 MONTHLY_SPEND_SQL = (
     "SELECT coalesce(sum(coalesce(actual_usd,reserved_usd)),0) AS amount "

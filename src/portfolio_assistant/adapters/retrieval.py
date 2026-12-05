@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from neo4j import READ_ACCESS, Query
 from neo4j.exceptions import Neo4jError, ServiceUnavailable, SessionExpired
@@ -11,14 +11,16 @@ from portfolio_assistant.adapters.neo4j.read_queries import (
     RELATED_RELATIONSHIPS_QUERY,
     probe_reads,
 )
-from portfolio_assistant.adapters.postgres.db import Connect
 from portfolio_assistant.adapters.providers.embedding import FixtureEmbeddings, vector
-from portfolio_assistant.application.embeddings import Embeddings
 from portfolio_assistant.application.knowledge import Chunk, Corpus
-from portfolio_assistant.application.language import Locale
 from portfolio_assistant.domain.errors import RejectedError
-from portfolio_assistant.domain.knowledge import Suggestion
 from portfolio_assistant.domain.portfolio_paths import corpus_version, profile_paths
+
+if TYPE_CHECKING:
+    from portfolio_assistant.adapters.postgres.db import Connect
+    from portfolio_assistant.application.embeddings import Embeddings
+    from portfolio_assistant.application.language import Locale
+    from portfolio_assistant.domain.knowledge import Suggestion
 
 
 class KnowledgeIndex:
