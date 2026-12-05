@@ -8,7 +8,7 @@ Only the latest release on the default branch receives security fixes. Older tag
 
 Please do not open a public issue for a vulnerability.
 
-1. Open the repository's [Security tab](https://github.com/gonzalomartinperez/portfolio-assistant-api/security) and choose **Report a vulnerability**, or go straight to the [private advisory form](https://github.com/gonzalomartinperez/portfolio-assistant-api/security/advisories/new) (GitHub private vulnerability reporting).
+1. Open the repository's **Security** tab and choose **Report a vulnerability** (GitHub private vulnerability reporting).
 2. Include the affected version or commit, the impact, and the steps to reproduce.
 3. Do not include real personal data or live credentials in the report.
 
@@ -23,8 +23,6 @@ Please do not open a public issue for a vulnerability.
 | Public advisory and credit (if wanted) | after the fix is released |
 
 Secrets that reach the repository are rotated first and removed from history only after rotation.
-
-See also the [GitHub coordinated disclosure guide](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability) and this repository's [deployment contract](docs/reference/deployment-contract.md) for the operational boundary.
 
 ## Scope
 
