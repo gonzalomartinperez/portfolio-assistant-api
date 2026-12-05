@@ -174,3 +174,10 @@ After the M6-1 test PRs (#229 application and budget, #230 graders) the full cam
 76, 82, 81 and 98. From this point both workflows run the gate with `--enforce`: the weekly run against
 the ratchets, the PR run against the 60% break floor (`--changed`). The `also_copy` list names the eval
 directories explicitly, so the sealed holdout is never copied into the mutants sandbox.
+
+On 2026-12-05 `tests/unit/test_evidence_keywords.py` pins every keyword of the evidence policy
+(spoken-language cues, private-query terms, comparison exclusions, affiliation premises, boost
+words, provenance spans). A local mutmut run over the six domain files measured 856 of 913 killed
+(93.76%): `domain/evidence.py` went from 159 to 19 survivors, and the domain ratchet moved from
+76 to 93. The remaining evidence survivors are case-only changes inside case-insensitive regexes
+(equivalent mutants).
