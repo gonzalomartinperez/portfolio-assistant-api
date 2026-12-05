@@ -69,7 +69,7 @@ def wall_clock_errors(module: str, source: str) -> list[str]:
 
 def dependencies(module: str, source: str, *, package: bool = False) -> set[str]:
     """Return the modules a source file imports, resolving relative imports."""
-    result = set()
+    result: set[str] = set()
     parent = module if package else module.rpartition(".")[0]
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):

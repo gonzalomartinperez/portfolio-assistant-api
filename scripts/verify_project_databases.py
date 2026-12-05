@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 from contextlib import ExitStack
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 import psycopg
@@ -52,6 +52,13 @@ class FixtureImage(BaseModel):
 
     identity: str = Field(alias="Id", pattern=r"^sha256:[a-f0-9]{64}$")
     configuration: ImageConfiguration = Field(alias="Config")
+
+
+def user_count(connection: psycopg.Connection[Any]) -> int:
+    """Return the number of rows in the IAM user table."""
+    row = connection.execute('SELECT count(*) FROM "user"').fetchone()
+    assert row is not None
+    return int(row[0])
 
 
 def verify_image(target: ProjectPostgres, image: str) -> dict[str, object]:
@@ -227,7 +234,7 @@ def main() -> None:
         arguments.postgres_image, authorized=arguments.authorize_fixture
     ) as target:
         config = Settings(
-            _env_file=None,
+            _env_file=None,  # type: ignore[call-arg]  # pydantic-settings runtime option
             database_url=target.connection_info("portfolio_api_migrator"),
             ai_provider="fixture",
             embeddings_provider="fixture",
@@ -371,9 +378,9 @@ def main() -> None:
         with psycopg.connect(target.connection_info("portfolio_iam_migrator")) as connection:
             connection.execute((backoffice / "migrations/runtime-grants.sql").read_text())
         with psycopg.connect(target.connection_info("portfolio_iam_runtime")) as held_iam:
-            assert held_iam.execute('SELECT count(*) FROM "user"').fetchone()[0] > 0
+            assert user_count(held_iam) > 0
             target.restore("portfolio_assistant", api_dump)
-            assert held_iam.execute('SELECT count(*) FROM "user"').fetchone()[0] > 0
+            assert user_count(held_iam) > 0
         target.sql_as("portfolio_api_migrator", (root / "deploy/runtime-grants.sql").read_text())
         target.sql_as(
             "portfolio_api_migrator",
@@ -410,7 +417,7 @@ def main() -> None:
             with psycopg.connect(
                 replacement.connection_info("portfolio_iam_runtime")
             ) as restored_iam:
-                assert restored_iam.execute('SELECT count(*) FROM "user"').fetchone()[0] > 0
+                assert user_count(restored_iam) > 0
         receipt = {
             "platform_before_and_after_recovery": platform,
             "both_actual_migration_commands": True,

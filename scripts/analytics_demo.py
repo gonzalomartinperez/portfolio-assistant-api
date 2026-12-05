@@ -155,7 +155,7 @@ def main() -> None:
         key.chmod(0o600)
         target = cleanup.enter_context(project_fixture(arguments.postgres_image, authorized=True))
         config = Settings(
-            _env_file=None,
+            _env_file=None,  # type: ignore[call-arg]  # pydantic-settings runtime option
             database_url=target.connection_info("portfolio_api_migrator"),
             ai_provider="fixture",
             embeddings_provider="fixture",
@@ -169,7 +169,7 @@ def main() -> None:
         target.sql_as("portfolio_api_migrator", (root / "deploy/runtime-grants.sql").read_text())
         token = secrets.token_urlsafe(32)
         api = Settings(
-            _env_file=None,
+            _env_file=None,  # type: ignore[call-arg]  # pydantic-settings runtime option
             database_url=target.connection_info("portfolio_api_runtime"),
             ai_provider="fixture",
             embeddings_provider="fixture",

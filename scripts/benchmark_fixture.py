@@ -3,6 +3,7 @@
 import json
 import statistics
 import time
+from typing import Any
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -12,7 +13,7 @@ from portfolio_assistant.main import app
 
 def main() -> None:
     """Measure fixture-mode assistant request latency through the test client."""
-    samples = []
+    samples: list[dict[str, Any]] = []
     with TestClient(app, client=(str(uuid4()), 50000)) as client:
         origin = {"Origin": "http://localhost:3000", "X-Session-Bootstrap": "1"}
         csrf = client.post("/api/v1/session", headers=origin, json={}).json()["csrf_token"]

@@ -9,6 +9,7 @@ import tomllib
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 STATUSES = {
     "killed",
@@ -60,7 +61,7 @@ def parse_results(output: str) -> dict[str, Counter[str]]:
 
 def evaluate(
     groups: dict[str, Counter[str]],
-    baseline: dict,
+    baseline: dict[str, Any],
     today: date,
     *,
     warn: bool = False,  # noqa: ARG001, RUF100 - CLI flag kept for workflow compatibility

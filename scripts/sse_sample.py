@@ -11,13 +11,15 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
 from portfolio_assistant.presentation.http import execute_run
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
+
+    from fastapi import Request
 
 
 class FixedClock:
@@ -30,8 +32,8 @@ class FixedClock:
 
 RUN = UUID("00000000-0000-0000-0000-000000000001")
 CONVERSATION = UUID("00000000-0000-0000-0000-000000000002")
-MESSAGE = {"message_id": str(UUID(int=3)), "content": "Hello", "citations": []}
-SCRIPTS = {
+MESSAGE: dict[str, object] = {"message_id": str(UUID(int=3)), "content": "Hello", "citations": []}
+SCRIPTS: dict[str, list[tuple[str, dict[str, object]]]] = {
     "completed": [
         ("run.started", {"state": "running"}),
         ("run.status", {"phase": "evidence_found", "sources": 1}),
@@ -45,7 +47,7 @@ SCRIPTS = {
 }
 
 
-def request_for(script: list[tuple[str, dict[str, object]]]) -> SimpleNamespace:
+def request_for(script: list[tuple[str, dict[str, object]]]) -> Request:
     """Build a fake request whose run use case yields the scripted events."""
 
     async def execute(*_args: object) -> AsyncIterator[SimpleNamespace]:
@@ -53,10 +55,11 @@ def request_for(script: list[tuple[str, dict[str, object]]]) -> SimpleNamespace:
             yield SimpleNamespace(name=name, payload=payload)
 
     runs = SimpleNamespace(execute=execute)
-    return SimpleNamespace(
+    fake = SimpleNamespace(
         state=SimpleNamespace(request_id="sample"),
         app=SimpleNamespace(state=SimpleNamespace(runs=runs, clock=FixedClock())),
     )
+    return cast("Request", fake)
 
 
 async def render(script: list[tuple[str, dict[str, object]]], *, progress: bool) -> str:

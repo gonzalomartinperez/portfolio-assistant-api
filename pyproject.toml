@@ -108,7 +108,7 @@ type = "acyclic_siblings"
 ancestors = ["portfolio_assistant"]
 
 [tool.vulture]
-paths = ["src", "scripts"]
+paths = ["src", "scripts", "evals", "scorecard"]
 min_confidence = 80
 ignore_names = [
     "cls", # Pydantic classmethod validators.
@@ -128,12 +128,13 @@ extend-select = ["E", "W", "F", "I", "B", "C4", "UP", "SIM", "RUF", "PERF", "PIE
 ignore = ["E501", "TRY003", "D203", "D213"]
 
 [tool.ruff.lint.mccabe]
-# M4-2: every function in src/portfolio_assistant/ stays at cyclomatic complexity 10 or less.
+# M4-2: every function in src/portfolio_assistant/, scripts, evals, scorecard and contracts stays at
+# cyclomatic complexity 10 or less, except the shrink-only offender files listed below.
 max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
-# The complexity gate covers the application package (roadmap M4-2); tooling, tests and the
-# frozen legacy copies kept for characterization are outside it.
+# The complexity gate covers the application package (roadmap M4-2) and tooling through the
+# per-file ratchet at the end of this table; tests are outside it.
 # Command-line entry points write their report to stdout (T201) and run fixed, argument-list
 # tool commands such as git, docker and uv without a shell (S603, S607); none of them
 # interpolates untrusted input into a command.
@@ -161,7 +162,7 @@ max-complexity = 10
 # Reviewed tooling policy (M6): smoke and verification scripts assert as their check, run only
 # on trusted local or CI inputs (fixed container paths, loopback URLs), and
 # raise inside a single try for uniform error reporting.
-"scripts/**" = ["C901", "T201", "S603", "S607", "S101", "S104", "S108", "TRY301"]
+"scripts/**" = ["T201", "S603", "S607", "S101", "S104", "S108", "TRY301"]
 # Graders share one callback signature (item, result, ctx); most use a subset.
 "evals/harness/graders/**" = ["ARG001"]
 # The folding table is the point of this module: it maps typographic punctuation to ASCII.
@@ -170,9 +171,22 @@ max-complexity = 10
 "src/portfolio_assistant/bootstrap/entrypoints/retention.py" = ["T201"]
 "src/portfolio_assistant/bootstrap/evaluation_export.py" = ["T201"]
 "src/portfolio_assistant/bootstrap/indexing.py" = ["T201"]
-"evals/**" = ["C901", "T201"]
-"scorecard/**" = ["T201", "C901"]
-"contracts/**" = ["C901"]
+"evals/**" = ["T201"]
+"scorecard/**" = ["T201"]
+# Complexity ratchet (C901, limit 10): the offenders below keep their existing complexity and
+# the list only shrinks (tests/tooling/test_complexity_ratchet.py). Refactor a function under
+# the limit, then delete its file from this list. Never add a file here.
+"evals/harness/distill_full.py" = ["C901"]
+"scorecard/collect.py" = ["C901"]
+"scripts/check_architecture.py" = ["C901"]
+"scripts/ci_profile.py" = ["C901"]
+"scripts/container_smoke.py" = ["C901"]
+"scripts/database_security_receipt.py" = ["C901"]
+"scripts/evaluation_isolation.py" = ["C901"]
+"scripts/proxy_smoke.py" = ["C901"]
+"scripts/release_candidate.py" = ["C901"]
+"scripts/validate_skills.py" = ["C901"]
+"scripts/verify_project_databases.py" = ["C901"]
 
 [tool.ruff.lint.flake8-type-checking]
 runtime-evaluated-base-classes = ["pydantic.BaseModel", "typing.TypedDict"]
@@ -194,8 +208,33 @@ markers = [
 ]
 
 [tool.mypy]
-files = ["src", "evals", "scripts/database_security_receipt.py"]
+files = ["src", "evals", "scripts", "scorecard", "contracts"]
 strict = true
+explicit_package_bases = true
+mypy_path = [".", "src"]
+
+[[tool.mypy.overrides]]
+module = ["yaml"]
+# types-pyyaml is not a locked dev dependency; PyYAML itself is pinned.
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Ratcheted offender list: these modules were brought under strict mypy with their existing
+# errors recorded, not hidden. The list only shrinks (tests/tooling/test_mypy_ratchet.py);
+# fix a module's errors, then delete its line. Never add a module here.
+module = [
+    "scorecard.collect",
+    "scorecard.ratchet",
+    "scorecard.__main__",
+    "scripts.benchmark_database_queries",
+    "scripts.ci_profile",
+    "scripts.evaluate_assistant",
+    "scripts.readme_results",
+    "scripts.refresh_corpus",
+    "scripts.release_candidate",
+    "scripts.skill_activation_eval",
+]
+ignore_errors = true
 
 [tool.ruff.format]
 quote-style = "double"
