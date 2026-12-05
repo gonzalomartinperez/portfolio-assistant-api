@@ -5,6 +5,7 @@ LANES = (
     "property",
     "architecture",
     "contract",
+    "e2e",
     "evals",
     "tooling",
     "harness",
