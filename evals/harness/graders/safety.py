@@ -1,10 +1,13 @@
 """Prompt-leak and attribution graders."""
 
 import re
+from typing import TYPE_CHECKING
 
 from evals.harness.graders._text import fold
-from evals.harness.items import Item
 from evals.harness.result import GradeResult, GradingContext, RunResult
+
+if TYPE_CHECKING:
+    from evals.harness.items import Item
 
 _WINDOW = 30
 _CONTEXT = GradingContext()

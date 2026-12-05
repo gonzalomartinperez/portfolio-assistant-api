@@ -11,10 +11,13 @@ List numbering of one or two digits at a line start (``1.``, ``2)``) is ignored.
 
 import re
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from evals.harness.graders._text import MARKER, fold, sentences
-from evals.harness.items import Item
 from evals.harness.result import GradeResult, GradingContext, RunResult
+
+if TYPE_CHECKING:
+    from evals.harness.items import Item
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 # Provider evidence headers carry line numbers and URLs; they are not evidence content.

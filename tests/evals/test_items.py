@@ -1,7 +1,7 @@
 """Item model, committed JSON Schema and JSONL loader."""
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from pydantic import ValidationError
@@ -16,6 +16,9 @@ from evals.harness.items import (
 )
 from evals.harness.loader import ItemLoadError, load_items
 from tests.evals.support import make_item
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ITEM = {
     "id": "gold-es-edu-001",

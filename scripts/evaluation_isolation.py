@@ -3,37 +3,50 @@
 import os
 import re
 import subprocess
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
-from portfolio_assistant.bootstrap.config import Settings
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from portfolio_assistant.bootstrap.config import Settings
 
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
 class PublishedPort(BaseModel):
+    """Docker port binding of a container."""
+
     model_config = ConfigDict(strict=True)
     host_ip: str = Field(alias="HostIp")
     host_port: str = Field(alias="HostPort")
 
 
 class ContainerNetwork(BaseModel):
+    """Docker network settings of a container."""
+
     ports: dict[str, list[PublishedPort] | None] = Field(alias="Ports")
 
 
 class ContainerState(BaseModel):
+    """Docker runtime state of a container."""
+
     model_config = ConfigDict(strict=True)
     running: bool = Field(alias="Running")
 
 
 class ContainerConfig(BaseModel):
+    """Docker image configuration of a container."""
+
     image: str = Field(alias="Image")
     labels: dict[str, str] | None = Field(alias="Labels")
 
 
 class EvaluationContainer(BaseModel):
+    """Docker inspection data for an evaluation container."""
+
     identity: str = Field(alias="Id")
     config: ContainerConfig = Field(alias="Config")
     state: ContainerState = Field(alias="State")
@@ -41,6 +54,7 @@ class EvaluationContainer(BaseModel):
 
 
 def inspect_containers(names: tuple[str, str]) -> list[EvaluationContainer]:
+    """Inspect the named docker containers and return their parsed metadata."""
     try:
         result = subprocess.run(
             ["docker", "inspect", "--type", "container", *names],
@@ -58,6 +72,7 @@ def validate_targets(
     *,
     inspect: Callable[[tuple[str, str]], list[EvaluationContainer]] = inspect_containers,
 ) -> None:
+    """Require the configured databases to be owned local containers in a development environment."""
     endpoints = (urlparse(config.database_url), urlparse(config.neo4j_uri))
     if config.environment != "development" or any(
         endpoint.hostname not in LOOPBACK_HOSTS for endpoint in endpoints

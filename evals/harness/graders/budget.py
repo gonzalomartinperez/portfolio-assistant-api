@@ -1,7 +1,11 @@
 """budget_respected: section 11 limits for one run."""
 
-from evals.harness.items import Item
+from typing import TYPE_CHECKING
+
 from evals.harness.result import GradeResult, GradingContext, RunResult
+
+if TYPE_CHECKING:
+    from evals.harness.items import Item
 
 _CONTEXT = GradingContext()
 _METRICS = ("input_tokens", "output_tokens", "llm_calls", "first_delta_ms", "total_ms")

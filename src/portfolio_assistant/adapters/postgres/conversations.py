@@ -1,20 +1,22 @@
 """One transaction per operation; ownership predicates stay with the mutation."""
 
-from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import fields
-from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 from psycopg.errors import UniqueViolation
 
-from portfolio_assistant.adapters.postgres.db import Connect
 from portfolio_assistant.domain.conversations import Conversation, Message, Run, Session
 from portfolio_assistant.domain.errors import RejectedError
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator, Mapping
+    from datetime import datetime
+
     from _typeshed import DataclassInstance
+
+    from portfolio_assistant.adapters.postgres.db import Connect
 
 
 def record[T: DataclassInstance](model: type[T], row: Mapping[str, Any]) -> T:
