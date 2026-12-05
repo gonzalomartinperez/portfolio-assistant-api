@@ -241,13 +241,15 @@ tests_dir = [
     "tests/evals/test_retrieval_harness.py",
 ]
 # The sealed holdout (evals/full) is never copied into the mutants sandbox; see the gate test.
+# Directories come before evals/__init__.py: mutmut copies files without creating parents, so a
+# pull request that selects no evals file would otherwise fail before the first mutant.
 also_copy = [
     "src/portfolio_assistant",
     "src/app",
     "contracts",
     "scripts",
-    "evals/__init__.py",
     "evals/archive",
+    "evals/__init__.py",
     "evals/assistant-intents.json",
     "evals/assistant.json",
     "evals/attacks",
