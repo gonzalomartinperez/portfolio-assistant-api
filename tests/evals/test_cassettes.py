@@ -142,7 +142,8 @@ def test_replay_missing_key_raises_and_is_remembered(config):
 
 def test_empty_evidence_needs_no_cassette(config):
     items = collect(ReplayProvider(config), evidence="")
-    assert items and all(isinstance(i, str) for i in items)
+    assert items
+    assert all(isinstance(i, str) for i in items)
 
 
 def test_record_then_replay_is_identical_and_incremental(config, ledger):
@@ -150,7 +151,8 @@ def test_record_then_replay_is_identical_and_incremental(config, ledger):
     rec = recorder(config, ledger, inner)
     first = collect(rec)
     assert first == ["Gonzalo studied ", "at UNS [1].", Usage(1000, 100, VERSION)]
-    assert inner.calls == 1 and len(rec.recorded) == 1
+    assert inner.calls == 1
+    assert len(rec.recorded) == 1
     assert collect(rec) == first  # existing key: replayed, not re-recorded
     assert inner.calls == 1
     assert collect(ReplayProvider(config)) == first

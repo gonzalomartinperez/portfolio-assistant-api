@@ -113,7 +113,7 @@ def judged_scores(root: Path) -> tuple[str | None, dict[str, int]]:
     return latest.name, scores
 
 
-def collect(artifacts: Path, root: Path = Path(".")) -> dict:
+def collect(artifacts: Path, root: Path = Path()) -> dict:
     m: dict[str, dict] = {}
     m["static.ruff_findings"] = metric(
         ruff_findings(artifacts / "ruff.json"), "artifacts/ruff.json"

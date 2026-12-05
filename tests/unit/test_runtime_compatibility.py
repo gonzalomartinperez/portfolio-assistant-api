@@ -25,7 +25,8 @@ def test_utf8_environment_configuration_and_environment_override(tmp_path, monke
     settings = Settings(_env_file=configuration, _env_file_encoding="utf-8")
     assert settings.neo4j_user == "lectura-pública"
     assert settings.retention_days == 5
-    assert settings.ai_provider == "fixture" and not settings.allow_paid_ai
+    assert settings.ai_provider == "fixture"
+    assert not settings.allow_paid_ai
     assert settings.openai_model == "gpt-6-luna"
     assert settings.openai_reasoning_effort == "medium"
 

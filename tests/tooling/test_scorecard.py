@@ -127,7 +127,8 @@ def test_check_passes_on_equal_and_improved(tmp_path, capsys):
     seed_ratchets(tmp_path / "r", lower=2, higher=10)
     assert run(tmp_path, "check") == 0
     out = capsys.readouterr().out
-    assert "unseeded" in out and "ok" in out
+    assert "unseeded" in out
+    assert "ok" in out
 
 
 def test_check_fails_on_regression_in_either_direction(tmp_path):

@@ -126,7 +126,7 @@ def test_postgres_uses_one_supported_base_without_runtime_build_tools():
 
 
 @pytest.mark.parametrize(
-    "old,new",
+    ("old", "new"),
     [
         ('OPTFLAGS=""', 'OPTFLAGS="-march=native"'),
         ("sha256sum -c -", "true"),

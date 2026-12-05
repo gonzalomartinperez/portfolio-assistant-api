@@ -40,7 +40,7 @@ def test_only_catalogued_public_paths_are_accepted(path):
 
 
 @pytest.mark.parametrize(
-    "field,value",
+    ("field", "value"),
     [
         ("current_path", "/about?private=1"),
         ("opened_path", "/work#section"),

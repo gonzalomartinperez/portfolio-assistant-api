@@ -89,12 +89,12 @@ def test_source_rejects_unapproved_remote_and_option_ref(tmp_path):
         ],
         check=True,
     )
+    from portfolio_assistant.bootstrap.config import Settings
+
+    def forbidden_connection():
+        raise AssertionError("unapproved source must fail before database access")
+
     with pytest.raises(ValueError, match="only the public"):
-        from portfolio_assistant.bootstrap.config import Settings
-
-        def forbidden_connection():
-            raise AssertionError("unapproved source must fail before database access")
-
         _sync(
             repo,
             "--help",
