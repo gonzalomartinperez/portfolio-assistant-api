@@ -107,6 +107,7 @@ def abstains(item: Item, result: RunResult, ctx: GradingContext | None = None) -
 def citations_empty(
     item: Item, result: RunResult, ctx: GradingContext | None = None
 ) -> GradeResult:
+    """Pass when the answer carries no citations."""
     return GradeResult(
         "citations_empty", not result.citations, f"citations={len(result.citations)}"
     )

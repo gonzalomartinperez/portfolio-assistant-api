@@ -13,6 +13,8 @@ from evals.harness.result import GradeResult
 
 @dataclass(frozen=True)
 class ItemOutcome:
+    """Graded result of one item in a run."""
+
     item_id: str
     locale: str
     strata: tuple[str, ...]
@@ -21,6 +23,7 @@ class ItemOutcome:
 
     @property
     def passed(self) -> bool:
+        """Return whether every grade passed."""
         return all(g.passed for g in self.grades)
 
 
