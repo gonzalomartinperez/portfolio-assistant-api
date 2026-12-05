@@ -64,6 +64,7 @@ def family(code: str, families: Iterable[str] = TARGET) -> str:
 
 
 def summarize(findings: Sequence[dict[str, object]]) -> dict[str, object]:
+    """Count the findings per target rule family."""
     counts = Counter(family(str(item["code"])) for item in findings)
     return {
         "total": len(findings),
@@ -88,6 +89,7 @@ def inline_table(table: dict[str, list[str]]) -> str:
 
 
 def run_ruff() -> list[dict[str, object]]:
+    """Run Ruff over the repository and return its findings."""
     command = [
         sys.executable,
         "-m",
@@ -110,6 +112,7 @@ def run_ruff() -> list[dict[str, object]]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Write the Ruff backlog summary to the output file and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)

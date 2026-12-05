@@ -8,6 +8,7 @@ import httpx
 
 
 def main():
+    """Run a scripted assistant conversation against a running API."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://localhost:8000")
     parser.add_argument("--locale", choices=["en", "es"], default="en")

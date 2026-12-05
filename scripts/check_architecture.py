@@ -68,6 +68,7 @@ def wall_clock_errors(module: str, source: str) -> list[str]:
 
 
 def dependencies(module: str, source: str, *, package: bool = False) -> set[str]:
+    """Return the modules a source file imports, resolving relative imports."""
     result = set()
     parent = module if package else module.rpartition(".")[0]
     for node in ast.walk(ast.parse(source)):
@@ -84,6 +85,7 @@ def dependencies(module: str, source: str, *, package: bool = False) -> set[str]
 
 
 def dependency_errors(module: str, source: str, *, package: bool = False) -> list[str]:
+    """Return the layering violations for one module's imports."""
     layer = module.split(".", 2)[1] if "." in module else ""
     if module != PACKAGE and layer not in LAYERS and module not in ENTRY_POINTS:
         return [f"unclassified application module: {module}"]
@@ -184,6 +186,7 @@ def console_script_errors(pyproject: str) -> list[str]:
 
 
 def architecture_errors(root: Path) -> list[str]:
+    """Return all architecture violations found under the root package."""
     paths = sorted(root.rglob("*.py"))
     # Import Linter skips namespace package directories and their descendants.
     packages = {parent for path in paths for parent in path.parents if parent.is_relative_to(root)}
