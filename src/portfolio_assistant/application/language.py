@@ -1,9 +1,10 @@
 """Language policy; supported output is independent from visitor input language."""
 
 import re
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
-from portfolio_assistant.application.conversation_context import Turn
+if TYPE_CHECKING:
+    from portfolio_assistant.application.conversation_context import Turn
 
 Locale = Literal["en", "es"]
 

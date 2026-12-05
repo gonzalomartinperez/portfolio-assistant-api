@@ -5,18 +5,21 @@ import json
 import logging
 import re
 import subprocess
-from collections.abc import Callable
-from pathlib import Path
-from threading import Event
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import psycopg
 from neo4j.exceptions import DriverError, Neo4jError
 from openai import APIError
 
 from portfolio_assistant.adapters.portfolio.indexing import git
-from portfolio_assistant.adapters.postgres.db import Connect
 from portfolio_assistant.domain.errors import DependencyUnavailableError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+    from threading import Event
+
+    from portfolio_assistant.adapters.postgres.db import Connect
 
 REMOTE = "https://github.com/gonzalomartinperez/portfolio.git"
 

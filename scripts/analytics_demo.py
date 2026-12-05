@@ -9,10 +9,10 @@ import shutil
 import signal
 import socket
 import subprocess
-from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from threading import Timer
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -24,6 +24,9 @@ from portfolio_assistant.adapters.postgres import migrations
 from portfolio_assistant.bootstrap.config import Settings
 from portfolio_assistant.bootstrap.container import create_app
 from scripts.project_postgres_fixture import project_fixture
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 def site_origin(value: str) -> str:

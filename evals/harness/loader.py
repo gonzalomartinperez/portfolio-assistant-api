@@ -4,11 +4,14 @@ import hashlib
 import json
 from collections import Counter
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
 from evals.harness.items import Item, SealedItem, normalized_question
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class ItemLoadError(ValueError):

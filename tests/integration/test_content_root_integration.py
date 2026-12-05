@@ -3,7 +3,7 @@
 import asyncio
 import os
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
@@ -16,6 +16,9 @@ from portfolio_assistant.ai.retrieval import PublicRetrieval
 from portfolio_assistant.application.knowledge_watch import watch
 from portfolio_assistant.bootstrap.config import Settings
 from portfolio_assistant.bootstrap.maintenance import connect
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = [
     pytest.mark.integration,

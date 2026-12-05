@@ -1,11 +1,13 @@
 """Framework-free contracts for a bounded answer workflow."""
 
-from collections.abc import AsyncGenerator
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
-from portfolio_assistant.application.conversation_context import Turn
-from portfolio_assistant.application.presentation_context import PresentationContext
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
+
+    from portfolio_assistant.application.conversation_context import Turn
+    from portfolio_assistant.application.presentation_context import PresentationContext
 
 
 @dataclass(frozen=True)
