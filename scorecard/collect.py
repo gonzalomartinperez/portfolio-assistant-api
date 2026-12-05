@@ -44,12 +44,14 @@ AXES = (
 
 
 def metric(value: float | None, source: str) -> dict:
+    """Build a metric record, marking it missing when there is no value."""
     if value is None:
         return {"value": None, "status": "missing", "source": source}
     return {"value": value, "status": "ok", "source": source}
 
 
 def read_json(path: Path):
+    """Return the parsed JSON file, or None when it is unreadable or invalid."""
     try:
         return json.loads(path.read_text())
     except OSError, ValueError:
@@ -57,11 +59,13 @@ def read_json(path: Path):
 
 
 def ruff_findings(path: Path) -> float | None:
+    """Count the findings in a Ruff JSON report, or None when unavailable."""
     data = read_json(path)
     return len(data) if isinstance(data, list) else None
 
 
 def mypy_errors(path: Path) -> float | None:
+    """Extract the mypy error count from its text output, or None when unavailable."""
     try:
         text = path.read_text()
     except OSError:
@@ -72,6 +76,7 @@ def mypy_errors(path: Path) -> float | None:
 
 
 def junit_totals(path: Path) -> dict[str, int] | None:
+    """Sum test totals from a JUnit XML report, or None when unusable."""
     try:
         root = ET.parse(path).getroot()
     except OSError, ET.ParseError:
@@ -91,6 +96,7 @@ def junit_totals(path: Path) -> dict[str, int] | None:
 
 
 def coverage_rates(path: Path) -> dict[str, float] | None:
+    """Read line and branch coverage rates from a Cobertura XML report."""
     try:
         root = ET.parse(path).getroot()
         return {
@@ -102,6 +108,7 @@ def coverage_rates(path: Path) -> dict[str, float] | None:
 
 
 def judged_scores(root: Path) -> tuple[str | None, dict[str, int]]:
+    """Read the latest judged score file and return its name and scores."""
     files = sorted((root / "docs/evidence/scores").glob("*.md"))
     if not files:
         return None, {}
@@ -114,6 +121,7 @@ def judged_scores(root: Path) -> tuple[str | None, dict[str, int]]:
 
 
 def collect(artifacts: Path, root: Path = Path()) -> dict:
+    """Aggregate the build artifacts and repository evidence into scorecard metrics."""
     m: dict[str, dict] = {}
     m["static.ruff_findings"] = metric(
         ruff_findings(artifacts / "ruff.json"), "artifacts/ruff.json"
