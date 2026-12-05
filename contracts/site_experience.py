@@ -92,12 +92,14 @@ class SiteExperience(BaseModel):
     @field_validator("schema_version", mode="before")
     @classmethod
     def exact_version(cls, value: object) -> int:
+        """Accept only the integer experience schema version 1."""
         if type(value) is not int or value != 1:
             raise ValueError("invalid_experience_version")
         return 1
 
     @model_validator(mode="after")
     def dimensions(self):
+        """Validate click cell coordinates and commerce-event fields for the event name."""
         if self.event_name == "public_click":
             if self.cell_x is None or self.cell_y is None:
                 raise ValueError("click_cells_required")
@@ -112,6 +114,7 @@ class SiteExperience(BaseModel):
 
 
 def portfolio_conditions() -> list[dict[str, object]]:
+    """Return the reviewed experience conditions, including per-locale section routes."""
     conditions = list(CONDITIONS)
     for section, path in SECTION_ROUTES.items():
         for locale in ("en", "es"):
@@ -142,6 +145,7 @@ class PortfolioExperience(SiteExperience):
 
     @model_validator(mode="after")
     def reviewed_region(self):
+        """Require the route and section to belong to a reviewed region."""
         for section, path in SECTION_ROUTES.items():
             expected = path if self.locale == "en" else "/es" + (path if path != "/" else "")
             if self.route == expected and self.section_id in REGIONS[section] | SHELL_REGIONS:

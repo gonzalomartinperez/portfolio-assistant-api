@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field, ValidationError
 
 
 class Vulnerability(BaseModel):
+    """Vulnerability entry from a scanner report."""
+
     vulnerability_id: str = Field(alias="VulnerabilityID", min_length=1)
     package: str = Field(default="", alias="PkgName")
     installed_version: str = Field(default="", alias="InstalledVersion")
@@ -18,15 +20,21 @@ class Vulnerability(BaseModel):
 
 
 class Result(BaseModel):
+    """Scan result for one target class in a scanner report."""
+
     category: str = Field(alias="Class")
     vulnerabilities: list[Vulnerability] = Field(default_factory=list, alias="Vulnerabilities")
 
 
 class Metadata(BaseModel):
+    """Image metadata from a scanner report."""
+
     image_id: str = Field(alias="ImageID", pattern=r"^sha256:[0-9a-f]{64}$")
 
 
 class Report(BaseModel):
+    """Strictly validated container image scanner report."""
+
     schema_version: Literal[2] = Field(alias="SchemaVersion")
     artifact_type: Literal["container_image"] = Field(alias="ArtifactType")
     metadata: Metadata = Field(alias="Metadata")
@@ -34,6 +42,7 @@ class Report(BaseModel):
 
 
 def blocking_findings(raw: str) -> list[str]:
+    """Return a description of each blocking vulnerability in a scanner report."""
     report = Report.model_validate_json(raw, strict=True)
     return [
         f"{item.severity} {item.package} {item.installed_version} -> "
@@ -45,6 +54,7 @@ def blocking_findings(raw: str) -> list[str]:
 
 
 def evaluate(raw: str, image_id: str) -> dict[str, int]:
+    """Validate a scanner report against the tested image and summarize its findings."""
     report = Report.model_validate_json(raw, strict=True)
     if report.metadata.image_id != image_id:
         raise ValueError("Scanner report does not match the tested image")
@@ -67,6 +77,7 @@ def evaluate(raw: str, image_id: str) -> dict[str, int]:
 
 
 def main() -> None:
+    """Evaluate the scanner report for an image and report the result."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", required=True, type=Path)
     parser.add_argument("--image-id", required=True)

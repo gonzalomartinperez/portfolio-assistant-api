@@ -96,6 +96,7 @@ def fixture_server():
 
 
 def main():
+    """Run the conversation scenarios and write the results."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--suite", choices=("core", "continuity"), default="core")

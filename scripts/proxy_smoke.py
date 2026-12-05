@@ -16,12 +16,14 @@ PROXY = "nginxinc/nginx-unprivileged:stable-alpine@sha256:4714e0b1b2577eaa1a6131
 
 
 def port():
+    """Return a free loopback TCP port."""
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return sock.getsockname()[1]
 
 
 def main():
+    """Run the proxy smoke test against the API and web images."""
     import argparse
 
     parser = argparse.ArgumentParser()
