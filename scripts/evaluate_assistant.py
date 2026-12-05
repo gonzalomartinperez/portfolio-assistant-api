@@ -63,7 +63,7 @@ class EvaluationProgress:
                 or current.st_uid != os.getuid()
             ):
                 raise ValueError("evaluation report ownership changed")
-            os.replace(temporary, self.path)
+            os.replace(temporary, self.path)  # tests inject a failing os.replace
             self.identity = identity
             self.state = state
             directory = os.open(self.path.parent, os.O_RDONLY | os.O_DIRECTORY)
