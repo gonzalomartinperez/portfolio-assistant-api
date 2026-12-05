@@ -40,6 +40,7 @@ _EVIDENCE_KEY = re.compile(EVIDENCE_KEY_PATTERN)
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+# Rejects unknown fields. No docstring: Pydantic copies a base docstring into every subclass schema.
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -175,11 +176,13 @@ class SealedItem(Item):
     """An item of the sealed holdout: its repr never shows the questions or answers."""
 
     def __repr__(self) -> str:
+        """Return a fixed placeholder that hides the item's content."""
         return "<SealedItem redacted>"
 
     __str__ = __repr__
 
     def __repr_args__(self) -> list[tuple[str | None, object]]:
+        """Return no repr arguments so nothing leaks."""
         return []
 
 
@@ -192,6 +195,7 @@ def normalized_question(item: Item) -> str:
 
 
 def generate_schema() -> dict[str, object]:
+    """Return the JSON schema for items."""
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         **Item.model_json_schema(),
@@ -199,6 +203,7 @@ def generate_schema() -> dict[str, object]:
 
 
 def schema_text() -> str:
+    """Return the item JSON schema as stable text."""
     return json.dumps(generate_schema(), indent=2, sort_keys=True) + "\n"
 
 

@@ -27,6 +27,7 @@ def p95(values: Sequence[float]) -> float:
 
 
 def load_budgets(path: Path = BASELINE_PATH) -> dict[str, dict[str, float]]:
+    """Load and validate the budget limits and measured baseline from a JSON file."""
     raw = json.loads(path.read_text(encoding="utf-8"))
     limits = raw["limits"]
     measured = raw.get("measured", {})
