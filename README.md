@@ -3,7 +3,6 @@
   <h1>Portfolio Assistant API</h1>
   <p>Bilingual, evidence-grounded RAG assistant API with citations, a spend cap and a streaming contract.</p>
   <a href="https://github.com/gonzalomartinperez/portfolio-assistant-api/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gonzalomartinperez/portfolio-assistant-api/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/gonzalomartinperez/portfolio-assistant-api/releases"><img alt="Release" src="https://img.shields.io/github/v/release/gonzalomartinperez/portfolio-assistant-api"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/gonzalomartinperez/portfolio-assistant-api"></a>
 </div>
 
@@ -24,11 +23,11 @@ default mode is deterministic fixtures with no paid calls.
 ## Highlights
 
 - Grounded answers: citations are checked against retrieved public sources; unknown facts stay uncertain ([architecture](docs/explanation/architecture.md)).
-- Hybrid retrieval over a versioned public corpus: vector, lexical and a Neo4j evidence graph, with per-rule ablation and a measured graph marginal ([retrieval](docs/explanation/retrieval.md), [ADR 018](docs/decisions/018-neo4j-graph-lane-spike.md)).
+- Hybrid retrieval over a versioned public corpus: vector, lexical and a Neo4j evidence graph lane, with per-rule ablation; the measured graph marginal is not positive (multi-hop Recall@5 0.938 with graph, 0.979 without), so ADR 018 retires Neo4j after one confirmation run with real embeddings ([retrieval](docs/explanation/retrieval.md), [ADR 018](docs/decisions/018-neo4j-graph-lane-spike.md)).
 - A versioned wire contract (OpenAPI 1.1 plus an SSE schema): RFC 9457 problem documents with English and Spanish messages and retry advice, opt-in progress events, drift-checked in CI ([API contract](docs/reference/api-contract.md)).
 - Atomic spend reservations in PostgreSQL and private, bounded operational measurements with no transcripts ([observability](docs/explanation/private-observability.md)).
-- Offline quality lanes: an 80-item bilingual golden set with a cassette replay lane, a 384-item development set, a retrieval harness and a 60-item attack pack ([evals](docs/reference/evals.md)).
-- Release candidates built in CI with an SPDX SBOM, SLSA provenance and a verified digest, bound to the tested image layers ([deployment contract](docs/reference/deployment-contract.md#release-candidate-mv-r)).
+- Offline quality lanes: an 80-item bilingual golden set (its cassette replay lane is planned and needs recorded cassettes), a 384-item development set, a retrieval harness and a 60-item attack pack ([evals](docs/reference/evals.md)).
+- Release candidates built in CI with an SPDX SBOM, SLSA provenance and a verified digest, bound to the tested image layers; they are CI artifacts, not published, and there is no GitHub Release yet ([deployment contract](docs/reference/deployment-contract.md#release-candidate-mv-r)).
 - Measured results come from a scorecard snapshot, see [Quality](#quality).
 
 ## Architecture
@@ -116,7 +115,7 @@ The stream emits `run.started`, `message.delta`, `message.completed` and a termi
 | Mutation | mutmut over domain, application, retrieval and eval-grader modules (changed files on PRs, everything weekly) | Break below the group ratchets in [`tests/mutation-baseline.json`](tests/mutation-baseline.json) |
 | Contract | `pytest -m contract`, Schemathesis, oasdiff | No breaking v1 change without the `contract-major` label |
 | Retrieval | `evals.harness.retrieval --compare` | Blocks a significant Recall@5 drop against [`evals/baselines/retrieval.json`](evals/baselines/retrieval.json) |
-| Golden replay | `just eval-golden` | Every active item replays from committed cassettes; local only until the owner-approved recording campaign commits them |
+| Golden replay | `just eval-golden` | Planned, needs recorded cassettes: none are committed yet, so the lane cannot pass until the owner-approved recording campaign adds them |
 
 Latest scorecard snapshot, rendered from committed files by `scripts/readme_results.py`
 (see [scorecard tooling](docs/reference/scorecard.md)). The nightly does not collect coverage or mutation; offline-lane branch coverage is 84.2% (line 88.7%) in the `coverage-unit` artifact of the CI run on `develop` at `75097bb`, and the enforced mutation floors are in [`scorecard/ratchets/coverage.json`](scorecard/ratchets/coverage.json):

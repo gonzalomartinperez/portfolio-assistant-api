@@ -6,7 +6,7 @@ Milestone log updated at milestones (ecosystem 3A); the In-flight table is updat
 
 | Field | Value |
 |---|---|
-| Current milestone | M6 (excellence verified) complete on `develop` (2026-11-22) except parked items: M6-1, M6-2 and M6-7 (repository part) done; M6-6 repository part done (release candidates, secrets inventory), vps-ops part handed off and the VM rehearsal parked; M6-3 and M6-4 parked (paid answers or judge runs, owner spot check); M6-5 independent re-score recorded, two consecutive green nightlies pending. Awaiting the orchestrator's verification and tag `checkpoint/M6` (`checkpoint/M1` to `checkpoint/M5` are the orchestrator's too) |
+| Current milestone | M6 in-repo work complete on `develop` (2026-12-05); the exit is blocked on external items (paid cassettes and owner judge labels for P3, owner repo toggles and a published Release for D4 and D5, vps-ops for the build-once digest and production SLOs, consumer and sibling repos for P5 and P6, real-provider latency); parked items: M6-1, M6-2 and M6-7 (repository part) done; M6-6 repository part done (release candidates, secrets inventory), vps-ops part handed off and the VM rehearsal parked; M6-3 and M6-4 parked (paid answers or judge runs, owner spot check); M6-5 independent re-score recorded, two consecutive green nightlies pending. Awaiting the orchestrator's verification and tag `checkpoint/M6` (`checkpoint/M1` to `checkpoint/M5` are the orchestrator's too) |
 | Date | 2026-11-22 |
 | `develop` SHA at M6 end | `1486c67` (PR #232) before this docs PR; M6 start was `d3bd450` (M5 end) |
 | Last tag | `checkpoint/M0` |
@@ -131,7 +131,7 @@ Resume: `git log --oneline --grep 'M4-'`, `gh pr list --state all --search 'M4-'
 | Repo | Plan v2 | Milestone reached | Default/integration branch SHA (`develop`; `main` for main-only repos) | Note |
 |---|---|---|---|---|
 | portfolio | written 2026-11-09 | none | `0a1ff56` (`origin/develop`) |  |
-| portfolio-assistant-api | written 2026-11-09 | M6 complete except parked items, awaiting checkpoints | `1486c67` (`origin/develop`) | this repo |
+| portfolio-assistant-api | written 2026-11-09 | M6 in-repo work complete, exit blocked on external items (see Current milestone), awaiting checkpoints | `1486c67` (`origin/develop`) | this repo |
 | portfolio-backoffice | written 2026-11-09 | none | `e356b13` (`origin/develop`) |  |
 | pequeverso | written 2026-11-09 | none | `cbf519c` (`origin/develop`) |  |
 | pequeverso-assistant-api | written 2026-11-09 | none | `6912579` (`origin/develop`) |  |
