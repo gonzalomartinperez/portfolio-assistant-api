@@ -10,7 +10,8 @@ from fastapi.testclient import TestClient
 from portfolio_assistant.main import app
 
 
-def main() -> None:
+def main():
+    """Measure fixture-mode assistant request latency through the test client."""
     samples = []
     with TestClient(app, client=(str(uuid4()), 50000)) as client:
         origin = {"Origin": "http://localhost:3000", "X-Session-Bootstrap": "1"}

@@ -108,13 +108,15 @@ PROFILE_NAMES = {
 }
 
 
-def as_list(value: str | Iterable[object] | None) -> list:
+def as_list(value) -> list:
+    """Normalize a missing, single or iterable value to a list."""
     if value is None:
         return []
     return [value] if isinstance(value, str) else list(value)
 
 
-def gate_references(condition: object, key: str) -> bool:
+def gate_references(condition, key: str) -> bool:
+    """Return whether a job condition gates on the classified job key."""
     expected = f"contains(fromJSON(needs.classify.outputs.jobs), '{key}')"
     return isinstance(condition, str) and condition.strip() in (
         expected,
@@ -183,6 +185,7 @@ def release_candidate_errors(candidates: list[dict], steps: list[dict]) -> list[
 
 
 def profile_map_errors(jobs: dict, profile_map: dict) -> list[str]:
+    """Return the errors found in the CI profile map for the workflow jobs."""
     errors = []
     if not isinstance(profile_map, dict) or set(profile_map) != PROFILE_KEYS:
         return ["profile map keys"]
@@ -214,6 +217,7 @@ def profile_map_errors(jobs: dict, profile_map: dict) -> list[str]:
 
 
 def profile_errors(workflow: dict, profile_map: dict) -> list[str]:
+    """Return the errors found in the CI workflow against its profile map."""
     errors = []
     events = workflow.get("on", workflow.get(True, {}))
     if workflow.get("name") != "CI":
@@ -466,7 +470,8 @@ def standalone_errors(name: str, workflow: dict) -> list[str]:
     return errors
 
 
-def main() -> None:
+def main():
+    """Validate the CI workflow profiles and exit non-zero on any error."""
     errors = profile_errors(
         yaml.safe_load(WORKFLOW_PATH.read_text()),
         json.loads(PROFILE_PATH.read_text()),

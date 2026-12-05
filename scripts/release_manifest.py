@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 def manifest(api_image: str, web_image: str, api_sha: str, web_sha: str) -> dict:
+    """Return the release manifest for validated image digests and commit SHAs."""
     for image in (api_image, web_image):
         if not re.fullmatch(r"[a-z0-9./_-]+@sha256:[0-9a-f]{64}", image):
             raise ValueError("release images must be registry-qualified immutable digests")
@@ -21,7 +22,8 @@ def manifest(api_image: str, web_image: str, api_sha: str, web_sha: str) -> dict
     }
 
 
-def main() -> None:
+def main():
+    """Write the release manifest from the command line arguments."""
     parser = argparse.ArgumentParser()
     for field in ("api-image", "web-image", "api-sha", "web-sha"):
         parser.add_argument("--" + field, required=True)

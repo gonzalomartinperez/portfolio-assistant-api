@@ -232,6 +232,7 @@ def load_queries(skill: str, root: Path = SKILLS) -> tuple[list[dict], int]:
 
 
 def run(args: argparse.Namespace) -> dict:
+    """Evaluate skill activation for the selected skills and split and return the results."""
     catalog = load_catalog()
     names = list(catalog)
     chosen = args.skills or names
@@ -322,6 +323,7 @@ def finish(fresh: dict, out: Path) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the skill activation evaluation from the command line and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skills", nargs="+", help="subset of skill names")
     parser.add_argument("--split", choices=(*SPLITS, "all"), default="validation")

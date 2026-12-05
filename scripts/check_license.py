@@ -10,6 +10,7 @@ MIT_GRANT_SHA256 = "fe2a9817987f862eaced948f0468c7f51d2fedfc48c5c505b246a49a3870
 
 
 def license_findings(root: Path) -> list[str]:
+    """Return the license consistency findings for the repository root."""
     findings = []
     try:
         source = (root / "LICENSE").read_text()
@@ -60,6 +61,7 @@ def license_findings(root: Path) -> list[str]:
 
 
 def main() -> None:
+    """Print the license findings and exit non-zero when any exist."""
     findings = license_findings(Path(__file__).resolve().parents[1])
     for finding in findings:
         print(finding)

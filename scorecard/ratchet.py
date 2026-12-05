@@ -7,6 +7,7 @@ DIRECTIONS = ("lower", "higher")
 
 
 def load_ratchets(directory: Path) -> dict[Path, dict]:
+    """Load the ratchet JSON files in a directory and validate each metric direction."""
     loaded = {p: json.loads(p.read_text()) for p in sorted(directory.glob("*.json"))}
     for path, ratchets in loaded.items():
         for key, entry in ratchets["metrics"].items():
@@ -28,10 +29,12 @@ def limit(entry: dict, root: Path) -> float | None:
 
 
 def worse(direction: str, current: float, bound: float) -> bool:
+    """Return whether the current value is worse than the bound for the direction."""
     return current > bound if direction == "lower" else current < bound
 
 
 def check(current: dict, directory: Path, root: Path) -> list[dict]:
+    """Compare current metrics with every ratchet and return one status row per metric."""
     rows = []
     for ratchets in load_ratchets(directory).values():
         for key, entry in ratchets["metrics"].items():
@@ -60,6 +63,7 @@ def check(current: dict, directory: Path, root: Path) -> list[dict]:
 
 
 def format_table(rows: list[dict]) -> str:
+    """Render ratchet rows as a fixed-width text table."""
     lines = [f"{'metric':38} {'dir':6} {'ratchet':>12} {'current':>12}  status"]
     lines.extend(
         f"{r['metric']:38} {r['direction']:6} {r['ratchet']!s:>12} "

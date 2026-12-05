@@ -26,6 +26,7 @@ SSE = "contracts/sse.schema.json"
 
 
 def resolve(schema: dict, node: dict) -> dict:
+    """Return the schema node a reference points to, or the node itself."""
     ref = node.get("$ref")
     return schema["$defs"][ref.rsplit("/", 1)[-1]] if ref else node
 
@@ -55,12 +56,14 @@ def sse_breaking(base: dict, head: dict) -> list[str]:
 
 
 def git_show(sha: str, path: str) -> str:
+    """Return a file's contents at a git revision."""
     return subprocess.run(
         ["git", "show", f"{sha}:{path}"], check=True, capture_output=True, text=True
     ).stdout
 
 
 def openapi_breaking(base: Path, head: Path) -> subprocess.CompletedProcess:
+    """Run oasdiff to detect breaking OpenAPI changes between two specs."""
     binary = shutil.which("oasdiff")
     if binary is None:
         raise SystemExit(
@@ -74,7 +77,8 @@ def openapi_breaking(base: Path, head: Path) -> subprocess.CompletedProcess:
     )
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv=None) -> int:
+    """Compare the base and head API contracts and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-sha", required=True)
     parser.add_argument("--head-root", default=".")

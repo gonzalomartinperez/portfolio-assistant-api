@@ -29,20 +29,13 @@ app = create_app(provider_override=SlowFixture())
 """
 
 
-def docker(*args: str) -> str:
+def docker(*args):
+    """Run a docker command and return its stripped output."""
     return subprocess.check_output(["docker", *args], text=True).strip()
 
 
-def consume(
-    client: httpx.Client,
-    cid: str,
-    auth: Mapping[str, str],
-    run_ids: list[str],
-    events: list[str],
-    first_delta: threading.Event,
-    slow: bool,
-    failures: list[str],
-) -> None:
+def consume(client, cid, auth, run_ids, events, first_delta, slow, failures):
+    """Stream one assistant message and record its events, timing and failures."""
     try:
         with client.stream(
             "POST",
@@ -65,7 +58,8 @@ def consume(
         failures.append("HTTP transport failure")
 
 
-def main() -> None:
+def main():
+    """Run the assistant container smoke test."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--image", default="portfolio-assistant-api:fixture")
     parser.add_argument("--port", type=int, default=58080)

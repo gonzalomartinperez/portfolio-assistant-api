@@ -163,7 +163,8 @@ def validate(root: Path) -> list[str]:
     return errors
 
 
-def main() -> None:
+def main():
+    """Validate the skills and print the findings as JSON."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     args = parser.parse_args()

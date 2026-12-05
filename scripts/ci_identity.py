@@ -23,6 +23,7 @@ BUILD_INPUTS = (
 
 
 def identity(root: Path, env: dict[str, str]) -> dict:
+    """Return the CI identity for the checked-out source revision and workflow environment."""
     source = subprocess.check_output(
         ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
     ).strip()
@@ -56,6 +57,7 @@ def identity(root: Path, env: dict[str, str]) -> dict:
 
 
 def clean_build_inputs(root: Path) -> bool:
+    """Return whether the build input files match the reviewed candidate."""
     result = subprocess.run(
         [
             "git",
@@ -78,7 +80,8 @@ def clean_build_inputs(root: Path) -> bool:
     return result.returncode == 0
 
 
-def main() -> None:
+def main():
+    """Verify the CI build inputs and print the CI identity report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--image", action="append", default=[])
     args = parser.parse_args()

@@ -33,7 +33,8 @@ MAX_REPORT_BYTES = 64 * 1024 * 1024
 class EvaluationProgress:
     """Own a new private report and atomically retain bounded local progress."""
 
-    def __init__(self, path: Path, metadata: dict) -> None:
+    def __init__(self, path: Path, metadata: dict):
+        """Start the progress report at the given path with the run metadata."""
         self.path = path
         self.state = {
             **metadata,
@@ -47,6 +48,7 @@ class EvaluationProgress:
         self.write(self.state)
 
     def write(self, state: dict) -> None:
+        """Atomically write the state as the private report file."""
         data = (json.dumps(state, ensure_ascii=False, indent=2) + "\n").encode()
         # Keep enough space to mark even a full running snapshot interrupted.
         marker_space = max(0, len("interrupted") - len(state["status"]))
@@ -79,12 +81,15 @@ class EvaluationProgress:
             Path(temporary).unlink(missing_ok=True)
 
     def start_case(self, case_id: str) -> None:
+        """Mark a case as the active one."""
         self.write({**self.state, "active_case_id": case_id})
 
     def record(self, sample: dict) -> None:
+        """Append a sample to the report."""
         self.write({**self.state, "samples": [*self.state["samples"], sample]})
 
     def finish(self, status: str) -> None:
+        """Set the final status of the report."""
         self.write(
             {
                 **self.state,
@@ -105,7 +110,8 @@ def interruption_signals() -> Iterator[None]:
 
 
 @contextmanager
-def evaluation_server(config: Settings) -> Iterator[str]:
+def evaluation_server(config: Settings):
+    """Run the API server on a loopback port for the evaluation, after validating its targets."""
     validate_targets(config)
     server = uvicorn.Server(uvicorn.Config(create_app(config), log_level="error", access_log=False))
     with socket.socket() as listener:
@@ -127,6 +133,7 @@ def evaluation_server(config: Settings) -> Iterator[str]:
 
 
 def configuration(mode: str, allow_paid: bool) -> Settings:
+    """Build the evaluation settings for fixture or paid OpenAI mode."""
     if mode == "openai" and not allow_paid:
         raise ValueError("paid evaluation requires explicit --allow-paid and owner authorization")
     if mode == "fixture":
@@ -157,6 +164,7 @@ def evaluate(
     url: str,
     progress: EvaluationProgress | None = None,
 ) -> list[dict]:
+    """Run each case against the server and return the case reports."""
     reports = []
     for index, case in enumerate(cases):
         if progress is not None:
@@ -229,6 +237,7 @@ def evaluate(
 
 
 def select_cases(bank: dict, split: str, limit: int) -> list[dict]:
+    """Select a balanced subset of cases for the split, up to the limit."""
     pool = bank["adversarial"] if split == "adversarial" else bank["cases"]
     queues = defaultdict(deque)
     topics = []
@@ -250,7 +259,8 @@ def select_cases(bank: dict, split: str, limit: int) -> list[dict]:
     return selected
 
 
-def main() -> None:
+def main():
+    """Parse arguments, run the assistant evaluation and write the report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("fixture", "openai"), default="fixture")
     parser.add_argument("--allow-paid", action="store_true")
