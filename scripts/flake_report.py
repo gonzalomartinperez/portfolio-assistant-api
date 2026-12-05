@@ -20,7 +20,18 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
 WINDOW_DAYS = 30
-SCOPE = ("ci", "nightly", "mutation-weekly", "load-nightly", "cross-repo")
+# Workflow `name:` values exactly as GitHub reports them in the runs API.
+PR_WORKFLOW = "CI"
+SCOPE = (
+    PR_WORKFLOW,
+    "nightly",
+    "Weekly mutation tests",
+    "load-nightly",
+    "Cross-repository compatibility",
+)
+# The runs API returns at most 1000 results per query, so the window is fetched in slices.
+SLICE_DAYS = 7
+API_RESULT_CAP = 1000
 
 
 def flaky_runs(
@@ -55,11 +66,11 @@ def minutes(run: Mapping[str, object]) -> float | None:
 
 
 def pull_request_duration(runs: Iterable[Mapping[str, object]]) -> dict[str, object]:
-    """Median and 95th percentile of successful pull request `ci` runs, in minutes."""
+    """Median and 95th percentile of successful pull request `CI` runs, in minutes."""
     values = sorted(
         value
         for run in runs
-        if run.get("name") == "ci"
+        if run.get("name") == PR_WORKFLOW
         and run.get("event") == "pull_request"
         and run.get("conclusion") == "success"
         and (value := minutes(run)) is not None
@@ -87,25 +98,44 @@ def summarize(
     return {
         "window_days": WINDOW_DAYS,
         "runs": len(in_scope),
-        "flaky": len(flaky),
+        # No eligible run means nothing was measured: report null, never a passing zero.
+        "flaky": len(flaky) if in_scope else None,
         "flaky_runs": flaky,
         "pr_ci": pull_request_duration(window),
     }
 
 
+def window_slices(now: datetime) -> list[tuple[str, str]]:
+    """Disjoint inclusive `(first, last)` ISO dates that together cover the window."""
+    first = (now - timedelta(days=WINDOW_DAYS)).date()
+    last = now.date()
+    slices = []
+    while first <= last:
+        end = min(first + timedelta(days=SLICE_DAYS - 1), last)
+        slices.append((first.isoformat(), end.isoformat()))
+        first = end + timedelta(days=1)
+    return slices
+
+
 def fetch_runs(repo: str, now: datetime) -> list[dict[str, object]]:
     """List workflow runs created inside the window through the GitHub API (needs `gh`)."""
-    since = (now - timedelta(days=WINDOW_DAYS)).date().isoformat()
-    command = [
-        "gh",
-        "api",
-        "--paginate",
-        f"repos/{repo}/actions/runs?per_page=100&created=>={since}",
-        "--jq",
-        ".workflow_runs[] | {name, event, head_sha, run_attempt, conclusion, created_at, run_started_at, updated_at, html_url}",
-    ]
-    out = subprocess.run(command, check=True, capture_output=True, text=True).stdout
-    return [json.loads(line) for line in out.splitlines() if line.strip()]
+    runs: dict[object, dict[str, object]] = {}
+    for first, last in window_slices(now):
+        command = [
+            "gh",
+            "api",
+            "--paginate",
+            f"repos/{repo}/actions/runs?per_page=100&created={first}..{last}",
+            "--jq",
+            ".workflow_runs[] | {id, name, event, head_sha, run_attempt, conclusion, created_at, run_started_at, updated_at, html_url}",
+        ]
+        out = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+        batch = [json.loads(line) for line in out.splitlines() if line.strip()]
+        if len(batch) >= API_RESULT_CAP:
+            # The API silently truncates here; fail loudly so the scorecard shows "unmeasured".
+            raise ValueError(f"slice {first}..{last} reached the {API_RESULT_CAP}-run API cap")
+        runs.update({run.get("id", len(runs)): run for run in batch})
+    return list(runs.values())
 
 
 def main(argv: Sequence[str] | None = None) -> int:

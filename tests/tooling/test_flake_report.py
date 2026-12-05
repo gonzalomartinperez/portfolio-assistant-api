@@ -1,13 +1,24 @@
 """The flake report counts only runs that passed after a re-run, inside the window and scope."""
 
-from datetime import UTC, datetime
+import json
+import subprocess
+from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 
-from scripts.flake_report import flaky_runs, pull_request_duration, summarize
+import pytest
+
+from scripts import flake_report
+from scripts.flake_report import (
+    flaky_runs,
+    pull_request_duration,
+    summarize,
+    window_slices,
+)
 
 NOW = datetime(2026, 12, 5, tzinfo=UTC)
 
 
-def run(name="ci", conclusion="success", attempt=1, created="2026-12-01T00:00:00+00:00"):
+def run(name="CI", conclusion="success", attempt=1, created="2026-12-01T00:00:00+00:00"):
     return {
         "name": name,
         "conclusion": conclusion,
@@ -30,7 +41,19 @@ def test_a_failure_is_a_failure_not_a_flake():
 
 def test_only_scoped_workflows_count():
     assert flaky_runs([run(name="codeql", attempt=2)]) == []
-    assert len(flaky_runs([run(name="nightly", attempt=2)])) == 1
+    for name in ("nightly", "Weekly mutation tests", "Cross-repository compatibility"):
+        assert len(flaky_runs([run(name=name, attempt=2)])) == 1
+
+
+def test_scope_names_match_the_real_workflow_names():
+    import re
+    from pathlib import Path
+
+    declared = {
+        re.search(r"^name:\s*(.+)$", path.read_text(), re.MULTILINE).group(1).strip("\"' ")
+        for path in Path(".github/workflows").glob("*.yml")
+    }
+    assert set(flake_report.SCOPE) <= declared
 
 
 def test_the_window_excludes_old_runs_and_keeps_the_denominator():
@@ -42,7 +65,91 @@ def test_the_window_excludes_old_runs_and_keeps_the_denominator():
     assert summary["flaky"] == 1
 
 
-def timed(minutes, name="ci", event="pull_request", conclusion="success"):
+def test_no_eligible_runs_is_unmeasured_not_zero():
+    assert summarize([], NOW)["flaky"] is None
+    assert summarize([run(name="codeql")], NOW)["flaky"] is None
+    assert summarize([run()], NOW)["flaky"] == 0
+
+
+def test_slices_are_disjoint_and_cover_the_window():
+    slices = window_slices(NOW)
+    assert slices[0][0] == "2026-11-05"
+    assert slices[-1][1] == "2026-12-05"
+    days = [d for first, last in slices for d in (first, last)]
+    assert days == sorted(days)
+    for (_, previous_last), (next_first, _) in pairwise(slices):
+        assert datetime.fromisoformat(next_first) - datetime.fromisoformat(
+            previous_last
+        ) == timedelta(days=1)
+
+
+def fake_gh(batches):
+    """Stand-in for `subprocess.run` that serves one JSONL batch per `gh api` call."""
+    calls = []
+
+    def runner(command, **_):
+        calls.append(command[3])
+        lines = "\n".join(json.dumps(item) for item in batches[len(calls) - 1])
+        return subprocess.CompletedProcess(command, 0, stdout=lines)
+
+    return runner, calls
+
+
+def test_fetch_queries_each_slice_and_dedupes(monkeypatch):
+    count = len(window_slices(NOW))
+    batches = [[{"id": index, "name": "CI"}] for index in range(count)]
+    batches[1].append({"id": 0, "name": "CI"})  # repeated id collapses to one run
+    runner, calls = fake_gh(batches)
+    monkeypatch.setattr(flake_report.subprocess, "run", runner)
+    fetched = flake_report.fetch_runs("o/r", NOW)
+    assert len(calls) == count
+    assert all("created=" in call and ".." in call for call in calls)
+    assert len(fetched) == count
+
+
+def test_a_slice_at_the_api_cap_fails_loudly(monkeypatch):
+    full = [{"id": index, "name": "CI"} for index in range(flake_report.API_RESULT_CAP)]
+    runner, _ = fake_gh([full])
+    monkeypatch.setattr(flake_report.subprocess, "run", runner)
+    with pytest.raises(ValueError, match="API cap"):
+        flake_report.fetch_runs("o/r", NOW)
+
+
+def test_real_api_sample_shape_is_scored():
+    # Shape of `gh api actions/runs` output after the jq projection, with real workflow names.
+    sample = [
+        {
+            "id": 1,
+            "name": "CI",
+            "event": "pull_request",
+            "head_sha": "b" * 40,
+            "run_attempt": 1,
+            "conclusion": "success",
+            "created_at": "2026-12-01T00:00:00Z",
+            "run_started_at": "2026-12-01T00:00:00Z",
+            "updated_at": "2026-12-01T00:07:00Z",
+            "html_url": "https://github.com/o/r/actions/runs/1",
+        },
+        {
+            "id": 2,
+            "name": "Weekly mutation tests",
+            "event": "schedule",
+            "run_attempt": 2,
+            "head_sha": "c" * 40,
+            "conclusion": "success",
+            "created_at": "2026-12-02T00:00:00Z",
+            "run_started_at": "2026-12-02T00:00:00Z",
+            "updated_at": "2026-12-02T01:00:00Z",
+            "html_url": "u",
+        },
+    ]
+    summary = summarize(sample, NOW)
+    assert summary["runs"] == 2
+    assert summary["flaky"] == 1
+    assert summary["pr_ci"] == {"count": 1, "p50_minutes": 7.0, "p95_minutes": 7.0}
+
+
+def timed(minutes, name="CI", event="pull_request", conclusion="success"):
     return {
         "name": name,
         "event": event,
