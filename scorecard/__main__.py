@@ -19,12 +19,12 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("collect", help="aggregate artifacts into scorecard.json")
     c.add_argument("--artifacts", type=Path, default=Path("artifacts"))
     c.add_argument("--out", type=Path, default=Path("artifacts/scorecard.json"))
-    c.add_argument("--root", type=Path, default=Path("."))
+    c.add_argument("--root", type=Path, default=Path())
     for name in ("check", "tighten"):
         p = sub.add_parser(name)
         p.add_argument("--current", type=Path, required=True)
         p.add_argument("--ratchets", type=Path, default=Path("scorecard/ratchets"))
-        p.add_argument("--root", type=Path, default=Path("."))
+        p.add_argument("--root", type=Path, default=Path())
         if name == "check":
             p.add_argument("--strict", action="store_true", help="unmet also fails")
     args = parser.parse_args(argv)

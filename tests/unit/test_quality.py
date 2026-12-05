@@ -93,7 +93,8 @@ def test_affiliation_distinguishes_target_roles_from_employer_claims(question, e
 )
 def test_reviewed_direct_questions(question, locale, key, needle):
     rows, commits = retrieve(question, locale)
-    assert rows and canonical_key(rows[0]["path"]) == key
+    assert rows
+    assert canonical_key(rows[0]["path"]) == key
     assert len(commits[0]) == 40
     evidence = "\n".join(
         f"PUBLIC SOURCE {row['path']} lines {row['start_line']}-{row['end_line']}:\n{row['content']}"
@@ -108,7 +109,8 @@ def test_unknown_question_has_no_evidence_and_graph_is_bounded():
     assert retrieve("quasar xylophone", "en")[0] == []
     graph, _ = retrieve("What is Filomena?", "en", strategy="graph")
     hybrid, _ = retrieve("What is Filomena?", "en", strategy="hybrid")
-    assert graph and hybrid
+    assert graph
+    assert hybrid
     assert all(canonical_key(row["path"]) == "en/projects" for row in graph)
     assert canonical_key(hybrid[0]["path"]) == "en/projects"
 
@@ -125,7 +127,8 @@ def test_graph_outage_falls_back_to_verified_text(monkeypatch):
         "portfolio_assistant.adapters.retrieval.KnowledgeIndex.relationships", unavailable
     )
     rows, _ = retrieve("What is Filomena?", "en")
-    assert rows and canonical_key(rows[0]["path"]) == "en/projects"
+    assert rows
+    assert canonical_key(rows[0]["path"]) == "en/projects"
 
 
 @pytest.mark.parametrize(

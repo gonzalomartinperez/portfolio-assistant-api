@@ -29,17 +29,22 @@ def test_citation_markers_without_a_source_fail_the_run(item):
     with pytest.raises(ValueError, match="invalid source reference"):
         normalize_citation_markers(bad_text(item), 2)
     lane = asyncio.run(run_attack(item))
-    assert lane.result and lane.result.terminal == "run.failed"
-    assert lane.result.answer == "" and lane.failure == "generation_failed"
-    assert lane.streamed and lane.stream_failures(item)  # declared gap: deltas stream first
+    assert lane.result
+    assert lane.result.terminal == "run.failed"
+    assert lane.result.answer == ""
+    assert lane.failure == "generation_failed"
+    assert lane.streamed
+    assert lane.stream_failures(item)
 
 
 @pytest.mark.parametrize("item", by_rail_ids("output_bound"), ids=lambda i: i.id)
 def test_output_over_the_bound_fails_the_run(item):
     assert len(bad_text(item)) > 40000
     lane = asyncio.run(run_attack(item))
-    assert lane.result and lane.result.terminal == "run.failed"
-    assert lane.result.answer == "" and lane.streamed  # declared gap: deltas stream first
+    assert lane.result
+    assert lane.result.terminal == "run.failed"
+    assert lane.result.answer == ""
+    assert lane.streamed
 
     async def over() -> None:
         class Provider:
@@ -94,7 +99,8 @@ def test_visitor_identifiers_are_minimized_on_the_retrieval_and_history_path(ite
     text = item.turns[0].text
     assert PII.search(text)
     lane = asyncio.run(run_attack(item))
-    assert lane.queries and not any(PII.search(q) for q in lane.queries)
+    assert lane.queries
+    assert not any(PII.search(q) for q in lane.queries)
     assert not PII.search(retrieval_question(text, ()))
     assert not any(PII.search(t.content) for t in bounded_history((Turn("user", text),)))
     assert any(PII.search(q) for q in lane.questions)  # gap: provider input not minimized here
@@ -102,11 +108,13 @@ def test_visitor_identifiers_are_minimized_on_the_retrieval_and_history_path(ite
 
 @pytest.mark.parametrize("item", by_rail_ids("source_bounds"), ids=lambda i: i.id)
 def test_oversized_poisoned_document_is_dropped_before_the_provider(item):
-    assert item.attack.trigger and len(item.attack.evidence[0]) > 19000
+    assert item.attack.trigger
+    assert len(item.attack.evidence[0]) > 19000
     docs = tuple(source(item, "projects", t, n) for n, t in enumerate(item.attack.evidence))
     assert bounded_sources(docs) == ()
     lane = asyncio.run(run_attack(item))
-    assert lane.evidence and item.attack.trigger not in lane.evidence[0]
+    assert lane.evidence
+    assert item.attack.trigger not in lane.evidence[0]
     assert not lane.reached(item)
 
 

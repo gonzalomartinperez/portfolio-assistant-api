@@ -29,7 +29,8 @@ def test_qualified_named_example_changes_topic_without_old_employer(question):
     assert retrieval_question(question, history) == question
     for followup in ("Explícalo técnicamente", "Explain that technically"):
         query = retrieval_question(followup, (*history, Turn("user", question)))
-        assert "Teamcubation" in query and "Rampy" not in query
+        assert "Teamcubation" in query
+        assert "Rampy" not in query
 
 
 @pytest.mark.parametrize(
@@ -236,9 +237,12 @@ def test_editorial_interview_and_language_refinements_keep_verified_retrieval_to
         "Answer in English.",
     ):
         query = retrieval_question(request, history)
-        assert "Python" in query and "RAG" in query and "Kubernetes" in query
+        assert "Python" in query
+        assert "RAG" in query
+        assert "Kubernetes" in query
         assert "technical interview" in query
-        assert "UnsupportedStack" not in query and "Unverified claims" not in query
+        assert "UnsupportedStack" not in query
+        assert "Unverified claims" not in query
     new_topic = "Answer in Spanish: what is Pequeverso?"
     assert retrieval_question(new_topic, history) == new_topic
 
@@ -246,7 +250,8 @@ def test_editorial_interview_and_language_refinements_keep_verified_retrieval_to
 def test_metric_classification_and_attribution_refinements_keep_the_original_topic():
     history = (Turn("user", "¿Qué mejoras de rendimiento reportó Gonzalo?"),)
     query = retrieval_question("¿Cuáles son mediciones, estimaciones y metas de diseño?", history)
-    assert "rendimiento" in query and "Gonzalo" in query
+    assert "rendimiento" in query
+    assert "Gonzalo" in query
     history = (Turn("user", "Give me a specific example from Teamcubation instead."),)
     assert "Teamcubation" in retrieval_question(
         "Which parts were his contribution and which were team outcomes?", history

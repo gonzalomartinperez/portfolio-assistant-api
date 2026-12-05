@@ -198,7 +198,8 @@ def main():
                     if slow:
                         docker("stop", "--time", "15", name)
                     worker.join(timeout=20)
-                    assert not worker.is_alive() and not failures
+                    if worker.is_alive() or failures:
+                        raise AssertionError("slow-client worker did not finish cleanly")
                     if not slow:
                         assert events[-2:] == ["message.completed", "run.completed"]
                         client.delete("/api/v1/session", headers=auth).raise_for_status()

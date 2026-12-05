@@ -152,6 +152,7 @@ pythonpath = ["."]
 markers = [
     "integration: requires isolated PostgreSQL/pgvector and Neo4j",
     "contract: public API contract, schema and SSE conformance (offline)",
+    "e2e: one visitor journey through the whole composed API over fakes (offline)",
     "property: Hypothesis property-based tests (profiles ci and nightly)",
 ]
 

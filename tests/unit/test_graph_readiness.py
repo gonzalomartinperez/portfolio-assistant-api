@@ -98,7 +98,8 @@ class Driver:
 def test_publication_preparation_consumes_both_locales_with_its_own_budget():
     session = Session()
     prepare_reads(session, "a" * 40 + "-v8", "b" * 64)
-    assert len(session.calls) == 5 and all(r.consumed for r in session.results)
+    assert len(session.calls) == 5
+    assert all(r.consumed for r in session.results)
     assert all(query.timeout == PREPARATION_TIMEOUT == 5 for query, _ in session.calls)
     assert [query.text for query, _ in session.calls[1:]] == [
         DIRECT_RELATIONSHIPS_QUERY,
@@ -122,10 +123,12 @@ def test_readiness_uses_real_subjects_and_preserves_the_two_second_budget():
         "default_access_mode": READ_ACCESS,
         "disable_auto_commit_retries": True,
     }
-    assert session.closed and all(r.consumed for r in session.results)
+    assert session.closed
+    assert all(r.consumed for r in session.results)
     assert len(session.calls) == 3
     assert session.transaction_options == {"timeout": READ_TIMEOUT}
-    assert READ_TIMEOUT == 2 and session.transaction_committed
+    assert READ_TIMEOUT == 2
+    assert session.transaction_committed
     assert all(isinstance(query, str) for query, _ in session.calls)
     assert all(parameters["names"] == ["alpha", "beta"] for _, parameters in session.calls[1:])
 
@@ -140,7 +143,8 @@ def test_expansion_failure_does_not_report_ready_and_closes_the_session():
     session = Session(fail_on=3)
     with pytest.raises(RuntimeError, match="synthetic graph read failure"):
         KnowledgeIndex(public_connection, Driver(session)).verify_ready("a" * 40 + "-v8")
-    assert session.closed and session.results[1].consumed
+    assert session.closed
+    assert session.results[1].consumed
     assert session.transaction_committed is False
 
 
@@ -165,7 +169,8 @@ def test_probe_requires_the_matching_postgres_document_in_the_graph():
     session = Session(subjects=[])
     with pytest.raises(ValueError, match="public graph projection unavailable"):
         probe_reads(session, "a" * 40 + "-v8", "b" * 64)
-    assert len(session.calls) == 1 and session.transaction_committed is False
+    assert len(session.calls) == 1
+    assert session.transaction_committed is False
 
 
 def test_documented_repository_only_corpus_needs_no_professional_entities():

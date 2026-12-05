@@ -27,7 +27,7 @@ def licensed_fixture(tmp_path):
 
 
 def test_actual_repository_and_complete_fixture_are_consistent(licensed_fixture):
-    assert license_findings(Path(".")) == []
+    assert license_findings(Path()) == []
     assert license_findings(licensed_fixture) == []
 
 

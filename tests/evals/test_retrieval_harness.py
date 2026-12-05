@@ -99,7 +99,8 @@ def test_locale_gap_overall_and_paired_exclude_cross_lingual():
         "x": scores(0.0),
     }
     gap = locale_gap(per_query, queries)
-    assert gap["n_en"] == 3 and gap["n_es"] == 2
+    assert gap["n_en"] == 3
+    assert gap["n_es"] == 2
     assert gap["gap"] == pytest.approx(2 / 3 - 0.75, abs=1e-4)
     assert gap["pairs"] == 2
     assert gap["paired_gap"] == 0.25
@@ -154,8 +155,10 @@ def test_compare_reports_gates_only_golden_relevant_families():
     result = compare_reports(baseline, current, qrels, queries, p_value=fake_p)
     assert seen["qids"] == ["g1", "g2"]  # the abstain family is outside the gate
     hybrid = result["strategies"]["hybrid"]
-    assert hybrid["baseline_recall@5"] == 1.0 and hybrid["current_recall@5"] == 0.5
-    assert hybrid["significant_drop"] is True and result["failed"] is True
+    assert hybrid["baseline_recall@5"] == 1.0
+    assert hybrid["current_recall@5"] == 0.5
+    assert hybrid["significant_drop"] is True
+    assert result["failed"] is True
 
     insignificant = compare_reports(baseline, current, qrels, queries, p_value=lambda *_: 0.4)
     assert insignificant["failed"] is False
@@ -200,7 +203,8 @@ def test_abstention_sweep_finds_a_harmless_threshold():
     assert sweep[0]["no_answer_with_evidence"] == 2
     assert sweep[3]["no_answer_with_evidence"] == 1
     assert sweep[3]["unsupported_employer_with_evidence"] == 1
-    assert sweep[6]["no_answer_with_evidence"] == 0 and sweep[6]["recall_drop"] == 0
+    assert sweep[6]["no_answer_with_evidence"] == 0
+    assert sweep[6]["recall_drop"] == 0
     assert sweep[10]["recall_drop"] == 0.5
     assert result["best_threshold_without_recall_loss"] == 6
     assert result["spurious_removed_at_best"] == 2
@@ -364,7 +368,8 @@ def test_ranx_scoring_and_paired_test_when_available():
     bad = {qid: ["en/profile", "en/projects"] for qid in list(qrels)[:6]}
     bad.update({qid: ["en/profile"] for qid in list(qrels)[6:]})
     per_query = harness.score_run(bad, qrels)
-    assert per_query["q0"]["recall@5"] == 1.0 and per_query["q0"]["hit@1"] == 0.0
+    assert per_query["q0"]["recall@5"] == 1.0
+    assert per_query["q0"]["hit@1"] == 0.0
     assert per_query["q7"]["recall@5"] == 0.0
     assert harness.paired_p_value(qrels, good, good) == 1.0
     p = harness.paired_p_value(qrels, good, {q: ["en/profile"] for q in qrels})
@@ -400,7 +405,8 @@ def test_committed_queries_are_stratified_derived_and_not_holdout():
     assert {q["locale"] for q in queries} == {"en", "es"}
     assert sum(1 for q in queries if q["cross_lingual"]) >= 20
     for q in queries:
-        assert q["source_id"] and q["source_type"] in {
+        assert q["source_id"]
+        assert q["source_type"] in {
             "golden",
             "legacy_retrieval",
             "legacy_family",
