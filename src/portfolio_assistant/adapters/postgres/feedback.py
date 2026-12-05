@@ -10,11 +10,15 @@ if TYPE_CHECKING:
 
 
 class PostgresFeedback:
+    """PostgreSQL reader of aggregate answer ratings."""
+
     def __init__(self, connection: Connect, *, clock: Clock) -> None:
+        """Store the connection factory and the clock."""
         self.clock = clock
         self.connection = connection
 
     def read(self) -> FeedbackSummary:
+        """Return the counts of up and down ratings with the current time."""
         with self.connection() as conn:
             conn.execute("SET LOCAL statement_timeout='1000ms'")
             row = conn.execute(

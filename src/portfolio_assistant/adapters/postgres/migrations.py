@@ -1,3 +1,5 @@
+"""Ordered, checksum-verified SQL migrations and schema readiness checks."""
+
 import hashlib
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -9,6 +11,11 @@ if TYPE_CHECKING:
 
 
 def validate_history(migrations: list[Path], applied: dict[str, str]) -> None:
+    """Check that applied migrations are an ordered, unmodified prefix of the checkout's.
+
+    Raises:
+        RuntimeError: On version collisions, missing or reordered migrations or changed checksums.
+    """
     names = [path.name for path in migrations]
     if names != sorted(set(names)) or len({name[:3] for name in names}) != len(names):
         raise RuntimeError("migration order or version collision")
@@ -25,6 +32,7 @@ def validate_history(migrations: list[Path], applied: dict[str, str]) -> None:
 
 
 def migration_paths() -> list[Path]:
+    """Return the sorted migration files, requiring at least one."""
     paths = sorted(
         (Path(__file__).resolve().parents[4] / "migrations").glob("[0-9][0-9][0-9]_*.sql")
     )
@@ -34,6 +42,7 @@ def migration_paths() -> list[Path]:
 
 
 def migrate(connection: Connect, database_url: str) -> None:
+    """Apply pending migrations under an advisory lock and set up the LangGraph checkpointer."""
     migrations = migration_paths()
     with connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(472021)")

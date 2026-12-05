@@ -135,6 +135,8 @@ max-complexity = 10
 # Command-line entry points write their report to stdout (T201) and run fixed, argument-list
 # tool commands such as git, docker and uv without a shell (S603, S607); none of them
 # interpolates untrusted input into a command.
+# Docstrings on these Pydantic models would be published in contracts/knowledge.schema.json (D101).
+"src/portfolio_assistant/adapters/portfolio/projection.py" = ["D101"]
 # Docstrings on the Pydantic item models would be copied into the committed item schema (D101).
 "evals/harness/items.py" = ["D101"]
 # FastAPI and pydantic resolve these annotations at runtime, so presentation imports must

@@ -43,6 +43,8 @@ if TYPE_CHECKING:
 
 
 class IndexConfiguration(Protocol):
+    """Settings the indexer needs for embeddings, spend limits and Neo4j access."""
+
     embeddings_provider: Literal["fixture", "openai"]
     openai_api_key: str | None
     reserve_cutoff_usd: str
@@ -73,6 +75,7 @@ CHUNKER_VERSION = "sections35-v6"
 
 
 def graph_driver(config: IndexConfiguration) -> Driver:
+    """Create a Neo4j driver with bounded timeouts, no retries and telemetry disabled."""
     return GraphDatabase.driver(
         config.neo4j_uri,
         auth=(config.neo4j_user, config.neo4j_password),
@@ -87,6 +90,7 @@ def graph_driver(config: IndexConfiguration) -> Driver:
 def prepare_graph(
     driver: Driver, config: IndexConfiguration, version: str, document_id: str
 ) -> None:
+    """Verify the public graph reads for a version through a read-only session."""
     with driver.session(
         database=config.neo4j_database,
         default_access_mode=READ_ACCESS,
@@ -96,6 +100,7 @@ def prepare_graph(
 
 
 def git(repo: Path, *args: str) -> bytes:
+    """Run git on a repository with a scrubbed environment and return its stdout."""
     return subprocess.check_output(
         ["git", "-C", str(repo), *args],
         timeout=30,
@@ -109,6 +114,11 @@ def git(repo: Path, *args: str) -> bytes:
 
 
 def manifest_at_commit(repo: Path, commit: str) -> list[tuple[str, str]]:
+    """List the approved (path, blob sha) files at a commit.
+
+    Raises:
+        ValueError: For unsupported file types, ambiguous profile layouts or too many files.
+    """
     listed = git(repo, "ls-tree", "-r", commit).decode().splitlines()
     allowed = []
     profiles = set()
@@ -172,16 +182,23 @@ def snapshot_source(
 
 
 def citation_url(commit: str, path: str, start: int, end: int) -> str:
+    """Build the GitHub permalink for a line range of a file at a commit."""
     return f"https://github.com/gonzalomartinperez/portfolio/blob/{commit}/{quote(path, safe='/')}#L{start}-L{end}"
 
 
 def chunk_id(commit: str, path: str, start: int, content_hash: str) -> str:
+    """Derive a stable chunk id from the chunker version, commit, path, start line and content hash."""
     return hashlib.sha256(
         f"{CHUNKER_VERSION}:{commit}:{path}:{start}:{content_hash}".encode()
     ).hexdigest()
 
 
 def corpus_identity(commit: str, provider: str) -> tuple[str, str]:
+    """Return the knowledge version and serialized embedding profile for a commit and provider.
+
+    Raises:
+        ValueError: If the provider is unsupported or its profile needs a reviewed migration.
+    """
     if provider == "fixture":
         encoder: type[FixtureEmbeddings | OpenAIEmbeddings] = FixtureEmbeddings
         expected = ("fixture", "hash64-v1", 64)
@@ -198,6 +215,11 @@ def corpus_identity(commit: str, provider: str) -> tuple[str, str]:
 
 
 def projection_spans(content: str) -> Iterator[tuple[int, int, str]]:
+    """Yield (start line, end line, text) for each fact and the personal block of the public projection.
+
+    Raises:
+        ValueError: If the projection has no facts array.
+    """
     decoder = json.JSONDecoder()
     array = re.search(r'"facts"\s*:\s*\[', content)
     if array is None:
@@ -226,6 +248,10 @@ def projection_spans(content: str) -> Iterator[tuple[int, int, str]]:
 
 
 def chunks(path: str, content: str, commit: str) -> Iterator[dict[str, Any]]:
+    """Yield citation-ready chunk records for a file.
+
+    The public projection is split by span; other files by Markdown section in windows of 35 lines.
+    """
     lines = content.splitlines()
     if path == "public/assistant-knowledge.json":
         for start, end, block in projection_spans(content):
@@ -271,6 +297,7 @@ def chunks(path: str, content: str, commit: str) -> Iterator[dict[str, Any]]:
 
 
 def reused_record(old: dict[str, Any], commit: str) -> dict[str, Any]:
+    """Rebind a stored chunk to a new commit by recomputing its id and citation url."""
     path = old["path"]
     return {
         **old,
@@ -290,6 +317,10 @@ def sync(
     snapshot: bool = False,
 ) -> dict[str, Any]:
     # The lock spans both projections; only activation changes the authoritative pointer.
+    """Synchronize approved portfolio files into the knowledge stores and return a result summary.
+
+    An advisory lock serializes concurrent syncs.
+    """
     with connection() as lock:
         lock.autocommit = True
         lock.execute("SELECT pg_advisory_lock(472022)")

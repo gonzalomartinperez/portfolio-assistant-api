@@ -1,3 +1,5 @@
+"""Knowledge retrieval over PostgreSQL chunks and Neo4j relationships."""
+
 import asyncio
 import logging
 from typing import TYPE_CHECKING, Any
@@ -24,6 +26,8 @@ if TYPE_CHECKING:
 
 
 class KnowledgeIndex:
+    """Reads the active knowledge version from PostgreSQL and related documents from Neo4j."""
+
     def __init__(
         self,
         connect: Connect,
@@ -33,6 +37,7 @@ class KnowledgeIndex:
         database: str = "neo4j",
         freshness: int | None = None,
     ) -> None:
+        """Store the connection factory, graph driver, embeddings and freshness settings."""
         self.connect = connect
         self.graph = graph
         self.embeddings = embeddings or FixtureEmbeddings()
@@ -40,6 +45,12 @@ class KnowledgeIndex:
         self.freshness = freshness
 
     async def candidates(self, question: str) -> Corpus | None:
+        """Return the active corpus with lexical and vector neighbors for a question, or None.
+
+        Raises:
+            RejectedError: If the knowledge version is stale or being updated.
+        """
+
         def read() -> tuple[Any, Any, frozenset[str], tuple[str, ...]] | None:
             with self.connect() as conn:
                 version = conn.execute(
@@ -118,6 +129,8 @@ class KnowledgeIndex:
     async def relationships(
         self, version: str, terms: set[str], locale: str = "en", expand: bool = False
     ) -> tuple[str, ...]:
+        """Return ids of documents related to the terms in the graph, empty when it is unavailable."""
+
         def read() -> tuple[str, ...]:
             try:
                 with self.graph.session(
@@ -162,6 +175,11 @@ class KnowledgeIndex:
         return await asyncio.to_thread(read)
 
     def verify_ready(self, version: str) -> None:
+        """Check that the version has chunks and that its graph reads work.
+
+        Raises:
+            ValueError: If the public graph projection is unavailable.
+        """
         with self.connect() as conn:
             document = conn.execute(
                 "SELECT id FROM chunks WHERE knowledge_version=%s LIMIT 1", (version,)
@@ -176,6 +194,11 @@ class KnowledgeIndex:
             probe_reads(graph, version, document["id"])
 
     def starter_prompts(self, locale: Locale) -> tuple[str, str, tuple[Suggestion, ...]]:
+        """Return the active version, its commit and the starter suggestions for a locale.
+
+        Raises:
+            RejectedError: If the knowledge is stale or being updated.
+        """
         from portfolio_assistant.domain.knowledge import suggestions
 
         with self.connect() as conn:

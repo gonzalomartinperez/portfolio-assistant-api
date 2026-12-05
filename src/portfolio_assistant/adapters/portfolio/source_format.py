@@ -12,6 +12,7 @@ _SLUG_SOURCES = {"/projects.ts": ("Project", "name"), "/experience.ts": ("Role",
 
 
 def facts(path: str, content: str) -> tuple[Fact, ...]:
+    """Extract graph facts from a TypeScript source file according to its path."""
     for suffix, (kind, name_field) in _SLUG_SOURCES.items():
         if path.endswith(suffix):
             blocks = list(re.finditer(r'slug:\s*"([^"\n]+)"', content))[:20]
@@ -102,4 +103,5 @@ def _contribution_facts(
 
 
 def facts_for(documents: Mapping[str, str]) -> dict[str, tuple[Fact, ...]]:
+    """Extract facts for every document, keyed by path."""
     return {path: facts(path, content) for path, content in documents.items()}
