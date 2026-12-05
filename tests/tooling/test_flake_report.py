@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from scripts.flake_report import flaky_runs, summarize
+from scripts.flake_report import flaky_runs, pull_request_duration, summarize
 
 NOW = datetime(2026, 12, 5, tzinfo=UTC)
 
@@ -40,3 +40,26 @@ def test_the_window_excludes_old_runs_and_keeps_the_denominator():
     assert summary["window_days"] == 30
     assert summary["runs"] == 2
     assert summary["flaky"] == 1
+
+
+def timed(minutes, name="ci", event="pull_request", conclusion="success"):
+    return {
+        "name": name,
+        "event": event,
+        "conclusion": conclusion,
+        "run_started_at": "2026-12-01T00:00:00+00:00",
+        "updated_at": f"2026-12-01T00:{minutes:02d}:00+00:00",
+    }
+
+
+def test_pull_request_duration_uses_only_successful_ci_pull_request_runs():
+    runs = [timed(m) for m in (6, 8, 10, 12)] + [
+        timed(50, event="push"),
+        timed(50, name="nightly"),
+        timed(50, conclusion="failure"),
+    ]
+    assert pull_request_duration(runs) == {"count": 4, "p50_minutes": 9.0, "p95_minutes": 11.7}
+
+
+def test_pull_request_duration_without_runs_reports_nothing_not_zero():
+    assert pull_request_duration([]) == {"count": 0, "p50_minutes": None, "p95_minutes": None}

@@ -52,7 +52,6 @@ jobs:
           uv run mypy --strict src > artifacts/mypy-strict-app.txt 2>&1 || [ $? -eq 1 ]
           uv run python -m scripts.ruff_backlog --out artifacts/ruff-backlog.json
       - name: Thirty-day flake report from run history
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
