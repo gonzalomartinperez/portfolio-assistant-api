@@ -63,8 +63,10 @@ def test_seeded_reference_is_consistent_and_inside_the_budgets():
     reference = json.loads((HERE / "reference.json").read_text())
     budgets = load_budgets()["budgets"]
     assert reference["profile"] == "full"
+    assert (reference["users"], reference["duration_s"]) == (30, 900)
     assert len(reference["runs"]) >= 3
     for run in reference["runs"]:
         assert set(BUDGET_KEYS) <= set(run)  # every budgeted metric is recorded
+        assert all(isinstance(run[key], int | float) for key in (*BUDGET_KEYS, "streams"))
         assert all(run[key] <= budgets[key] for key in BUDGET_KEYS)
         assert run["streams"] >= reference["users"] * reference["duration_s"] // 20
