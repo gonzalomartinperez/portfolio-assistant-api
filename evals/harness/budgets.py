@@ -8,8 +8,11 @@ either with an approved ``budget-change`` ADR, which edits this file.
 
 import json
 import math
-from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 REGRESSION_FACTOR = 1.2
 BASELINE_PATH = Path("evals/baselines/budgets.json")

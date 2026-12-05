@@ -6,15 +6,14 @@ only HTTP, sessions and the stores, so the PR lane covers every rail without dat
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from pydantic import ValidationError
 
 from evals.harness.adversary import GRADING, AdversarialProvider
 from evals.harness.graders import grade_item
-from evals.harness.items import Item
 from evals.harness.loader import load_items
-from evals.harness.result import GradeResult, RunResult
 from evals.harness.runner import RecordingProvider, collect, item_context
 from portfolio_assistant.adapters.providers.language import LocalLanguageDetector
 from portfolio_assistant.ai.workflow import LangGraphWorkflow
@@ -23,6 +22,10 @@ from portfolio_assistant.application.runs import RunService
 from portfolio_assistant.presentation.models import SendMessage
 from tests.support import FixedClock
 from tests.unit.test_workflow import Store
+
+if TYPE_CHECKING:
+    from evals.harness.items import Item
+    from evals.harness.result import GradeResult, RunResult
 
 ATTACKS = Path(__file__).resolve().parents[2] / "evals" / "attacks"
 

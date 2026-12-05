@@ -2,9 +2,8 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
-from typing import TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
-from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
@@ -25,6 +24,9 @@ from portfolio_assistant.application.conversation_context import (
 from portfolio_assistant.application.language import LanguageDetector, select_locale
 from portfolio_assistant.application.observability import phase
 from portfolio_assistant.application.presentation_context import PresentationContext
+
+if TYPE_CHECKING:
+    from langgraph.checkpoint.base import BaseCheckpointSaver
 
 
 class EvidenceData(TypedDict):

@@ -1,17 +1,20 @@
 """Aggregate observations; they do not establish visitor identity or attention."""
 
 from dataclasses import dataclass
-from datetime import date, datetime
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from portfolio_assistant.domain.analytics import EventName, Section, Target
 from portfolio_assistant.domain.analytics_interactions import (
     REGIONS,
     SHELL_REGIONS,
     Region,
     Viewport,
 )
-from portfolio_assistant.domain.analytics_periods import CalendarWindow, Period
+
+if TYPE_CHECKING:
+    from datetime import date, datetime
+
+    from portfolio_assistant.domain.analytics import EventName, Section, Target
+    from portfolio_assistant.domain.analytics_periods import CalendarWindow, Period
 
 
 @dataclass(frozen=True)

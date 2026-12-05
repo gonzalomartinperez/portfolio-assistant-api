@@ -1,9 +1,9 @@
 """Evidence framing and streamed answer policy at the provider boundary."""
 
 import asyncio
-from collections.abc import AsyncGenerator
 from contextlib import aclosing
 from dataclasses import replace
+from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
 import pytest
@@ -20,6 +20,9 @@ from portfolio_assistant.application.conversation_context import Turn
 from portfolio_assistant.application.presentation_context import PresentationContext
 from portfolio_assistant.domain.errors import BudgetExhaustedError
 from tests.support_app import SOURCE, FakeAccounting
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
 
 
 async def provider_items(*items: str | Usage) -> AsyncGenerator[str | Usage]:

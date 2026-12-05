@@ -1,12 +1,14 @@
 """Bounded operational measurements; never accept conversation text or identifiers."""
 
-from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import datetime
 from time import perf_counter
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from datetime import datetime
 
 Phase = Literal["language", "vector_retrieval", "graph_retrieval", "generation", "finalization"]
 Outcome = Literal["completed", "cancelled", "failed"]

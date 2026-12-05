@@ -1,10 +1,11 @@
 """Small storage capability for bounded anonymous product counts."""
 
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
-from portfolio_assistant.domain.analytics import ProductEvent
-from portfolio_assistant.domain.analytics_interactions import PublicInteraction
-from portfolio_assistant.domain.analytics_report import AnalyticsQuery, ProductReport
+if TYPE_CHECKING:
+    from portfolio_assistant.domain.analytics import ProductEvent
+    from portfolio_assistant.domain.analytics_interactions import PublicInteraction
+    from portfolio_assistant.domain.analytics_report import AnalyticsQuery, ProductReport
 
 
 class ProductAnalyticsPort(Protocol):

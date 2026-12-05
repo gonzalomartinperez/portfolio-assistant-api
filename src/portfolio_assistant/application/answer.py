@@ -1,8 +1,8 @@
 """Answer policy shared by orchestration adapters."""
 
 import re
-from collections.abc import AsyncGenerator
 from contextlib import aclosing
+from typing import TYPE_CHECKING
 
 from portfolio_assistant.application.contracts import (
     Accounting,
@@ -12,6 +12,9 @@ from portfolio_assistant.application.contracts import (
     Provider,
     Usage,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
 
 
 def bounded_sources(sources: tuple[Evidence, ...]) -> tuple[Evidence, ...]:

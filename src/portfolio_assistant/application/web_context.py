@@ -1,10 +1,12 @@
 """Optional public technical context, separate from career evidence and authority."""
 
 from dataclasses import dataclass
-from typing import Protocol
-from uuid import UUID
+from typing import TYPE_CHECKING, Protocol
 
 from portfolio_assistant.domain.web_policy import WebTopic, approved_web_url, technical_topic
+
+if TYPE_CHECKING:
+    from uuid import UUID
 
 
 class SearchAccounting(Protocol):

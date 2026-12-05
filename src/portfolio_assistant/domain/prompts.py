@@ -2,9 +2,12 @@
 
 import hashlib
 import json
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from string import Formatter
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 FRONT_MATTER_KEYS = ("id", "version", "owner", "last-reviewed")
 PLACEHOLDERS = frozenset({"current_date", "language"})
