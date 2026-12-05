@@ -352,7 +352,7 @@ def test_external_documentation_cannot_acquire_career_source_marker_ids():
 
 
 @pytest.mark.parametrize(
-    "question,expected",
+    ("question", "expected"),
     [
         ("What is the weather tomorrow in Buenos Aires?", "en"),
         ("Tell me about Gonzalo and his work in Bahia Blanca.", None),
@@ -431,7 +431,7 @@ def test_known_tracking_annotation_is_removed_without_allowing_unknown_parameter
 
 
 @pytest.mark.parametrize(
-    "locale,question,expected",
+    ("locale", "question", "expected"),
     [
         (
             "en",

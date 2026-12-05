@@ -35,7 +35,7 @@ def validate_postgres_recipe(source: str) -> None:
         raise ValueError("PostgreSQL runtime must not install builder dependencies")
 
 
-def main():
+def main() -> None:
     local = json.loads(
         subprocess.check_output(
             [

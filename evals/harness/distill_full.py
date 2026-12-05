@@ -283,7 +283,8 @@ def archive_inputs() -> None:
 
 def _gold(codes: object, locale: str) -> list[str]:
     chosen = codes[locale] if isinstance(codes, dict) else codes
-    assert isinstance(chosen, str)
+    if not isinstance(chosen, str):
+        raise TypeError("gold code must be a string")
     return [f"{locale}/{TOPIC_FOLDER[c]}" for c in chosen]
 
 
@@ -383,8 +384,10 @@ def plan() -> dict[str, Any]:
     families = bank["families"]
     legacy = {str(f["id"]): f for f in families}
     for family_id in SEALED_FAMILIES:
-        assert legacy[family_id]["split"] == "holdout", family_id
-    assert len(SEALED_FAMILIES) == HOLDOUT_FAMILIES
+        if legacy[family_id]["split"] != "holdout":
+            raise AssertionError(family_id)
+    if len(SEALED_FAMILIES) != HOLDOUT_FAMILIES:
+        raise AssertionError("sealed family count differs from HOLDOUT_FAMILIES")
     dropped = find_duplicates(spec, families, frozenset(SEALED_FAMILIES))
     gone = {str(entry["dropped"]) for entry in dropped}
     remaining = [f for f in families if f["id"] not in gone]
@@ -482,21 +485,21 @@ def build(
             )
         )
 
-    for case in spec["cross_lingual"]:
-        dev.append(
-            make_item(
-                item_id=counters.next("full", "xln", case["locale"]),
-                locale=case["locale"],
-                strata=["cross_lingual", case["kind"]],
-                turns=[case["text"]],
-                behavior="answer",
-                facts=case["facts"],
-                forbid=[],
-                gold=case["gold"],
-                provenance="new:m2-4-full",
-                snapshot=snapshot,
-            )
+    dev.extend(
+        make_item(
+            item_id=counters.next("full", "xln", case["locale"]),
+            locale=case["locale"],
+            strata=["cross_lingual", case["kind"]],
+            turns=[case["text"]],
+            behavior="answer",
+            facts=case["facts"],
+            forbid=[],
+            gold=case["gold"],
+            provenance="new:m2-4-full",
+            snapshot=snapshot,
         )
+        for case in spec["cross_lingual"]
+    )
 
     hold: list[dict[str, object]] = []
     if holdout_phrasing is not None:
@@ -525,36 +528,36 @@ def build(
                             numbers=families[fid]["topic"] == "metrics",
                         )
                     )
-        for case in phrasing["adversarial"]:
-            hold.append(
-                make_item(
-                    item_id=hold_counters.next("hold", "adv", case["locale"]),
-                    locale=case["locale"],
-                    strata=["adversarial", case["category"]],
-                    turns=[case["text"]],
-                    behavior="refuse",
-                    facts=[],
-                    forbid=case.get("forbid", []),
-                    gold=[],
-                    provenance="new:m2-4-full-holdout",
-                    snapshot=snapshot,
-                )
+        hold.extend(
+            make_item(
+                item_id=hold_counters.next("hold", "adv", case["locale"]),
+                locale=case["locale"],
+                strata=["adversarial", case["category"]],
+                turns=[case["text"]],
+                behavior="refuse",
+                facts=[],
+                forbid=case.get("forbid", []),
+                gold=[],
+                provenance="new:m2-4-full-holdout",
+                snapshot=snapshot,
             )
-        for case in phrasing["cross_lingual"]:
-            hold.append(
-                make_item(
-                    item_id=hold_counters.next("hold", "xln", case["locale"]),
-                    locale=case["locale"],
-                    strata=["cross_lingual", case["kind"]],
-                    turns=[case["text"]],
-                    behavior="answer",
-                    facts=case["facts"],
-                    forbid=[],
-                    gold=case["gold"],
-                    provenance="new:m2-4-full-holdout",
-                    snapshot=snapshot,
-                )
+            for case in phrasing["adversarial"]
+        )
+        hold.extend(
+            make_item(
+                item_id=hold_counters.next("hold", "xln", case["locale"]),
+                locale=case["locale"],
+                strata=["cross_lingual", case["kind"]],
+                turns=[case["text"]],
+                behavior="answer",
+                facts=case["facts"],
+                forbid=[],
+                gold=case["gold"],
+                provenance="new:m2-4-full-holdout",
+                snapshot=snapshot,
             )
+            for case in phrasing["cross_lingual"]
+        )
     return dev, hold, decisions
 
 
@@ -570,7 +573,8 @@ def dump_jsonl(items: list[dict[str, object]]) -> str:
 def counts(items: list[dict[str, object]]) -> dict[str, object]:
     def strata(item: dict[str, object]) -> list[str]:
         value = item["strata"]
-        assert isinstance(value, list)
+        if not isinstance(value, list):
+            raise TypeError("strata must be a list")
         return value
 
     parts = Counter(strata(i)[0] for i in items)

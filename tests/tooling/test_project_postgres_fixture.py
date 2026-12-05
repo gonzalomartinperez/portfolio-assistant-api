@@ -48,11 +48,14 @@ def test_unverified_database_is_rejected(fault):
         value["NetworkSettings"]["Ports"]["5432/tcp"][0]["HostPort"] = "0"
     else:
         value["NetworkSettings"]["Ports"]["5432/tcp"].append({"HostIp": "::", "HostPort": "59443"})
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"project fixture container identity is not verified|project fixture requires one private loopback PostgreSQL port",
+    ):
         fixture.validate_container(EvaluationContainer.model_validate(value), "a" * 64, "owned")
 
 
-@pytest.mark.parametrize("authorized,paid", [(False, False), (True, True)])
+@pytest.mark.parametrize(("authorized", "paid"), [(False, False), (True, True)])
 def test_missing_authority_or_paid_configuration_never_reaches_docker(
     monkeypatch, authorized, paid
 ):
@@ -62,7 +65,10 @@ def test_missing_authority_or_paid_configuration_never_reaches_docker(
     monkeypatch.setattr(fixture, "docker", forbidden)
     monkeypatch.setenv("AI_PROVIDER", "openai" if paid else "fixture")
     with (
-        pytest.raises(ValueError),
+        pytest.raises(
+            ValueError,
+            match=r"explicit owned\-fixture authorization is required|project database verification requires fixture\-only configuration",
+        ),
         fixture.project_fixture(
             "portfolio-assistant-postgres:synthetic-fixture", authorized=authorized
         ),
@@ -148,7 +154,7 @@ def test_fixture_never_dumps_or_drops_an_unowned_database(monkeypatch, database)
 
     monkeypatch.setattr(fixture, "docker", forbidden)
     target = fixture.ProjectPostgres("a" * 64, "owned", {})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"only owned application databases may be backed up"):
         target.dump(database)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"only owned application custom archives may be restored"):
         target.restore(database, b"PGDMPsynthetic")

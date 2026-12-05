@@ -6,7 +6,7 @@ from portfolio_assistant.application.feedback import FeedbackSummary
 from portfolio_assistant.bootstrap.config import Settings
 from portfolio_assistant.bootstrap.container import create_app
 
-TOKEN = "synthetic-private-feedback-token-0000"
+OPS_KEY = "synthetic-private-feedback-token-0000"
 
 
 class Reader:
@@ -23,7 +23,7 @@ def test_private_feedback_is_off_by_default_and_authenticated_when_enabled():
         app = create_app(
             Settings(
                 _env_file=None,
-                ops_read_token=TOKEN,
+                ops_read_token=OPS_KEY,
                 ops_api_commit="a" * 40,
                 feedback_overview_enabled=enabled,
             )
@@ -33,7 +33,7 @@ def test_private_feedback_is_off_by_default_and_authenticated_when_enabled():
         client = TestClient(app)
         assert client.get("/internal/ops/v1/feedback").status_code == 401
         response = client.get(
-            "/internal/ops/v1/feedback", headers={"Authorization": "Bearer " + TOKEN}
+            "/internal/ops/v1/feedback", headers={"Authorization": "Bearer " + OPS_KEY}
         )
         assert response.status_code == (200 if enabled else 404)
         assert reader.calls == int(enabled)

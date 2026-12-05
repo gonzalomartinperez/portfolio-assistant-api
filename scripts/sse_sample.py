@@ -11,9 +11,13 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from portfolio_assistant.presentation.http import execute_run
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
 
 
 class FixedClock:
@@ -39,7 +43,7 @@ SCRIPTS = {
 
 
 def request_for(script: list[tuple[str, dict[str, object]]]) -> SimpleNamespace:
-    async def execute(*_args: object):
+    async def execute(*_args: object) -> AsyncIterator[SimpleNamespace]:
         for name, payload in script:
             yield SimpleNamespace(name=name, payload=payload)
 

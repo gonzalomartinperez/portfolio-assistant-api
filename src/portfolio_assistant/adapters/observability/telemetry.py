@@ -50,7 +50,7 @@ class PrivateSession(requests.Session):
 
 
 class PrivateTelemetry:
-    def __init__(self, endpoint: str, revision: str, sample_ratio: float):
+    def __init__(self, endpoint: str, revision: str, sample_ratio: float) -> None:
         # Vendor environment hooks can inject headers, credentials or extensions.
         if any(
             key.startswith("OTEL_") and key not in ("OTEL_SDK_DISABLED", "OTEL_PRIVATE_ENDPOINT")

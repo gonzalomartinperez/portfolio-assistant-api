@@ -50,11 +50,15 @@ def test_legacy_profile_is_rejected_before_query_embedding_or_starter_use(operat
             raise AssertionError("legacy profile must fail before embedding IO")
 
     index = KnowledgeIndex(connection, None, Embeddings())
-    with pytest.raises(RejectedError, match="knowledge_updating"):
+
+    def call():
         if operation == "candidates":
             asyncio.run(index.candidates("Question"))
         else:
             index.starter_prompts("en")
+
+    with pytest.raises(RejectedError, match="knowledge_updating"):
+        call()
 
 
 def test_public_manifest_follows_only_the_eight_reviewed_content_moves(tmp_path):

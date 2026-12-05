@@ -21,7 +21,7 @@ def manifest(api_image: str, web_image: str, api_sha: str, web_sha: str) -> dict
     }
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser()
     for field in ("api-image", "web-image", "api-sha", "web-sha"):
         parser.add_argument("--" + field, required=True)

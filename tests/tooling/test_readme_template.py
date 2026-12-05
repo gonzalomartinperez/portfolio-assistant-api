@@ -80,9 +80,11 @@ def check(text, min_lines, max_lines):
         errors.append(f"{badges} badges; at most 3 (CI, release, license)")
     if re.search(r"\bTODO\b", text):
         errors.append("README contains TODO")
-    for img in re.findall(r"<img\b[^>]*>", text, re.IGNORECASE):
-        if not re.search(r"\balt=", img):
-            errors.append(f"image without alt attribute: {img[:60]}")
+    errors.extend(
+        f"image without alt attribute: {img[:60]}"
+        for img in re.findall(r"<img\b[^>]*>", text, re.IGNORECASE)
+        if not re.search(r"\balt=", img)
+    )
     return errors
 
 

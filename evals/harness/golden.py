@@ -61,7 +61,8 @@ def lane_settings() -> Settings:
 def failing_by_stratum(outcomes: list[ItemOutcome]) -> dict[str, list[str]]:
     report = build_report(outcomes, tier="golden", run_id="local")
     failing = report["failing_ids_by_stratum"]
-    assert isinstance(failing, dict)
+    if not isinstance(failing, dict):
+        raise TypeError("failing_ids_by_stratum must be a dict")
     return failing
 
 

@@ -7,7 +7,7 @@ from uuid import uuid4
 import httpx
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://localhost:8000")
     parser.add_argument("--locale", choices=["en", "es"], default="en")

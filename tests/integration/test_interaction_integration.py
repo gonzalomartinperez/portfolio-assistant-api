@@ -51,20 +51,20 @@ def test_real_interaction_and_legacy_routes_have_bounded_private_calendar_report
     image = os.getenv("PROJECT_POSTGRES_IMAGE", "portfolio-assistant-postgres:18.6")
     with project_fixture(image, authorized=True) as target:
         migrator = migrate_project(target, monkeypatch)
-        token = "synthetic-product-v2-read-token-000000"
+        ops_key = "synthetic-product-v2-read-token-000000"
         config = migrator.model_copy(
             update={
                 "database_url": target.connection_info("portfolio_api_runtime"),
                 "product_analytics_enabled": True,
                 "product_analytics_country_enabled": True,
                 "product_analytics_country_proxy_ips": "127.0.0.1",
-                "ops_read_token": token,
+                "ops_read_token": ops_key,
                 "ops_api_commit": "a" * 40,
                 "neo4j_uri": "bolt://127.0.0.1:1",
             }
         )
         origin = {"Origin": "http://localhost:3000"}
-        authorization = {"Authorization": "Bearer " + token}
+        authorization = {"Authorization": "Bearer " + ops_key}
         with TestClient(create_app(config), client=("127.0.0.1", 50000)) as http:
 
             def send(name, **changes):

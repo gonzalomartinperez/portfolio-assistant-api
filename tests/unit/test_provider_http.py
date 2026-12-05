@@ -65,11 +65,15 @@ def test_constructor_failure_closes_unclaimed_transport(monkeypatch, asynchronou
 @pytest.mark.parametrize("key", [None, ""])
 def test_missing_explicit_key_never_falls_back_to_environment(monkeypatch, asynchronous, key):
     monkeypatch.setenv("OPENAI_API_KEY", "environment-key-must-not-be-used")
-    with pytest.raises(ValueError, match="provider API key is required"):
+
+    def create():
         if asynchronous:
             asyncio.run(provider_http.create_async_client(api_key=key))
         else:
             provider_http.create_sync_client(api_key=key)
+
+    with pytest.raises(ValueError, match="provider API key is required"):
+        create()
 
 
 @pytest.mark.parametrize("status", [307, 308])

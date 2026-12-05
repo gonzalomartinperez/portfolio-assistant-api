@@ -167,9 +167,7 @@ def test_run_timeout_fires_when_each_event_is_pulled_by_a_new_task():
         names = []
 
         async def drain():
-            async for item in stream:
-                if not isinstance(item, str):
-                    names.append(item.name)
+            names.extend([item.name async for item in stream if not isinstance(item, str)])
 
         await asyncio.wait_for(drain(), 5)
         assert names[-1] == "run.failed"

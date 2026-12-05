@@ -7,9 +7,10 @@ import math
 import statistics
 import time
 from pathlib import Path
+from typing import Any
 
 import psycopg
-from neo4j import GraphDatabase, Query
+from neo4j import GraphDatabase, Query, Session
 from neo4j.exceptions import Neo4jError
 from psycopg.rows import dict_row
 
@@ -26,7 +27,7 @@ VERSIONS = 100
 ENTITIES = 200
 
 
-def statistics_ms(samples):
+def statistics_ms(samples: list[float]) -> dict[str, object]:
     return {
         "median_ms": statistics.median(samples),
         "p95_ms": sorted(samples)[math.ceil(len(samples) * 0.95) - 1],
@@ -36,7 +37,7 @@ def statistics_ms(samples):
     }
 
 
-def pg_measure(connection):
+def pg_measure(connection: psycopg.Connection[dict[str, Any]]) -> dict[str, object]:
     reads, writes = [], []
     for index in range(WARMUPS + REPEATS):
         read = connection.execute(
@@ -66,15 +67,15 @@ def pg_measure(connection):
     }
 
 
-def graph_hits(profile):
+def graph_hits(profile: dict[str, Any]) -> int:
     return profile["dbHits"] + sum(graph_hits(child) for child in profile.get("children", []))
 
 
-def execute_graph(graph, query, **parameters):
+def execute_graph(graph: Session, query: str, **parameters: object) -> None:
     graph.run(Query(query, timeout=60), **parameters).consume()
 
 
-def graph_measure(graph):
+def graph_measure(graph: Session) -> dict[str, object]:
     parameters = {
         "version": "benchmark-v099",
         "names": ["entity-3", "entity-8", "entity-13", "entity-25", "entity-42"],
@@ -112,7 +113,7 @@ def graph_measure(graph):
     }
 
 
-def benchmark(config, output):
+def benchmark(config: Settings, output: Path) -> None:
     if (
         config.ai_provider != "fixture"
         or config.embeddings_provider != "fixture"
@@ -231,7 +232,7 @@ def benchmark(config, output):
             )
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed-owned-fixtures", action="store_true")
     parser.add_argument("--output", type=Path, required=True)

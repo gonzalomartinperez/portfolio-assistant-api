@@ -455,7 +455,7 @@ def test_a_sealed_report_hides_small_cells_and_the_holdout_tier_must_be_sealed()
     assert "suppressed" in strata["small"] and strata["big"]["total"] == 6
     assert "small" not in report["failing_counts_by_stratum"]  # type: ignore[operator]
     assert "probe-" not in json.dumps(report)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"the holdout tier must be reported with sealed=True"):
         build_report(outcomes, tier="holdout", run_id="r4")
 
 

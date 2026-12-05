@@ -383,9 +383,10 @@ def test_concurrent_reservations_respect_one_remaining_budget_slot():
         barrier.wait()
         try:
             reserve(str(run_id), Decimal("0.05"), cutoff=spent + Decimal("0.05"))
-            return "allowed"
         except BudgetExhaustedError:
             return "blocked"
+        else:
+            return "allowed"
 
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -986,9 +987,9 @@ def test_private_operations_persist_survive_deletion_and_match_contract(client_f
     from portfolio_assistant.bootstrap.container import create_app
     from portfolio_assistant.presentation.operations import OperationalSnapshot
 
-    token = "isolated-fixture-operations-token-0000"
+    ops_key = "isolated-fixture-operations-token-0000"
     application = create_app(
-        Settings(ops_read_token=token, ops_api_commit="a" * 40, ops_trace_sample_ratio=1)
+        Settings(ops_read_token=ops_key, ops_api_commit="a" * 40, ops_trace_sample_ratio=1)
     )
     client = client_factory(application, client=(str(uuid4()), 50000))
     csrf = bootstrap(client, "http://localhost:3000")
@@ -1001,7 +1002,7 @@ def test_private_operations_persist_survive_deletion_and_match_contract(client_f
     )
     assert "event: run.completed" in response.text
     deadline = time.monotonic() + 3
-    ops_headers = {"Authorization": "Bearer " + token}
+    ops_headers = {"Authorization": "Bearer " + ops_key}
     while True:
         snapshot = client.get("/internal/ops/v1/status", headers=ops_headers)
         assert snapshot.status_code == 200, snapshot.text
@@ -1017,7 +1018,7 @@ def test_private_operations_persist_survive_deletion_and_match_contract(client_f
     assert any(stage.name == "generation" for stage in trace.stages)
     assert "no-store" in snapshot.headers["cache-control"]
     encoded = snapshot.text
-    for secret in (cid, response.headers["x-run-id"], "What is Filomena?", token):
+    for secret in (cid, response.headers["x-run-id"], "What is Filomena?", ops_key):
         assert secret not in encoded
     assert client.delete(f"/api/v1/conversations/{cid}", headers=owner_headers).status_code == 204
     retained = client.get("/internal/ops/v1/status", headers=ops_headers).json()
@@ -1075,12 +1076,12 @@ def test_feedback_summary_tracks_rating_replacement_and_owned_deletion(client_fa
     from portfolio_assistant.bootstrap.config import Settings
     from portfolio_assistant.bootstrap.container import create_app
 
-    token = "synthetic-private-feedback-token-0000"
+    ops_key = "synthetic-private-feedback-token-0000"
     client = client_factory(
         create_app(
             Settings(
                 _env_file=None,
-                ops_read_token=token,
+                ops_read_token=ops_key,
                 ops_api_commit="a" * 40,
                 feedback_overview_enabled=True,
             )
@@ -1089,7 +1090,7 @@ def test_feedback_summary_tracks_rating_replacement_and_owned_deletion(client_fa
     )
     csrf = bootstrap(client, "http://localhost:3000")
     auth = headers("http://localhost:3000", csrf)
-    private = {"Authorization": "Bearer " + token}
+    private = {"Authorization": "Bearer " + ops_key}
     before = client.get("/internal/ops/v1/feedback", headers=private).json()
     cid = client.post("/api/v1/conversations", headers=auth, json={}).json()["id"]
     try:

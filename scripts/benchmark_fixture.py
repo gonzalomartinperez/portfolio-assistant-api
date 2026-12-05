@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from portfolio_assistant.main import app
 
 
-def main():
+def main() -> None:
     samples = []
     with TestClient(app, client=(str(uuid4()), 50000)) as client:
         origin = {"Origin": "http://localhost:3000", "X-Session-Bootstrap": "1"}

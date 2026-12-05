@@ -31,7 +31,7 @@ def test_registry_covers_every_assertion_name():
 
 
 def test_fold_and_sentences():
-    assert fold("  Educación’s  ÁRBOL ") == "educacion's arbol"
+    assert fold("  Educación\u2019s  ÁRBOL ") == "educacion's arbol"
     assert sentences("One. Two!\nThree") == ["One.", "Two!", "Three"]
 
 

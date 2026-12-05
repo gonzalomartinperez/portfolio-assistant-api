@@ -179,7 +179,7 @@ def test_size_limit_and_failed_atomic_write_preserve_previous_private_progress(
         raise OSError("synthetic write failure")
 
     monkeypatch.setattr(evaluator.os, "replace", failed_replace)
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match=r"synthetic write failure"):
         progress.finish("interrupted")
     assert output.read_bytes() == before
     assert list(tmp_path.iterdir()) == [output]

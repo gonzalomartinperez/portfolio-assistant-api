@@ -29,14 +29,14 @@ def latest_snapshot(root: Path) -> Path:
     return snapshots[-1]
 
 
-def read_json(path: Path):
+def read_json(path: Path) -> dict | None:
     try:
         return json.loads(path.read_text())
     except OSError, ValueError:
         return None
 
 
-def measured(scorecard: dict, key: str):
+def measured(scorecard: dict, key: str) -> int | float | None:
     """Return a metric value, or None when the snapshot did not measure it."""
     entry = scorecard.get("metrics", {}).get(key)
     if not isinstance(entry, dict) or entry.get("status") != "ok":
@@ -44,7 +44,7 @@ def measured(scorecard: dict, key: str):
     return entry.get("value")
 
 
-def count(value) -> str:
+def count(value: float | str) -> str:
     return f"{int(value):,}"
 
 

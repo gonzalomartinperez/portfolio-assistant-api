@@ -16,7 +16,7 @@ from portfolio_assistant.presentation.operations import OperationalSnapshot
 from portfolio_assistant.presentation.problems import CATALOG, document
 
 
-def artifacts():
+def artifacts() -> dict[str, dict]:
     return {
         "openapi.json": app.openapi(),
         "feedback.schema.json": FeedbackView.model_json_schema(),
@@ -50,7 +50,7 @@ def artifacts():
     }
 
 
-def main():
+def main() -> None:
     schemas = artifacts()
     schemas["manifest.json"] = {
         "contract_version": "1",

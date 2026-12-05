@@ -13,11 +13,11 @@ from evals.harness.report import (
 )
 from evals.harness.result import GradeResult
 
-SECRET = "RAW-ANSWER-TEXT-SHOULD-NEVER-APPEAR"
+SENTINEL = "RAW-ANSWER-TEXT-SHOULD-NEVER-APPEAR"
 
 
 def outcome(item_id, locale, strata, *passed):
-    grades = tuple(GradeResult(f"g{i}", ok, SECRET) for i, ok in enumerate(passed))
+    grades = tuple(GradeResult(f"g{i}", ok, SENTINEL) for i, ok in enumerate(passed))
     return ItemOutcome(item_id, locale, tuple(strata), grades)
 
 
@@ -52,7 +52,7 @@ def test_report_counts_per_stratum_and_locale_and_failures():
 def test_report_records_optional_pins_and_never_details():
     report = build_report(OUTCOMES, tier="golden", run_id="r1", pins={"corpus": "corpus-abc"})
     assert report["pins"] == {"corpus": "corpus-abc"}
-    assert SECRET not in json.dumps(report)
+    assert SENTINEL not in json.dumps(report)
 
 
 def test_all_passing_report_has_no_failures():

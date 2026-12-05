@@ -10,7 +10,7 @@ from tests.support import FixedClock
 
 
 @pytest.mark.parametrize(
-    "locale,expected,excluded",
+    ("locale", "expected", "excluded"),
     [
         ("es", "neutral Latin American Spanish", "American spelling"),
         ("en", "American spelling", "never voseo"),

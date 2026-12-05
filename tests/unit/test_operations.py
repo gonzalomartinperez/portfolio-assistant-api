@@ -12,7 +12,7 @@ from portfolio_assistant.presentation.middleware import BodyLimit
 
 @pytest.mark.parametrize("value", ["NaN", "Infinity", "-1", "0"])
 def test_invalid_money_fails_closed(value):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"validation error for Settings"):
         Settings(monthly_budget_usd=value)
 
 
@@ -23,7 +23,7 @@ def test_reservation_covers_bounded_request_and_cutoff():
         Settings(monthly_budget_usd="1")
     policy = Budget(Decimal(10), Decimal(9), Decimal(".05"), Decimal(".1"), Decimal(".5"))
     assert policy.cost(1000, 500) == Decimal(".00035")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"usage cannot be negative"):
         policy.cost(-1, 0)
 
 
@@ -31,7 +31,10 @@ def test_migration_missing_modified_and_out_of_order_fail(tmp_path):
     first, second = tmp_path / "001_first.sql", tmp_path / "002_second.sql"
     first.write_text("SELECT 1;")
     second.write_text("SELECT 2;")
-    checksum = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def checksum(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
     validate_history([first, second], {first.name: checksum(first)})
     with pytest.raises(RuntimeError, match="missing"):
         validate_history([first], {second.name: checksum(second)})

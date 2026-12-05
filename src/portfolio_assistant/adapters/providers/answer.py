@@ -106,7 +106,7 @@ class ResponsesProvider:
         today: Callable[[], date] | None = None,
         *,
         clock: Clock,
-    ):
+    ) -> None:
         self.today = today if today is not None else (lambda: clock.now().date())
         self.client = client
         self.model = model

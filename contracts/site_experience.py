@@ -1,6 +1,6 @@
 """Offline interoperability contracts; these are not public ingestion models."""
 
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -95,7 +95,7 @@ class SiteExperience(BaseModel):
         return 1
 
     @model_validator(mode="after")
-    def dimensions(self):
+    def dimensions(self) -> Self:
         if self.event_name == "public_click":
             if self.cell_x is None or self.cell_y is None:
                 raise ValueError("click_cells_required")
@@ -139,7 +139,7 @@ class PortfolioExperience(SiteExperience):
     section_id: Region
 
     @model_validator(mode="after")
-    def reviewed_region(self):
+    def reviewed_region(self) -> Self:
         for section, path in SECTION_ROUTES.items():
             expected = path if self.locale == "en" else "/es" + (path if path != "/" else "")
             if self.route == expected and self.section_id in REGIONS[section] | SHELL_REGIONS:

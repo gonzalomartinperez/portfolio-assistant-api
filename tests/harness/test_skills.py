@@ -54,7 +54,7 @@ def test_catalog_rejects_invalid_or_unsafe_resources(catalog, mutation):
     entry = catalog / ".claude/skills/api-example"
     if mutation in ("broken-link", "outside-link"):
         entry.unlink()
-        entry.symlink_to("missing" if mutation == "broken-link" else "/tmp")
+        entry.symlink_to("missing" if mutation == "broken-link" else str(catalog.parent))
     elif mutation == "duplicate-name":
         other = catalog / ".agents/skills/api-other"
         other.mkdir()

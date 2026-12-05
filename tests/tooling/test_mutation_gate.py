@@ -49,7 +49,10 @@ def test_results_group_by_package_and_do_not_credit_timeouts():
     ],
 )
 def test_invalid_or_empty_evidence_fails(output):
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"No measured mutation results|Invalid mutation result: 'garbage'|Unknown status or duplicate mutant: portfolio_assistant\.domain\.x|Unscoped mutant: tests\.x",
+    ):
         parse_results(output)
 
 
@@ -90,7 +93,7 @@ def test_break_floor_and_measured_ratchet(killed, ratchet, failed):
 def test_warning_period_cannot_be_extended():
     spec = baseline()
     spec["warn_until"] = "2026-11-29"
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Warning deadline must be within the 14\-day rollout"):
         evaluate({"domain": Counter(killed=1)}, spec, date(2026, 11, 14))
 
 

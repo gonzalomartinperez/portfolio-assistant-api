@@ -28,7 +28,7 @@ from portfolio_assistant.presentation.operations import OperationalSnapshot, rou
 from tests.support import FixedClock
 from tests.unit.test_workflow import GatedProvider, Retrieval, Store
 
-TOKEN = "fixture-only-operational-token-0000"
+OPS_KEY = "fixture-only-operational-token-0000"
 
 
 def example():
@@ -74,7 +74,7 @@ def example():
 def test_internal_status_auth_scope_and_safe_failure():
     app = FastAPI()
     app.include_router(router)
-    app.state.config = SimpleNamespace(ops_read_token=TOKEN)
+    app.state.config = SimpleNamespace(ops_read_token=OPS_KEY)
     app.state.operations = SimpleNamespace(snapshot=example)
     app.state.ready = lambda: None
     app.state.observer = SimpleNamespace(dropped=2)
@@ -86,12 +86,12 @@ def test_internal_status_auth_scope_and_safe_failure():
         ).status_code
         == 401
     )
-    headers = {"Authorization": "Bearer " + TOKEN}
+    headers = {"Authorization": "Bearer " + OPS_KEY}
     assert client.get("/internal/ops/v1/status", headers=headers).json() == example()
     metrics = client.get("/internal/ops/v1/metrics", headers=headers)
     assert 'assistant_executions_window{outcome="cancelled"} 1.0' in metrics.text
     assert "assistant_operational_observations_dropped 2.0" in metrics.text
-    assert TOKEN not in metrics.text
+    assert OPS_KEY not in metrics.text
     assert "/internal/ops/v1/status" not in app.openapi()["paths"]
     assert client.post("/internal/ops/v1/status", headers=headers).status_code == 405
 
@@ -141,10 +141,10 @@ def test_private_schema_rejects_untrusted_values(mutation):
     ],
 )
 def test_private_export_configuration_fails_closed(endpoint):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"validation error for Settings"):
         Settings(
             _env_file=None,
-            ops_read_token=TOKEN,
+            ops_read_token=OPS_KEY,
             ops_api_commit="a" * 40,
             otel_sdk_disabled=False,
             otel_private_endpoint=endpoint,
@@ -324,8 +324,8 @@ def test_empty_optional_configuration_keeps_fixture_defaults():
     )
     assert config.ops_read_token is None and config.ops_api_commit is None
     assert config.otel_sdk_disabled
-    assert TOKEN not in repr(
-        Settings(_env_file=None, ops_read_token=TOKEN, ops_api_commit="a" * 40)
+    assert OPS_KEY not in repr(
+        Settings(_env_file=None, ops_read_token=OPS_KEY, ops_api_commit="a" * 40)
     )
 
 
