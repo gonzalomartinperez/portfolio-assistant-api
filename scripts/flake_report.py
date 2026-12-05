@@ -12,7 +12,7 @@ import json
 import statistics
 import subprocess
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -117,23 +117,32 @@ def window_slices(now: datetime) -> list[tuple[str, str]]:
     return slices
 
 
+def fetch_slice(repo: str, first: date, last: date) -> list[dict[str, object]]:
+    """Runs created in the inclusive dates; a capped slice is split by day, recursively."""
+    command = [
+        "gh",
+        "api",
+        "--paginate",
+        f"repos/{repo}/actions/runs?per_page=100&created={first.isoformat()}..{last.isoformat()}",
+        "--jq",
+        ".workflow_runs[] | {id, name, event, head_sha, run_attempt, conclusion, created_at, run_started_at, updated_at, html_url}",
+    ]
+    out = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+    batch = [json.loads(line) for line in out.splitlines() if line.strip()]
+    if len(batch) < API_RESULT_CAP:
+        return batch
+    if first == last:
+        # The API silently truncates here; fail loudly so the scorecard shows "unmeasured".
+        raise ValueError(f"day {first} reached the {API_RESULT_CAP}-run API cap")
+    middle = first + (last - first) // 2
+    return fetch_slice(repo, first, middle) + fetch_slice(repo, middle + timedelta(days=1), last)
+
+
 def fetch_runs(repo: str, now: datetime) -> list[dict[str, object]]:
     """List workflow runs created inside the window through the GitHub API (needs `gh`)."""
     runs: dict[object, dict[str, object]] = {}
     for first, last in window_slices(now):
-        command = [
-            "gh",
-            "api",
-            "--paginate",
-            f"repos/{repo}/actions/runs?per_page=100&created={first}..{last}",
-            "--jq",
-            ".workflow_runs[] | {id, name, event, head_sha, run_attempt, conclusion, created_at, run_started_at, updated_at, html_url}",
-        ]
-        out = subprocess.run(command, check=True, capture_output=True, text=True).stdout
-        batch = [json.loads(line) for line in out.splitlines() if line.strip()]
-        if len(batch) >= API_RESULT_CAP:
-            # The API silently truncates here; fail loudly so the scorecard shows "unmeasured".
-            raise ValueError(f"slice {first}..{last} reached the {API_RESULT_CAP}-run API cap")
+        batch = fetch_slice(repo, date.fromisoformat(first), date.fromisoformat(last))
         runs.update({run.get("id", len(runs)): run for run in batch})
     return list(runs.values())
 

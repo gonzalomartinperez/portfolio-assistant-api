@@ -1,9 +1,11 @@
 """The flake report counts only runs that passed after a re-run, inside the window and scope."""
 
 import json
+import re
 import subprocess
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
+from pathlib import Path
 
 import pytest
 
@@ -47,7 +49,6 @@ def test_only_scoped_workflows_count():
 
 def test_scope_names_match_the_real_workflow_names():
     import re
-    from pathlib import Path
 
     declared = {
         re.search(r"^name:\s*(.+)$", path.read_text(), re.MULTILINE).group(1).strip("\"' ")
@@ -107,12 +108,57 @@ def test_fetch_queries_each_slice_and_dedupes(monkeypatch):
     assert len(fetched) == count
 
 
-def test_a_slice_at_the_api_cap_fails_loudly(monkeypatch):
-    full = [{"id": index, "name": "CI"} for index in range(flake_report.API_RESULT_CAP)]
-    runner, _ = fake_gh([full])
+def serve_by_range(monkeypatch, runs_for):
+    """Fake `gh api` serving `runs_for(first, last)` for the queried `created=` range."""
+    calls = []
+
+    def runner(command, **_):
+        first, last = re.search(r"created=([\d-]+)\.\.([\d-]+)", command[3]).groups()
+        calls.append((first, last))
+        batch = runs_for(first, last)
+        lines = "\n".join(json.dumps(item) for item in batch)
+        return subprocess.CompletedProcess(command, 0, stdout=lines)
+
     monkeypatch.setattr(flake_report.subprocess, "run", runner)
+    return calls
+
+
+def many(first, last, count):
+    return [{"id": f"{first}-{index}", "name": "CI"} for index in range(count)]
+
+
+def test_a_capped_week_is_split_by_day_and_succeeds(monkeypatch):
+    cap = flake_report.API_RESULT_CAP
+    first_week = window_slices(NOW)[0]
+
+    def runs_for(first, last):
+        # Only the first week is capped when queried whole; any narrower range is small.
+        return many(first, last, cap if (first, last) == first_week else 3)
+
+    calls = serve_by_range(monkeypatch, runs_for)
+    fetched = flake_report.fetch_runs("o/r", NOW)
+    assert first_week in calls
+    inside = [
+        c for c in calls if first_week[0] <= c[0] and c[1] <= first_week[1] and c != first_week
+    ]
+    assert len(inside) == 2  # the capped week was split into two halves that fit
+    assert len(fetched) == len({run["id"] for run in fetched})
+    assert len(fetched) > 3 * (len(window_slices(NOW)) - 1)
+
+
+def test_a_capped_single_day_fails_loudly(monkeypatch):
+    cap = flake_report.API_RESULT_CAP
+    serve_by_range(monkeypatch, lambda first, last: many(first, last, cap))
     with pytest.raises(ValueError, match="API cap"):
         flake_report.fetch_runs("o/r", NOW)
+
+
+def test_just_under_the_cap_is_accepted_without_splitting(monkeypatch):
+    cap = flake_report.API_RESULT_CAP
+    calls = serve_by_range(monkeypatch, lambda first, last: many(first, last, cap - 1))
+    fetched = flake_report.fetch_runs("o/r", NOW)
+    assert len(calls) == len(window_slices(NOW))
+    assert len(fetched) == (cap - 1) * len(calls)
 
 
 def test_real_api_sample_shape_is_scored():
