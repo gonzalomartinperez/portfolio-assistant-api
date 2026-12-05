@@ -123,7 +123,7 @@ ignore_names = [
 line-length = 100
 
 [tool.ruff.lint]
-extend-select = ["W", "F", "I", "B", "UP", "PIE", "LOG", "G", "N", "RET", "D200", "D201", "D202", "D205", "D209", "D210", "D300", "D403", "D415", "D417", "C90"]
+extend-select = ["W", "F", "I", "B", "UP", "PIE", "LOG", "G", "N", "RET", "D", "C90"]
 
 [tool.ruff.lint.mccabe]
 # M4-2: every function in src/portfolio_assistant/ stays at cyclomatic complexity 10 or less.
@@ -151,7 +151,8 @@ max-complexity = 10
 # FastAPI and pydantic resolve these annotations at runtime, so presentation imports must
 # stay importable at runtime (TC001-TC003).
 "src/portfolio_assistant/presentation/**" = ["TC001", "TC002", "TC003"]
-"tests/**" = ["C901", "S603", "S607"]
+# Test names and bodies document themselves; docstrings are required in shipped code only.
+"tests/**" = ["C901", "D", "S603", "S607"]
 "scripts/**" = ["C901", "T201", "S603", "S607"]
 "evals/**" = ["C901", "T201"]
 "scorecard/**" = ["T201"]
