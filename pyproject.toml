@@ -114,6 +114,7 @@ ignore_names = [
     "cls", # Pydantic classmethod validators.
     # Type imports used only in string arguments to cast().
     "AsyncConnection",
+    "Content",
     "DictRow",
     "ResponseInputParam",
 ]
