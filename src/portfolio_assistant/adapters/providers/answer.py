@@ -90,7 +90,7 @@ class FixtureProvider:
         evidence: str,
         locale: str,
         history: tuple[Turn, ...] = (),
-        context: PresentationContext | None = None,
+        context: PresentationContext | None = None,  # noqa: ARG002, RUF100 - provider port signature
     ) -> AsyncGenerator[str | Usage]:
         """Stream the fixture answer in 48-character chunks."""
         answer = fixture_message(retrieval_question(question, history), evidence, locale)

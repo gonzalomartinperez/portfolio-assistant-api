@@ -240,7 +240,7 @@ class Settings(BaseSettings):
             or db.hostname in (None, "localhost", "127.0.0.1")
         ):
             raise ValueError("production database credentials and host must be explicit")
-        if self.neo4j_password == "change-me" or self.neo4j_uri in (
+        if self.neo4j_password == "change-me" or self.neo4j_uri in (  # noqa: S105, RUF100 - rejects the placeholder default in production; it is not a credential
             "bolt://127.0.0.1:7688",
             "bolt://localhost:7687",
         ):

@@ -25,7 +25,7 @@ ENTRY_POINTS = (
     "src/app/retention.py",
 )
 GROUPS = {
-    "whole": lambda path: True,
+    "whole": lambda _path: True,
     "domain": lambda path: path.startswith("src/portfolio_assistant/domain/"),
     "application": lambda path: path.startswith("src/portfolio_assistant/application/"),
     "ai": lambda path: path.startswith("src/portfolio_assistant/ai/"),
@@ -50,7 +50,7 @@ def normalize(filename: str) -> str:
 def branch_counts(report: Path) -> dict[str, tuple[int, int]]:
     """Return ``{path: (covered, total)}`` branch counts for each measured file."""
     counts: dict[str, tuple[int, int]] = {}
-    for element in ET.parse(report).getroot().iter("class"):
+    for element in ET.parse(report).getroot().iter("class"):  # noqa: S314, RUF100 - coverage.xml is produced by this repository CI step
         covered = total = 0
         for line in element.iter("line"):
             match = CONDITION.search(line.get("condition-coverage", ""))

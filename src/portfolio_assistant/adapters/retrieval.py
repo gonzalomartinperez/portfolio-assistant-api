@@ -31,7 +31,7 @@ class KnowledgeIndex:
     def __init__(
         self,
         connect: Connect,
-        graph: Any,
+        graph: Any,  # noqa: ANN401, RUF100 - neo4j graph handle is untyped
         embeddings: Embeddings | None = None,
         *,
         database: str = "neo4j",
@@ -110,7 +110,7 @@ class KnowledgeIndex:
                 return tuple(
                     r["id"]
                     for r in conn.execute(
-                        f"SELECT id FROM chunks WHERE knowledge_version=%s AND {column} IS NOT NULL ORDER BY {column} <=> %s::vector,id LIMIT 12",
+                        f"SELECT id FROM chunks WHERE knowledge_version=%s AND {column} IS NOT NULL ORDER BY {column} <=> %s::vector,id LIMIT 12",  # noqa: S608, RUF100 - column is one of two constants chosen above; values are bound parameters
                         (version["id"], encoded),
                     ).fetchall()
                 )

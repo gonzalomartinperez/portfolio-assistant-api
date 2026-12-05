@@ -104,7 +104,7 @@ async def snapshot(request: Request) -> OperationalSnapshot:
             data = await asyncio.to_thread(operations.snapshot)
             await asyncio.to_thread(request.app.state.ready)
         return OperationalSnapshot.model_validate(data)
-    except Exception:  # noqa: BLE001 - Never serialize dependency/validation details through an operational endpoint.
+    except Exception:  # noqa: BLE001, RUF100 - Never serialize dependency/validation details through an operational endpoint.
         raise HTTPException(503, "operations_unavailable") from None
 
 

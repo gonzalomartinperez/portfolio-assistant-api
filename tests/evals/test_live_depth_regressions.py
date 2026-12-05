@@ -167,7 +167,7 @@ def test_foreign_stream_is_rejected_before_emission_and_reader_is_closed():
 
         async def consume():
             async for part in provider.stream("question", "public source", "en"):
-                emitted.append(part)
+                emitted.append(part)  # noqa: PERF401, RUF100 - records each part yielded before the failure
 
         with pytest.raises(GenerationFailedError):
             await consume()

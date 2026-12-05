@@ -1,8 +1,8 @@
 """Count findings of the target ruff ruleset (standards.md "Lint") by rule family.
 
-`ruff check` in CI enforces only the families already at zero findings (pyproject
-`extend-select`). This tool measures the full target ruleset so the scorecard can ratchet each
-remaining family's count downwards until it reaches zero and moves into `extend-select`.
+`ruff check` in CI enforces the same ruleset (pyproject `extend-select`), so every family is at
+zero. This tool still measures the full target ruleset, including `scorecard`, so the scorecard
+ceilings guard against drift.
 
 Usage: python -m scripts.ruff_backlog --out artifacts/ruff-backlog.json
 """

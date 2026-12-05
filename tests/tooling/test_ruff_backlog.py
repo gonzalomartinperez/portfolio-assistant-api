@@ -50,3 +50,14 @@ def test_backlog_honors_the_reviewed_pyproject_ignores_and_adds_the_test_ignores
     assert "T201" in ignores["scripts/**"]
     assert set(TEST_IGNORES) <= set(ignores["tests/**"])
     assert inline_table({"a/**": ["X1", "Y2"]}) == '{"a/**" = ["X1", "Y2"]}'
+
+
+def test_target_ruleset_matches_the_enforced_pyproject_ruleset():
+    import tomllib
+    from pathlib import Path
+
+    from scripts.ruff_backlog import IGNORE
+
+    lint = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["ruff"]["lint"]
+    assert set(TARGET) <= set(lint["extend-select"])
+    assert set(IGNORE) == set(lint["ignore"])

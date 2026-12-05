@@ -173,7 +173,7 @@ def recall_at(ranked: Sequence[str], relevant: Sequence[str], k: int = 5) -> flo
     return len(set(ranked[:k]) & set(relevant)) / len(relevant)
 
 
-def ranx_run(runs: dict[str, list[str]], qids: Sequence[str], name: str) -> Any:
+def ranx_run(runs: dict[str, list[str]], qids: Sequence[str], name: str) -> Any:  # noqa: ANN401, RUF100 - ranx Run is an untyped third-party object
     """Build a ranx Run with reciprocal-rank scores for the given queries."""
     ranx = importlib.import_module("ranx")
     data = {
@@ -200,7 +200,7 @@ def score_run(runs: dict[str, list[str]], qrels: Qrels) -> PerQuery:
 # -------------------------------------------------------------------- pure aggregations
 
 
-def finite(value: Any) -> Any:
+def finite(value: Any) -> Any:  # noqa: ANN401, RUF100 - generic JSON scalar passthrough
     """Replace NaN (an empty group) with None so reports stay strict JSON."""
     if isinstance(value, float) and math.isnan(value):
         return None
@@ -571,13 +571,13 @@ def count_by(queries: Sequence[Query], field: str) -> dict[str, int]:
 class _NoGraph:
     """Index port wrapper whose graph lane is empty: hybrid without graph."""
 
-    def __init__(self, index: Any) -> None:
+    def __init__(self, index: Any) -> None:  # noqa: ANN401, RUF100 - duck-typed index wrapper
         self._index = index
 
-    async def candidates(self, question: str) -> Any:
+    async def candidates(self, question: str) -> Any:  # noqa: ANN401, RUF100 - duck-typed index wrapper
         return await self._index.candidates(question)
 
-    async def relationships(self, *args: Any, **kwargs: Any) -> tuple[str, ...]:
+    async def relationships(self, *_args: object, **_kwargs: object) -> tuple[str, ...]:
         return ()
 
 

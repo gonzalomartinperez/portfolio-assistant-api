@@ -129,9 +129,9 @@ jobs:
     - name: Validate software licensing and separate content scope
       run: uv run python -m scripts.check_license
     - name: Lint Python
-      run: uv run ruff check src tests contracts scripts evals
+      run: uv run ruff check src tests contracts scripts evals scorecard
     - name: Check Python formatting
-      run: uv run ruff format --check src tests contracts scripts evals
+      run: uv run ruff format --check src tests contracts scripts evals scorecard
     - name: Type-check application boundaries
       run: uv run mypy
     - name: Verify authored bilingual question bank

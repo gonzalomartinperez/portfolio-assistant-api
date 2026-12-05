@@ -22,7 +22,10 @@ class EvaluationSession(Session):
     """Requests session limited to one POST to the LangSmith runs endpoint, without redirects."""
 
     def request(  # type: ignore[override]  # requests declares many keyword parameters; kwargs are forwarded unchanged
-        self, method: str, url: str | bytes, **kwargs: Any
+        self,
+        method: str,
+        url: str | bytes,
+        **kwargs: Any,  # noqa: ANN401, RUF100 - kwargs forwarded unchanged to requests
     ) -> Response:
         """Send a request after checking its destination and rejecting redirects."""
         if method != "POST" or url != ENDPOINT + "/runs":

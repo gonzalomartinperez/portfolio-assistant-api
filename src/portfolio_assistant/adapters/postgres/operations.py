@@ -216,7 +216,7 @@ class OperationalObserver:
                 if self.exporter:
                     try:
                         sampled = self.exporter.record(execution)
-                    except Exception:  # noqa: BLE001 - Export is independent from durable accounting/observation.
+                    except Exception:  # noqa: BLE001, RUF100 - Export is independent from durable accounting/observation.
                         self.dropped += 1
                 write = asyncio.create_task(asyncio.to_thread(self.store.save, execution, sampled))
                 try:
@@ -227,7 +227,7 @@ class OperationalObserver:
                     if isinstance(result[0], BaseException):
                         self.dropped += 1
                     raise
-            except Exception:  # noqa: BLE001 - Observational storage/export failures cannot interrupt generation or reveal payloads.
+            except Exception:  # noqa: BLE001, RUF100 - Observational storage/export failures cannot interrupt generation or reveal payloads.
                 self.dropped += 1
                 logging.getLogger("portfolio_assistant").warning(
                     '{"operation":"observability","status":"write_failed"}'
@@ -250,7 +250,7 @@ class OperationalObserver:
         if self.exporter:
             try:
                 await asyncio.to_thread(self.exporter.close)
-            except Exception:  # noqa: BLE001 - Export cleanup cannot prevent database/provider cleanup.
+            except Exception:  # noqa: BLE001, RUF100 - Export cleanup cannot prevent database/provider cleanup.
                 self.dropped += 1
                 logging.getLogger("portfolio_assistant").warning(
                     '{"operation":"observability","status":"shutdown_failed"}'

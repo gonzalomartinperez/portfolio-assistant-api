@@ -137,7 +137,7 @@ async def _close_resources(
     async def close_resource(callback: Callable[..., Awaitable[object]], *args: object) -> None:
         try:
             await callback(*args)
-        except BaseException as error:  # noqa: BLE001 - Attempt every owned cleanup, then propagate all failures including cancellation.
+        except BaseException as error:  # noqa: BLE001, RUF100 - Attempt every owned cleanup, then propagate all failures including cancellation.
             failures.append(error)
 
     # LIFO preserves drain-before-close order, including partial startup.
@@ -334,7 +334,7 @@ def create_app(
             def cleanup() -> None:
                 try:
                     drain_cleanup(connection=connection, database_url=config.database_url, limit=1)
-                except Exception:  # noqa: BLE001 - Deletion is committed; durable cleanup records must survive any adapter failure.
+                except Exception:  # noqa: BLE001, RUF100 - Deletion is committed; durable cleanup records must survive any adapter failure.
                     logging.getLogger("portfolio_assistant").warning(
                         '{"operation":"checkpoint_cleanup","status":"retry_pending"}'
                     )
