@@ -14,11 +14,9 @@ pytestmark = pytest.mark.contract
 
 OPENAPI = json.loads((ROOT / "contracts/openapi.json").read_text())
 SCHEMAS = OPENAPI["components"]["schemas"]
-# Framework validation shapes, a nested member, and analytics bodies whose examples live in their own
+# A nested member and analytics bodies whose examples live in their own
 # committed files (product-interaction.examples.json, validated in test_schema_examples.py).
 WITHOUT_EXAMPLES = {
-    "HTTPValidationError",
-    "ValidationError",
     "ProblemMessages",
     "ProductEventBody",
     "ProductInteractionBody",

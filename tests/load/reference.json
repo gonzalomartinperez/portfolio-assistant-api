@@ -1,0 +1,11 @@
+{
+  "note": "Seeded measured reference (full profile, stubbed provider, GitHub-hosted ubuntu-24.04). Informational: budgets.json stays the gate. Regenerate from a load-nightly artifact, never by hand.",
+  "profile": "full",
+  "users": 30,
+  "duration_s": 900,
+  "runs": [
+    {"run_id": 46801363157, "date": "2026-12-02", "ttfe_p95_ms": 9.0, "gap_p95_ms": 21.0, "streams": 71507, "error_rate": 0.0, "rss_growth": 0.0667},
+    {"run_id": 47062471949, "date": "2026-12-03", "ttfe_p95_ms": 15.0, "gap_p95_ms": 22.0, "streams": 69678, "error_rate": 0.0, "rss_growth": 0.0653},
+    {"run_id": 47362072127, "date": "2026-12-04", "ttfe_p95_ms": 14.0, "gap_p95_ms": 22.0, "streams": 70034, "error_rate": 0.0, "rss_growth": 0.0676}
+  ]
+}

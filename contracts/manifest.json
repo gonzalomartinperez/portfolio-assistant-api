@@ -2,7 +2,7 @@
   "artifacts": {
     "feedback.schema.json": "efe765fd1aec41abf608b0d4f2963dbf83a7cbaa8b8f281aa8cf320cb4943de0",
     "knowledge.schema.json": "7d5cd7ed2ea1e2ace8f8b2d744d2ae8528d3d4e64ac8291b1079b8ab01800c89",
-    "openapi.json": "2f6da0747bc88225a56a6a6d03954bd7fd6fa79877f61aeeeedb437ad386be8c",
+    "openapi.json": "6a40264e392e95e065327814664e4fc92cc27ab8d9178f4d0178b8422121b1f4",
     "operations.schema.json": "6fbf28e2900dfbd6afe59f8fadcb56de2c223efcbcfc8bfccf43c2116e20d834",
     "problem.examples.json": "707d1f57a9bf6b7126b6a6e9e69bf11f5e47268dd8317e6e377056735b2ad4ca",
     "product-analytics-v2.schema.json": "856afd5790079fbf14b1d61731bbb27ee72ff838871672144c7b21b73a290f2c",
