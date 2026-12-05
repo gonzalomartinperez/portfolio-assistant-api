@@ -19,7 +19,7 @@ from tests.support import FixedClock
 
 
 @pytest.mark.parametrize(
-    "question,expected",
+    ("question", "expected"),
     [
         ("English please", "en"),
         ("Ahora en español.", "es"),
@@ -35,7 +35,7 @@ def test_explicit_response_preferences_are_distinct_from_profile_languages(quest
 
 
 @pytest.mark.parametrize(
-    "question,blocked",
+    ("question", "blocked"),
     [
         ("What public secret management experience does Gonzalo have at Rampy?", False),
         (
@@ -75,10 +75,13 @@ def test_comparison_recovers_both_subjects_despite_graph_crowding():
             hashlib.sha256(content.encode()).hexdigest(),
         )
 
-    chunks = tuple(
-        chunk(str(i), 'name: "Filomena", summary: "Filomena examination platform"')
-        for i in range(5)
-    ) + (chunk("other", 'name: "Pequeverso", summary: "Pequeverso ecommerce platform"'),)
+    chunks = (
+        *tuple(
+            chunk(str(i), 'name: "Filomena", summary: "Filomena examination platform"')
+            for i in range(5)
+        ),
+        chunk("other", 'name: "Pequeverso", summary: "Pequeverso ecommerce platform"'),
+    )
 
     class Index:
         async def candidates(self, question):
@@ -101,7 +104,7 @@ def test_comparison_recovers_both_subjects_despite_graph_crowding():
 
 
 @pytest.mark.parametrize(
-    "text,rejected",
+    ("text", "rejected"),
     [
         (
             "Gonzalo trabalhou em projetos de software e desenvolveu ferramentas para empresas e instituições.",
@@ -161,10 +164,15 @@ def test_foreign_stream_is_rejected_before_emission_and_reader_is_closed():
             clock=FixedClock(),
         )
         emitted = []
-        with pytest.raises(GenerationFailedError):
+
+        async def consume():
             async for part in provider.stream("question", "public source", "en"):
                 emitted.append(part)
-        assert not emitted and events.closed
+
+        with pytest.raises(GenerationFailedError):
+            await consume()
+        assert not emitted
+        assert events.closed
 
     asyncio.run(run())
 
@@ -257,7 +265,8 @@ def test_supported_buffered_stream_preserves_text_and_usage():
             "".join(item for item in items if isinstance(item, str))
             == "Gonzalo worked on software projects. " * 10 + "Final sentence."
         )
-        assert items[-1] == Usage(10, 20, ANY) and events.closed
+        assert items[-1] == Usage(10, 20, ANY)
+        assert events.closed
 
     asyncio.run(run())
 

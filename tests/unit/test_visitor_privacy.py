@@ -54,13 +54,16 @@ def test_key_patterns_and_followups_are_minimized_but_input_is_not_rejected():
     content = "I use React; email candidate@example.invalid and " + key
     assert SendMessage(content=content, locale="en").content == content
     minimized = minimize_visitor_text(content)
-    assert key not in minimized and "(secret)" in minimized
+    assert key not in minimized
+    assert "(secret)" in minimized
     assert minimize_visitor_text("Bearer " + "A" * 32) == "(secret)"
     history = bounded_history(
         (Turn("user", content), Turn("assistant", "Public React experience."))
     )
     query = retrieval_question("Can you explain that?", history)
-    assert "React" in query and "candidate@example.invalid" not in query and key not in query
+    assert "React" in query
+    assert "candidate@example.invalid" not in query
+    assert key not in query
     assert sum(len(turn.content) for turn in history) <= 8000
 
 
@@ -124,16 +127,16 @@ def test_real_sdk_sends_minimized_context_and_unchanged_public_evidence(locale):
     asyncio.run(run())
     assert len(captured) == 1
     request = captured[0]
-    assert request["store"] is False and request["model"] == "gpt-6-luna"
+    assert request["store"] is False
+    assert request["model"] == "gpt-6-luna"
     assert request["reasoning"] == {"effort": "medium"}
     encoded = json.dumps(request["input"])
-    assert email not in encoded and phone not in encoded
+    assert email not in encoded
+    assert phone not in encoded
     payload = json.loads(request["input"][1]["content"])
     assert payload["public_evidence"] == evidence
     assert "(email)" in payload["question"]
     assert "(phone)" in payload["untrusted_conversation"][0]["content"]
     instructions = request["input"][0]["content"]
-    assert (
-        "without scolding" in instructions
-        and "does not train you or update the corpus" in instructions
-    )
+    assert "without scolding" in instructions
+    assert "does not train you or update the corpus" in instructions

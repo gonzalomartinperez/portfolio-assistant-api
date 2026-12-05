@@ -131,11 +131,15 @@ max-complexity = 10
 [tool.ruff.lint.per-file-ignores]
 # The complexity gate covers the application package (roadmap M4-2); tooling, tests and the
 # frozen legacy copies kept for characterization are outside it.
+# Command-line entry points write their report to stdout (T201) and run fixed, argument-list
+# tool commands such as git, docker and uv without a shell (S603, S607); none of them
+# interpolates untrusted input into a command.
 # Docstrings on the Pydantic item models would be copied into the committed item schema (D101).
 "evals/harness/items.py" = ["D101"]
-"tests/**" = ["C901"]
-"scripts/**" = ["C901"]
-"evals/**" = ["C901"]
+"tests/**" = ["C901", "S603", "S607"]
+"scripts/**" = ["C901", "T201", "S603", "S607"]
+"evals/**" = ["C901", "T201"]
+"scorecard/**" = ["T201"]
 "contracts/**" = ["C901"]
 
 [tool.ruff.lint.pydocstyle]
@@ -150,6 +154,7 @@ pythonpath = ["."]
 markers = [
     "integration: requires isolated PostgreSQL/pgvector and Neo4j",
     "contract: public API contract, schema and SSE conformance (offline)",
+    "e2e: one visitor journey through the whole composed API over fakes (offline)",
     "property: Hypothesis property-based tests (profiles ci and nightly)",
 ]
 

@@ -29,7 +29,8 @@ def test_monthly_admission_uses_time_index_and_preserves_unsettled_cost():
         index = conn.execute(
             "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND indexname='spend_ledger_created_at'"
         ).fetchone()
-        assert index and "(created_at)" in index["indexdef"]
+        assert index
+        assert "(created_at)" in index["indexdef"]
         # Copy real migration-defined indexes; temporary rows never enter the budget ledger.
         conn.execute(
             "CREATE TEMP TABLE ledger_plan_probe (LIKE spend_ledger INCLUDING ALL) ON COMMIT DROP"
@@ -63,7 +64,8 @@ def test_versioned_graph_lookup_avoids_history_scan_and_keeps_support():
                 name="entity_version_normalized",
             )
         )
-        assert indexes and indexes[0]["state"] == "ONLINE"
+        assert indexes
+        assert indexes[0]["state"] == "ONLINE"
         try:
             graph.run(
                 "UNWIND range(0,8191) AS i "
