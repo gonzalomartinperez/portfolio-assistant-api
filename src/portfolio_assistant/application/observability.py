@@ -16,6 +16,8 @@ Outcome = Literal["completed", "cancelled", "failed"]
 
 @dataclass(frozen=True)
 class Stage:
+    """Timing of one named phase within an execution."""
+
     name: Phase
     duration_ms: float
     start_offset_ms: float = 0
@@ -23,6 +25,8 @@ class Stage:
 
 @dataclass(frozen=True)
 class Execution:
+    """Timing summary and outcome of one run execution."""
+
     trace_id: str
     started_at: datetime
     outcome: Outcome
@@ -33,6 +37,8 @@ class Execution:
 
 
 class ExecutionObserver(Protocol):
+    """Port that receives execution records."""
+
     def record(self, execution: Execution) -> None:
         """Enqueue without network I/O or waiting on the conversation path."""
         ...
@@ -45,6 +51,7 @@ measurements: ContextVar[list[Stage] | None] = ContextVar("measurements", defaul
 
 @contextmanager
 def phase(name: Phase) -> Iterator[None]:
+    """Time a named phase into the current measurements, if any are being collected."""
     stages = measurements.get()
     if stages is None:
         yield

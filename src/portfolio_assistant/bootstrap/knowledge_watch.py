@@ -20,6 +20,7 @@ from portfolio_assistant.bootstrap.logging import configure
 
 
 async def run() -> None:
+    """Run the knowledge watcher under a single-instance lock until a signal stops it."""
     configure()
     config = settings()
     connection = partial(connect, config.database_url)

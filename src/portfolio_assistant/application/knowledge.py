@@ -1,3 +1,5 @@
+"""Knowledge records and ports for public portfolio retrieval."""
+
 from dataclasses import dataclass
 from typing import Protocol
 

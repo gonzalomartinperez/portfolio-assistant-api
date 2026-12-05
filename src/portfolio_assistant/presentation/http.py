@@ -1,3 +1,5 @@
+"""Public HTTP routes for sessions, conversations, runs and health checks."""
+
 import ipaddress
 import json
 import logging
@@ -48,27 +50,32 @@ router = APIRouter(
 
 
 def fail(code: str, status: int = 400) -> NoReturn:
+    """Raise an HTTP error that carries only a public error code."""
     raise HTTPException(status_code=status, detail=code)
 
 
 def conversations_service(request: Request) -> Conversations:
+    """Return the conversations service from the application state."""
     service: Conversations = request.app.state.conversations
     return service
 
 
 def current_session(request: Request) -> Session:
+    """Return the session authenticated by the session cookie."""
     return conversations_service(request).authenticate(
         request.cookies.get(request.app.state.config.cookie_name)
     )
 
 
 def mutation_session(request: Request, session: Session = Depends(current_session)) -> Session:
+    """Return the session after verifying the CSRF token header."""
     return conversations_service(request).authorize_mutation(
         session, request.headers.get("x-csrf-token", "")
     )
 
 
 def client_ip(request: Request) -> str:
+    """Return the client address, honoring forwarding only from trusted peers."""
     peer = request.client.host if request.client else "unknown"
     trusted = trusted_peers(request)
     if peer not in trusted:
@@ -103,6 +110,7 @@ def ready(request: Request) -> dict[str, str]:
 
 
 def revision(request: Request) -> str:
+    """Return the deployed source revision, or "unknown"."""
     return getattr(request.app.state, "revision", "unknown")
 
 
@@ -270,6 +278,7 @@ def sse(
     *,
     clock: Clock,
 ) -> str:
+    """Validate an event and format it as a server-sent event frame."""
     if event_type == "run.failed":
         payload = {**payload, **stream_failure(str(payload.get("code", "")))}
     body = events.validate_python(
@@ -295,6 +304,7 @@ async def execute_run(
     *,
     progress: bool = False,
 ) -> AsyncGenerator[str]:
+    """Stream a run's events as server-sent event frames and log the outcome."""
     sequence = 0
     phases = ProgressPhases() if progress else None
     started = time.perf_counter()

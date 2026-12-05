@@ -4,6 +4,8 @@ from typing import Protocol
 
 
 class Embeddings(Protocol):
+    """Port for a text embedding provider and its model metadata."""
+
     provider: str
     model: str
     dimensions: int

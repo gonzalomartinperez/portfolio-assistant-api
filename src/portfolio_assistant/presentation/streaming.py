@@ -11,7 +11,10 @@ from starlette.types import Receive, Scope, Send
 
 
 class ClosingStreamingResponse(StreamingResponse):
+    """Streaming response that closes its body iterator within a bounded time."""
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Send the response and always close the body iterator afterwards."""
         try:
             await super().__call__(scope, receive, send)
         finally:

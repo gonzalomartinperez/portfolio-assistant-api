@@ -9,12 +9,15 @@ Period = Literal["day", "week", "month"]
 
 @dataclass(frozen=True)
 class CalendarWindow:
+    """A UTC calendar window and whether it is still in progress."""
+
     start: date
     end: date
     partial: bool
 
 
 def calendar_window(now: datetime, period: Period, offset: int = 0) -> CalendarWindow:
+    """Return the day, week or month window ending offset periods before now."""
     if now.tzinfo is None or type(offset) is not int or not 0 <= offset <= 2:
         raise ValueError("invalid_calendar_window")
     today = now.astimezone(UTC).date()

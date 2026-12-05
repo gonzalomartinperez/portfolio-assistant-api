@@ -1,3 +1,5 @@
+"""Conversation, message, session and run records."""
+
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -8,6 +10,8 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class Session:
+    """An anonymous visitor session with its CSRF token and expiry."""
+
     id: UUID
     csrf_token: str
     expires_at: datetime
@@ -15,6 +19,8 @@ class Session:
 
 @dataclass(frozen=True)
 class Conversation:
+    """A conversation owned by a session."""
+
     id: UUID
     title: str
     created_at: datetime
@@ -23,6 +29,8 @@ class Conversation:
 
 @dataclass(frozen=True)
 class Message:
+    """A message in a conversation with its citations."""
+
     id: UUID
     role: str
     content: str
@@ -32,6 +40,8 @@ class Message:
 
 @dataclass(frozen=True)
 class Run:
+    """The persisted state of one answer run."""
+
     id: UUID
     conversation_id: UUID
     state: str

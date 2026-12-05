@@ -35,6 +35,8 @@ TARGETS: dict[str, frozenset[str]] = {
 
 @dataclass(frozen=True)
 class ProductEvent:
+    """A privacy-safe product event validated against its allowed targets and sections."""
+
     event_id: str
     name: EventName
     section: Section
@@ -42,6 +44,7 @@ class ProductEvent:
     target: Target | None = None
 
     def __post_init__(self) -> None:
+        """Reject an event whose target or section is not allowed for its name."""
         allowed = TARGETS[self.name]
         if (allowed and self.target not in allowed) or (not allowed and self.target is not None):
             raise ValueError("invalid_event_target")

@@ -37,11 +37,13 @@ class ProductEventBody(BaseModel):
     @field_validator("schema_version", mode="before")
     @classmethod
     def exact_version(cls, value: object) -> int:
+        """Accept only the integer schema version 1."""
         if type(value) is not int or value != 1:
             raise ValueError("invalid_analytics_version")
         return 1
 
     def event(self) -> ProductEvent:
+        """Convert the body into a validated domain product event."""
         return ProductEvent(
             str(UUID(self.event_id)),
             self.event_name,
@@ -52,6 +54,7 @@ class ProductEventBody(BaseModel):
 
     @model_validator(mode="after")
     def semantic_dimensions(self) -> Self:
+        """Reject combinations of event dimensions the domain does not allow."""
         self.event()
         return self
 
@@ -76,6 +79,7 @@ class ProductSnapshot(BaseModel):
 
 
 def enabled(request: Request) -> None:
+    """Respond 404 when product analytics is disabled."""
     if not request.app.state.config.product_analytics_enabled:
         raise HTTPException(404, "analytics_disabled")
 

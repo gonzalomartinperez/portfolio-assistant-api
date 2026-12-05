@@ -18,6 +18,7 @@ DISABLED_TRACING_FLAGS = {
 
 
 def run(path: Path, *, authorize_export: bool = False) -> str:
+    """Validate a bounded summary file and export it when explicitly authorized."""
     with path.open("rb") as source:
         data = source.read(2049)
     if len(data) > 2048:
@@ -49,6 +50,7 @@ def run(path: Path, *, authorize_export: bool = False) -> str:
 
 
 def main() -> None:
+    """Run the command line interface and print the export result."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("summary", type=Path)
     parser.add_argument("--authorize-export", action="store_true")

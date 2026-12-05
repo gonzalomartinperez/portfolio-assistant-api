@@ -25,6 +25,7 @@ def sync(
     stop: Event | None = None,
     snapshot: bool = False,
 ) -> dict[str, Any]:
+    """Synchronize the knowledge projection from a repository using the settings."""
     config = settings()
     return sync_projection(
         repo,
@@ -38,6 +39,7 @@ def sync(
 
 
 def main() -> None:
+    """Run the command line interface for local, GitHub or snapshot synchronization."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", type=Path, help="Git checkout, or the frozen corpus directory")
     parser.add_argument("--source", choices=["local", "github", "snapshot"], default="local")

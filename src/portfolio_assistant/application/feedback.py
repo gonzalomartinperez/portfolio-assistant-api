@@ -6,10 +6,15 @@ from typing import Protocol
 
 @dataclass(frozen=True)
 class FeedbackSummary:
+    """Counts of positive and negative feedback observed at a point in time."""
+
     observed_at: str
     up: int
     down: int
 
 
 class FeedbackReadPort(Protocol):
-    def read(self) -> FeedbackSummary: ...
+    """Read port for the feedback summary."""
+
+    def read(self) -> FeedbackSummary:
+        """Return the current feedback summary."""
