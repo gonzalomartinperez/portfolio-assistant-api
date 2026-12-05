@@ -49,7 +49,10 @@ def test_application_port_and_disabled_path(summary):
     ],
 )
 def test_invalid_summary_is_rejected(summary, changes):
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"invalid evaluation revision|evaluation counts must be integers|invalid synthetic evaluation summary",
+    ):
         EvaluationSummary(**(asdict(summary) | changes))
 
 
@@ -114,7 +117,10 @@ def test_sdk_failure_is_safe_and_not_retried(monkeypatch, summary):
     ("method", "url"), [("GET", ENDPOINT + "/info"), ("POST", "https://other.invalid/runs")]
 )
 def test_transport_rejects_other_destinations(method, url):
-    with EvaluationSession() as session, pytest.raises(ValueError):
+    with (
+        EvaluationSession() as session,
+        pytest.raises(ValueError, match=r"unexpected evaluation export destination"),
+    ):
         session.request(method, url)
 
 
@@ -127,7 +133,9 @@ def test_cli_default_has_no_client_even_with_unrelated_key(monkeypatch, tmp_path
         lambda *args: pytest.fail("client created"),
     )
     assert run(path) == "disabled"
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"export requires a clean development evaluation environment"
+    ):
         run(path, authorize_export=True)
 
 
@@ -135,7 +143,10 @@ def test_cli_default_has_no_client_even_with_unrelated_key(monkeypatch, tmp_path
 def test_cli_rejects_raw_report_fields(tmp_path, summary, extra):
     path = tmp_path / "summary.json"
     path.write_text(json.dumps(asdict(summary) | extra))
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"summary requires exactly the documented aggregate fields|invalid evaluation summary JSON",
+    ):
         run(path)
 
 
@@ -143,10 +154,10 @@ def test_cli_rejects_missing_credential_and_large_file(monkeypatch, tmp_path, su
     monkeypatch.delenv("EVALUATION_LANGSMITH_API_KEY", raising=False)
     path = tmp_path / "summary.json"
     path.write_text(json.dumps(asdict(summary)))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"explicit evaluation credential required"):
         run(path, authorize_export=True)
     path.write_bytes(b" " * 2049)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"summary exceeds input limit"):
         run(path)
 
 
@@ -198,7 +209,9 @@ def test_opt_in_uses_only_explicit_evaluation_key(monkeypatch, tmp_path, summary
     assert run(path, authorize_export=True) == "exported"
     assert received == ["synthetic-credential-not-real"]
     monkeypatch.setenv("ENVIRONMENT", "production")
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"export requires a clean development evaluation environment"
+    ):
         run(path, authorize_export=True)
 
 
@@ -219,5 +232,7 @@ def test_false_string_does_not_authorize_other_sdk_environment_hooks(
 def test_deep_json_is_rejected_safely(tmp_path):
     path = tmp_path / "summary.json"
     path.write_text("[" * 1000 + "0" + "]" * 1000)
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"summary requires exactly the documented aggregate fields"
+    ):
         run(path)

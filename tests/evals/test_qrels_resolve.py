@@ -42,9 +42,9 @@ def test_kappa_known_value():
 
 
 def test_kappa_rejects_empty_or_mismatched():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"no labels to compare"):
         cohen_kappa([], [])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"label lists must have the same length"):
         cohen_kappa([0], [0, 1])
 
 

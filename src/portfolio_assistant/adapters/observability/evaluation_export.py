@@ -37,7 +37,7 @@ class EvaluationSession(Session):
 class LangSmithEvaluationExporter:
     """Exports an aggregate synthetic evaluation summary to LangSmith as one run."""
 
-    def __init__(self, key: str, *, clock: Clock):
+    def __init__(self, key: str, *, clock: Clock) -> None:
         """Store the LangSmith API key and the clock used for run timestamps."""
         self._clock = clock
         self._key = key
@@ -82,10 +82,11 @@ class LangSmithEvaluationExporter:
                 tags=["synthetic", "aggregate-only"],
                 dangerously_allow_filesystem=False,
             )
-            return True
         except LangSmithError, RequestException, ValueError:
             # SDK failures may include response bodies. Never surface their text.
             return False
+        else:
+            return True
         finally:
             if client is not None:
                 client.close()

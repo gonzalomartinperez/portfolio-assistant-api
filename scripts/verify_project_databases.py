@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 from contextlib import ExitStack
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import psycopg
@@ -34,6 +35,9 @@ from scripts.project_postgres_fixture import (
     project_fixture,
     remove_owned,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 class ImageConfiguration(BaseModel):
@@ -308,7 +312,9 @@ def main() -> None:
             verify_image(target, arguments.backoffice_image) if arguments.backoffice_image else None
         )
 
-        def fingerprint(role, tables, database_target=target):
+        def fingerprint(
+            role: str, tables: Iterable[str], database_target: ProjectPostgres = target
+        ) -> dict[str, dict[str, object]]:
             from psycopg import sql
 
             values = {}

@@ -104,9 +104,10 @@ def ready(request: Request) -> dict[str, str]:
     """Readiness probe kept from v1: database schema, active corpus and graph. Prefer `/readyz`."""
     try:
         request.app.state.ready()
-        return {"status": "ok"}
     except Exception:  # noqa: BLE001 - Readiness aggregates dependencies and deliberately exposes only availability.
         fail("dependency_unavailable", 503)
+    else:
+        return {"status": "ok"}
 
 
 def revision(request: Request) -> str:
@@ -209,9 +210,9 @@ def create_conversation(
 @router.get("/api/v1/conversations", response_model=Page, operation_id="listConversations")
 def list_conversations(
     request: Request,
+    session: Annotated[Session, Depends(current_session)],
     limit: int = 30,
     cursor: datetime | None = None,
-    session: Session = Depends(current_session),
 ) -> Page:
     """List owned conversations, most recently updated first. Pass `next_cursor` back, URL-encoded, as `cursor`."""
     rows = request.app.state.conversations.list_conversations(session, limit, cursor)
@@ -257,9 +258,9 @@ def delete_conversation(
 def list_messages(
     request: Request,
     conversation_id: UUID,
+    session: Annotated[Session, Depends(current_session)],
     limit: int = 50,
     cursor: datetime | None = None,
-    session: Session = Depends(current_session),
 ) -> MessagePage:
     """List messages newest first, with citations on assistant messages. Pass `next_cursor` back, URL-encoded, as `cursor`."""
     rows = request.app.state.conversations.messages(session, conversation_id, limit, cursor)

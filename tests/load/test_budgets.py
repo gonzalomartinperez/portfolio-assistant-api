@@ -52,5 +52,8 @@ def test_budget_file_is_valid_and_rejects_bad_keys(tmp_path):
     ):
         path = tmp_path / "b.json"
         path.write_text(json.dumps(config))
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"budgets must define exactly \['error_rate', 'gap_p95_ms', 'rss_growth', 'ttfe_p95_ms'\]|baseline keys must be budget keys",
+        ):
             load_budgets(path)

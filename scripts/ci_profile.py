@@ -3,8 +3,12 @@
 import json
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 WORKFLOW_PATH = Path(".github/workflows/ci.yml")
 SCORECARD_PATH = Path(".github/workflows/scorecard.yml")
@@ -104,14 +108,14 @@ PROFILE_NAMES = {
 }
 
 
-def as_list(value) -> list:
+def as_list(value: str | Iterable[object] | None) -> list:
     """Normalize a missing, single or iterable value to a list."""
     if value is None:
         return []
     return [value] if isinstance(value, str) else list(value)
 
 
-def gate_references(condition, key: str) -> bool:
+def gate_references(condition: object, key: str) -> bool:
     """Return whether a job condition gates on the classified job key."""
     expected = f"contains(fromJSON(needs.classify.outputs.jobs), '{key}')"
     return isinstance(condition, str) and condition.strip() in (
@@ -194,15 +198,21 @@ def profile_map_errors(jobs: dict, profile_map: dict) -> list[str]:
     named = as_list(profile_map["base"])
     for spec in profiles.values():
         named += as_list(spec.get("adds"))
-    for name in named:
-        if name != "all-profiles" and name not in jobs:
-            errors.append(f"profile map: unknown job {name}")
-    for name in ("deps-weekly", "release", "hotfix"):
-        if "all-profiles" not in as_list(profiles.get(name, {}).get("adds")):
-            errors.append(f"profile map: {name} must run every profile")
-    for name in ("secrets", "security"):
-        if name not in as_list(profile_map["base"]):
-            errors.append(f"profile map: {name} must always run")
+    errors.extend(
+        f"profile map: unknown job {name}"
+        for name in named
+        if name != "all-profiles" and name not in jobs
+    )
+    errors.extend(
+        f"profile map: {name} must run every profile"
+        for name in ("deps-weekly", "release", "hotfix")
+        if "all-profiles" not in as_list(profiles.get(name, {}).get("adds"))
+    )
+    errors.extend(
+        f"profile map: {name} must always run"
+        for name in ("secrets", "security")
+        if name not in as_list(profile_map["base"])
+    )
     return errors
 
 
@@ -460,7 +470,7 @@ def standalone_errors(name: str, workflow: dict) -> list[str]:
     return errors
 
 
-def main():
+def main() -> None:
     """Validate the CI workflow profiles and exit non-zero on any error."""
     errors = profile_errors(
         yaml.safe_load(WORKFLOW_PATH.read_text()),

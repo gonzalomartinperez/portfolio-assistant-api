@@ -8,6 +8,7 @@ import tempfile
 import time
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -17,6 +18,9 @@ from psycopg.conninfo import make_conninfo
 from pydantic import TypeAdapter
 
 from scripts.evaluation_isolation import EvaluationContainer
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 SOURCE = "https://github.com/gonzalomartinperez/portfolio-assistant-api"
 LABEL = "io.gmperez.portfolio-project-fixture"
@@ -129,7 +133,7 @@ def remove_owned(kind: str, name: str, fixture: str) -> None:
 class ProjectPostgres:
     """Owned PostgreSQL fixture container hosting the project databases."""
 
-    def __init__(self, identity: str, fixture: str, passwords: dict[str, str]):
+    def __init__(self, identity: str, fixture: str, passwords: dict[str, str]) -> None:
         """Bind the fixture to its container identity, label and role passwords."""
         self.identity = identity
         self.fixture = fixture
@@ -214,13 +218,14 @@ class ProjectPostgres:
             try:
                 with psycopg.connect(self.connection_info("portfolio_api_runtime")) as connection:
                     connection.execute("SELECT 1")
-                return
             except psycopg.OperationalError:
                 if time.monotonic() >= deadline:
                     raise ValueError(
                         "owned project database did not recover after restart"
                     ) from None
                 time.sleep(0.1)
+            else:
+                return
 
     def dump(self, database: str) -> bytes:
         """Return a custom-format backup of an owned application database."""
@@ -358,7 +363,9 @@ def wait_for_postmaster(target: ProjectPostgres) -> None:
 
 
 @contextmanager
-def project_fixture(image: str, *, authorized: bool = False, delay_initialization: bool = False):
+def project_fixture(
+    image: str, *, authorized: bool = False, delay_initialization: bool = False
+) -> Iterator[ProjectPostgres]:
     """Provide an authorized, fixture-only PostgreSQL container and clean it up afterwards."""
     if not authorized:
         raise ValueError("explicit owned-fixture authorization is required")

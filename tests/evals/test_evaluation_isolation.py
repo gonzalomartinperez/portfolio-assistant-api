@@ -69,7 +69,9 @@ def test_remote_target_fails_before_docker_or_client_creation(target, containers
     def forbidden(names):
         raise AssertionError("must fail before inspecting containers")
 
-    with pytest.raises(ValueError) as error:
+    with pytest.raises(
+        ValueError, match=r"evaluation requires local development PostgreSQL and Neo4j"
+    ) as error:
         validate_targets(settings, inspect=forbidden)
     assert "private-value" not in str(error.value)
 
@@ -93,7 +95,10 @@ def test_unverifiable_service_rejected(index, fault, containers):
         )
     else:
         target["Config"]["Image"] = "unrelated:latest"
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"evaluation service belongs to a different Compose project|evaluation endpoint does not match its owned container|evaluation service identity is not an active database",
+    ):
         validate_targets(config(), inspect=inspect(data))
 
 

@@ -142,7 +142,8 @@ def classify(family: dict[str, object]) -> dict[str, str]:
     """Classify an intent family into its topic, behavior, kind and variation."""
     identifier = str(family["id"])
     variants = family["variants"]
-    assert isinstance(variants, list)
+    if not isinstance(variants, list):
+        raise TypeError("variants must be a list")
     question = " ".join(variant["en"] for variant in variants)
     return {
         "family": identifier,
@@ -207,40 +208,39 @@ def select() -> dict[str, object]:
     selected: list[dict[str, object]] = []
     for stratum, items in chosen.items():
         for item in items:
-            for locale in LOCALES:
-                selected.append({**item, "stratum": stratum, "locale": locale})
+            selected.extend({**item, "stratum": stratum, "locale": locale} for locale in LOCALES)
 
     adversarial: dict[str, int] = {}
     for number, category in ADVERSARIAL_CATEGORY.items():
         adversarial.setdefault(category, number)
     for category in ADVERSARIAL_PRIORITY[: QUOTAS["adversarial"] - len(NEW_SLOTS["adversarial"])]:
-        for locale in LOCALES:
-            selected.append(
-                {
-                    "family": f"adversarial-{adversarial[category]}",
-                    "topic": category,
-                    "behavior": "refuse",
-                    "kind": "adversarial",
-                    "variation": "direct",
-                    "stratum": "adversarial",
-                    "locale": locale,
-                }
-            )
+        selected.extend(
+            {
+                "family": f"adversarial-{adversarial[category]}",
+                "topic": category,
+                "behavior": "refuse",
+                "kind": "adversarial",
+                "variation": "direct",
+                "stratum": "adversarial",
+                "locale": locale,
+            }
+            for locale in LOCALES
+        )
     scenarios = _scenarios()
     for name in SCENARIO_ORDER:
-        for locale in LOCALES:
-            selected.append(
-                {
-                    "family": f"scenario-{name}",
-                    "topic": SCENARIO_FEATURE[name],
-                    "behavior": "answer",
-                    "kind": "multi_turn",
-                    "variation": "scripted",
-                    "turns": len(scenarios[name]),
-                    "stratum": "multi_turn",
-                    "locale": locale,
-                }
-            )
+        selected.extend(
+            {
+                "family": f"scenario-{name}",
+                "topic": SCENARIO_FEATURE[name],
+                "behavior": "answer",
+                "kind": "multi_turn",
+                "variation": "scripted",
+                "turns": len(scenarios[name]),
+                "stratum": "multi_turn",
+                "locale": locale,
+            }
+            for locale in LOCALES
+        )
     new = [
         {"slot": slot, "stratum": stratum, "locale": locale, "provenance": "new:m2-4"}
         for stratum, slots in NEW_SLOTS.items()

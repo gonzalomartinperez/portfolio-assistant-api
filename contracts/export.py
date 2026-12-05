@@ -16,7 +16,7 @@ from portfolio_assistant.presentation.operations import OperationalSnapshot
 from portfolio_assistant.presentation.problems import CATALOG, document
 
 
-def artifacts():
+def artifacts() -> dict[str, object]:
     """Return the contract artifacts keyed by file name."""
     return {
         "openapi.json": app.openapi(),
@@ -51,7 +51,7 @@ def artifacts():
     }
 
 
-def main():
+def main() -> None:
     """Write the contract artifacts and their checksum manifest next to this module."""
     schemas = artifacts()
     schemas["manifest.json"] = {

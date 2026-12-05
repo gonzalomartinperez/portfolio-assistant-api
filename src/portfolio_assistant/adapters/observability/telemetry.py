@@ -63,7 +63,7 @@ class PrivateSession(requests.Session):
 class PrivateTelemetry:
     """Private OTLP exporter for execution traces and metrics."""
 
-    def __init__(self, endpoint: str, revision: str, sample_ratio: float):
+    def __init__(self, endpoint: str, revision: str, sample_ratio: float) -> None:
         # Vendor environment hooks can inject headers, credentials or extensions.
         """Configure tracer and meter providers for the private endpoint.
 

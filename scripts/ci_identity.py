@@ -80,7 +80,7 @@ def clean_build_inputs(root: Path) -> bool:
     return result.returncode == 0
 
 
-def main():
+def main() -> None:
     """Verify the CI build inputs and print the CI identity report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--image", action="append", default=[])

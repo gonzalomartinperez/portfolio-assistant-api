@@ -210,8 +210,9 @@ def test_first_delta_is_taken_from_the_provider_not_the_buffered_body():
 
     async def go():
         started = time.perf_counter()
-        async for _ in recorder.stream("q", "ev", "en"):
-            stamps.append(time.perf_counter() - started)
+        stamps.extend(
+            [time.perf_counter() - started async for _ in recorder.stream("q", "ev", "en")]
+        )
         return recorder.first_text_at[0] - started
 
     first = asyncio.run(go())
@@ -300,5 +301,5 @@ def test_visitor_addresses_are_distinct_and_stay_in_the_benchmark_range():
     assert len(addresses) == len(range(0, 70_000, 7))
     assert visitor_address(0) == "198.18.0.1"
     assert all(a.startswith(("198.18.", "198.19.")) for a in addresses)
-    with _pytest.raises(ValueError):
+    with _pytest.raises(ValueError, match=r"visitor index out of the 198\.18\.0\.0/15 range"):
         visitor_address(128_000)

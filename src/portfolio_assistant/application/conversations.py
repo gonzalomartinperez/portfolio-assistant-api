@@ -94,7 +94,7 @@ class Conversations:
 
     def __init__(
         self, store: ConversationStore, retention_days: int, rate_hash_key: str, *, clock: Clock
-    ):
+    ) -> None:
         """Store the conversation store, retention policy, rate-limit key and clock."""
         self.clock = clock
         self.store = store

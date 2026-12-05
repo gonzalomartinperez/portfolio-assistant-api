@@ -41,7 +41,7 @@ from tests.unit.test_workflow import SOURCE
     ],
 )
 def test_invalid_provider_or_tracing_configuration_fails_closed(values):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"validation error for Settings"):
         Settings(_env_file=None, **values)
 
 
@@ -123,7 +123,7 @@ def test_live_citations_only_include_references_actually_used():
         "second"
     ]
     assert citations((SOURCE,), "No claim about Gonzalo.", None) == []
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"invalid source reference"):
         citations((SOURCE,), "Unsupported source [9].", None)
 
 
@@ -154,9 +154,9 @@ def test_public_projection_is_strict_and_preserves_graph_provenance():
     assert all(
         edge.start_line == 1 and edge.end_line == 2 for edge in edges["src/content/en/projects.ts"]
     )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"public fact must reference a committed approved span"):
         graph_facts(value, {})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"public fact must reference a committed approved span"):
         graph_facts(value, {"src/content/en/projects.ts": "one line"})
     invalid = {**projection(), "private_notes": "not permitted"}
     with pytest.raises(ValidationError):
@@ -198,13 +198,13 @@ def test_openai_embedding_reserves_before_io_and_validates_response(invalid):
 
     adapter = OpenAIEmbeddings(SimpleNamespace(embeddings=Client()), Accounting())
     if invalid:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"invalid embedding response"):
             adapter.encode("public text", "index")
         assert len(calls) == 2
     else:
         assert len(adapter.encode("public text", "index")) == 1536
         assert calls[-1] == ("settle", "operation", 3)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"embedding input must contain at most 8000 bytes"):
         adapter.encode("x" * 16001, "query")
 
 

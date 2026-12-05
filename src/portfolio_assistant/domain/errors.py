@@ -4,7 +4,7 @@
 class RejectedError(Exception):
     """A safe, public application error code; never includes provider/DB details."""
 
-    def __init__(self, code: str, status: int = 400):
+    def __init__(self, code: str, status: int = 400) -> None:
         """Store the public error code and HTTP status."""
         super().__init__(code)
         self.code = code

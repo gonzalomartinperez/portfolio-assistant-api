@@ -22,7 +22,7 @@ def test_budget_rejects_invalid_configuration(field, value):
         "fee": Decimal("0.01"),
     }
     values[field] = Decimal(value)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"web budget and prices must be finite positive values"):
         WebBudget(**values)
 
 
@@ -39,5 +39,5 @@ def test_full_window_and_long_context_threshold():
 
 @pytest.mark.parametrize("usage", [(-1, 0, 0), (0, -1, 0), (0, 0, -1)])
 def test_negative_usage_is_never_settled(usage):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"invalid web usage"):
         budget().cost(*usage)

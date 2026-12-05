@@ -33,12 +33,12 @@ def test_product_counts_atomic_duplicate_replay_and_no_raw_payload():
         from portfolio_assistant.bootstrap.config import Settings
         from portfolio_assistant.bootstrap.container import create_app
 
-        token = "synthetic-private-product-token-0000"
+        ops_key = "synthetic-private-product-token-0000"
         application = create_app(
             Settings(
                 _env_file=None,
                 product_analytics_enabled=True,
-                ops_read_token=token,
+                ops_read_token=ops_key,
                 ops_api_commit="a" * 40,
             )
         )
@@ -60,7 +60,7 @@ def test_product_counts_atomic_duplicate_replay_and_no_raw_payload():
         assert replay.status_code == 204
         response = client.get(
             "/internal/ops/v1/product-analytics",
-            headers={"Authorization": "Bearer " + token},
+            headers={"Authorization": "Bearer " + ops_key},
         )
         assert response.status_code == 200
         data = response.json()

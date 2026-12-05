@@ -133,9 +133,11 @@ def validate(root: Path) -> list[str]:
                             errors.append(
                                 f"{relative}: referenced shell resource is not executable"
                             )
-                    for module in re.findall(r"uv run python -m (scripts\.[a-z_]+)", body):
-                        if not (root / (module.replace(".", "/") + ".py")).is_file():
-                            errors.append(f"{relative}: missing Python command module")
+                    errors.extend(
+                        f"{relative}: missing Python command module"
+                        for module in re.findall(r"uv run python -m (scripts\.[a-z_]+)", body)
+                        if not (root / (module.replace(".", "/") + ".py")).is_file()
+                    )
     if {entry.name for entry in discovery.iterdir()} != {entry.name for entry in folders}:
         errors.append("Claude discovery entries differ from the canonical catalog")
     for entry in discovery.iterdir():
@@ -161,7 +163,7 @@ def validate(root: Path) -> list[str]:
     return errors
 
 
-def main():
+def main() -> None:
     """Validate the skills and print the findings as JSON."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])

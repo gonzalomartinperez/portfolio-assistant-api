@@ -65,11 +65,11 @@ def check(current: dict, directory: Path, root: Path) -> list[dict]:
 def format_table(rows: list[dict]) -> str:
     """Render ratchet rows as a fixed-width text table."""
     lines = [f"{'metric':38} {'dir':6} {'ratchet':>12} {'current':>12}  status"]
-    for r in rows:
-        lines.append(
-            f"{r['metric']:38} {r['direction']:6} {r['ratchet']!s:>12} "
-            f"{r['current']!s:>12}  {r['status']}"
-        )
+    lines.extend(
+        f"{r['metric']:38} {r['direction']:6} {r['ratchet']!s:>12} "
+        f"{r['current']!s:>12}  {r['status']}"
+        for r in rows
+    )
     return "\n".join(lines)
 
 

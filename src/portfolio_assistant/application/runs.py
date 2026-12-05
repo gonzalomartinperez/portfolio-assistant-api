@@ -165,7 +165,7 @@ class RunService:
         timeout_seconds: float = 60,
         observer: ExecutionObserver | None = None,
         clock: Clock,
-    ):
+    ) -> None:
         """Configure the run service, requiring citation support only in fixture mode."""
         self.clock = clock
         if fixture != (citation_support is not None):

@@ -67,9 +67,9 @@ def test_cost_is_nonnegative_and_monotone_in_usage(budget, tokens, out, more_in,
 
 @given(budgets(), st.integers(max_value=-1, min_value=-(10**6)))
 def test_negative_usage_is_rejected(budget, negative):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"usage cannot be negative"):
         budget.cost(negative, 0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"usage cannot be negative"):
         budget.cost(0, negative)
 
 
@@ -178,7 +178,7 @@ def test_entity_keys_round_trip_through_the_key_format(locale, topic, slug):
 def test_non_profile_paths_are_returned_unchanged_and_reject_entities(path):
     assume(profile_parts(path) is None)
     assert canonical_key(path) == path
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"entity keys require an approved profile path"):
         canonical_key(path, "entity")
 
 
@@ -235,9 +235,9 @@ def test_calendar_window_contains_the_utc_day_it_describes(now, period, offset):
     st.integers().filter(lambda value: not 0 <= value <= 2),
 )
 def test_invalid_offsets_and_naive_instants_are_rejected(naive, period, offset):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"invalid_calendar_window"):
         calendar_window(naive, period, 0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"invalid_calendar_window"):
         calendar_window(naive.replace(tzinfo=UTC), period, offset)
 
 

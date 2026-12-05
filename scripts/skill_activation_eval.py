@@ -120,7 +120,10 @@ def summarize(rows: list[dict]) -> dict:
     fn = sum(r["should_trigger"] and r["triggered_fraction"] < THRESHOLD for r in rows)
     fp = sum(not r["should_trigger"] and r["triggered_fraction"] >= THRESHOLD for r in rows)
     tn = sum(not r["should_trigger"] and r["triggered_fraction"] < THRESHOLD for r in rows)
-    ratio = lambda top, bottom: round(top / bottom, 4) if bottom else None
+
+    def ratio(top: int, bottom: int) -> float | None:
+        return round(top / bottom, 4) if bottom else None
+
     return {
         "queries": len(rows),
         "errored": errored,
@@ -277,7 +280,10 @@ def run(args: argparse.Namespace) -> dict:
 
 def table(results: dict, split: str = "validation") -> str:
     """Markdown table of first and final numbers for one split."""
-    fmt = lambda value: "n/a" if value is None else f"{value:.2f}"
+
+    def fmt(value: float | None) -> str:
+        return "n/a" if value is None else f"{value:.2f}"
+
     lines = [
         "| Skill | First acc | Final acc | Precision | Recall | Queries |",
         "| --- | --- | --- | --- | --- | --- |",

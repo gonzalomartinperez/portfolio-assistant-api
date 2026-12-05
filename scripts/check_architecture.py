@@ -108,14 +108,15 @@ def dependency_errors(module: str, source: str, *, package: bool = False) -> lis
             loaders.update(
                 alias.asname or alias.name for alias in node.names if alias.name == "import_module"
             )
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and (
-            isinstance(node.func, ast.Name)
-            and node.func.id in loaders
-            or isinstance(node.func, ast.Attribute)
-            and node.func.attr == "import_module"
-        ):
-            errors.append(f"{module}: dynamic code/import bypass")
+    errors.extend(
+        f"{module}: dynamic code/import bypass"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Name) and node.func.id in loaders)
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == "import_module")
+        )
+    )
     return errors + wall_clock_errors(module, source)
 
 

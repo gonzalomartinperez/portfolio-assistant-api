@@ -188,7 +188,7 @@ LINES = st.lists(
     st.text(
         st.characters(
             blacklist_categories=("Cs",),
-            blacklist_characters="\r\x0b\x0c\x1c\x1d\x1e\x85  ",
+            blacklist_characters="\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029",
         ),
         max_size=60,
     ),

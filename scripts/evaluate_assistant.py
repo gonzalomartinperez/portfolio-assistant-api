@@ -12,6 +12,7 @@ import time
 from collections import defaultdict, deque
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import httpx
@@ -23,13 +24,16 @@ from portfolio_assistant.bootstrap.container import create_app
 from portfolio_assistant.domain.prompts import prompt_version
 from scripts.evaluation_isolation import validate_targets
 
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
 MAX_REPORT_BYTES = 64 * 1024 * 1024
 
 
 class EvaluationProgress:
     """Own a new private report and atomically retain bounded local progress."""
 
-    def __init__(self, path: Path, metadata: dict):
+    def __init__(self, path: Path, metadata: dict) -> None:
         """Start the progress report at the given path with the run metadata."""
         self.path = path
         self.state = {
@@ -96,7 +100,7 @@ class EvaluationProgress:
 
 
 @contextmanager
-def interruption_signals():
+def interruption_signals() -> Iterator[None]:
     """Let SIGTERM unwind report persistence and the owned evaluation server."""
     previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
@@ -106,7 +110,7 @@ def interruption_signals():
 
 
 @contextmanager
-def evaluation_server(config: Settings):
+def evaluation_server(config: Settings) -> Iterator[str]:
     """Run the API server on a loopback port for the evaluation, after validating its targets."""
     validate_targets(config)
     server = uvicorn.Server(uvicorn.Config(create_app(config), log_level="error", access_log=False))
@@ -255,7 +259,7 @@ def select_cases(bank: dict, split: str, limit: int) -> list[dict]:
     return selected
 
 
-def main():
+def main() -> None:
     """Parse arguments, run the assistant evaluation and write the report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("fixture", "openai"), default="fixture")

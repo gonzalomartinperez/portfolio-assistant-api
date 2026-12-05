@@ -60,7 +60,7 @@ def test_recall_at_counts_distinct_relevant_keys_in_top_k():
     assert recall_at(["a", "b", "c"], ["a", "c"]) == 1.0
     assert recall_at(["x", "a"], ["a", "c"]) == 0.5
     assert recall_at(["x", "y", "z", "w", "v", "a"], ["a"]) == 0.0
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"recall is undefined without relevant keys"):
         recall_at(["a"], [])
 
 

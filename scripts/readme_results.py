@@ -29,7 +29,7 @@ def latest_snapshot(root: Path) -> Path:
     return snapshots[-1]
 
 
-def read_json(path: Path):
+def read_json(path: Path) -> object:
     """Return the parsed JSON file, or None when it is unreadable or invalid."""
     try:
         return json.loads(path.read_text())
@@ -37,7 +37,7 @@ def read_json(path: Path):
         return None
 
 
-def measured(scorecard: dict, key: str):
+def measured(scorecard: dict, key: str) -> int | float | None:
     """Return a metric value, or None when the snapshot did not measure it."""
     entry = scorecard.get("metrics", {}).get(key)
     if not isinstance(entry, dict) or entry.get("status") != "ok":
@@ -45,7 +45,7 @@ def measured(scorecard: dict, key: str):
     return entry.get("value")
 
 
-def count(value) -> str:
+def count(value: float) -> str:
     """Format a number with thousands separators."""
     return f"{int(value):,}"
 
@@ -131,6 +131,8 @@ def baseline_rows(root: Path) -> list[tuple[str, str, str]]:
     retrieval_path = "evals/baselines/retrieval.json"
     retrieval = read_json(root / retrieval_path)
     try:
+        if not isinstance(retrieval, dict):
+            raise TypeError("retrieval baseline is not an object")
         hybrid = retrieval["strategies"]["hybrid"]["overall"]["recall@5"]
         scored = retrieval["queries"]["scored"]
     except KeyError, TypeError:

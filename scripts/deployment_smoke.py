@@ -1,15 +1,20 @@
 """Verify an approved deployment with a no-evidence question that makes no paid call."""
 
+import http.client
 import http.cookiejar
 import json
 import sys
 import urllib.request
+from typing import TYPE_CHECKING
 from uuid import uuid4
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 NO_EVIDENCE_QUESTION = "the what"
 
 
-def main():
+def main() -> None:
     """Smoke-test a deployed origin over verified HTTPS."""
     origin = sys.argv[1].rstrip("/")
     if not origin.startswith("https://"):
@@ -19,7 +24,12 @@ def main():
     )
     headers = {"Origin": origin, "Content-Type": "application/json"}
 
-    def request(path, method="GET", body=None, extra=None):
+    def request(
+        path: str,
+        method: str = "GET",
+        body: Mapping[str, object] | None = None,
+        extra: Mapping[str, str] | None = None,
+    ) -> http.client.HTTPResponse:
         data = json.dumps(body).encode() if body is not None else None
         return client.open(
             urllib.request.Request(

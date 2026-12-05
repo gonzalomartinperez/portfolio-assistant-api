@@ -16,6 +16,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 OPENAPI = "contracts/openapi.json"
 SSE = "contracts/sse.schema.json"
@@ -73,7 +77,7 @@ def openapi_breaking(base: Path, head: Path) -> subprocess.CompletedProcess:
     )
 
 
-def main(argv=None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     """Compare the base and head API contracts and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-sha", required=True)

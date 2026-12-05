@@ -5,6 +5,10 @@ import re
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 # Criteria with no collector yet stay unmet (scorecard.md section 5); never inferred.
 PENDING = {
@@ -50,7 +54,7 @@ def metric(value: float | None, source: str) -> dict:
     return {"value": value, "status": "ok", "source": source}
 
 
-def read_json(path: Path):
+def read_json(path: Path) -> object:
     """Return the parsed JSON file, or None when it is unreadable or invalid."""
     try:
         return json.loads(path.read_text())
@@ -178,10 +182,12 @@ def collect(artifacts: Path, root: Path = Path()) -> dict:
             f"docs/evidence/scores/{source}" if source else "not yet scored",
         )
 
-    def val(key: str):
+    def val(key: str) -> float | None:
         return m[key]["value"]
 
-    def criterion(axis, name, value, ok, rule):
+    def criterion(
+        axis: str, name: str, value: float | None, ok: Callable[[Any], bool], rule: str
+    ) -> tuple[str, dict]:
         status = "unmet" if value is None else ("pass" if ok(value) else "fail")
         return f"{axis}.{name}", {
             "axis": axis,
@@ -264,7 +270,8 @@ def collect(artifacts: Path, root: Path = Path()) -> dict:
 
 def image_within_cap(root: Path, m: dict) -> bool | None:
     """True when every measured image is within the committed size ratchet."""
-    config = read_json(root / "infra/docker/app/image.json") or {}
+    loaded = read_json(root / "infra/docker/app/image.json")
+    config = loaded if isinstance(loaded, dict) else {}
     checks = []
     for name in ("api", "worker"):
         size, cap = m[f"image.{name}_bytes"]["value"], config.get(f"{name}_max_bytes")

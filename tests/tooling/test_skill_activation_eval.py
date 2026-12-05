@@ -210,7 +210,7 @@ def test_run_scores_with_a_fake_router(monkeypatch, tmp_path):
 def test_router_env_removes_every_anthropic_credential_and_override():
     source = {
         "PATH": "/usr/bin",
-        "HOME": "/tmp/home",
+        "HOME": "/home/synthetic",
         "ANTHROPIC_API_KEY": "k",
         "ANTHROPIC_AUTH_TOKEN": "t",
         "ANTHROPIC_FOO_KEY": "x",
@@ -221,7 +221,7 @@ def test_router_env_removes_every_anthropic_credential_and_override():
     cleaned = tool.router_env(source)
     assert cleaned == {
         "PATH": "/usr/bin",
-        "HOME": "/tmp/home",
+        "HOME": "/home/synthetic",
         "CLAUDE_CODE_OAUTH_TOKEN": "subscription",
     }
 

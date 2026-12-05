@@ -19,10 +19,11 @@ _PAID_PRICING_FIELDS = frozenset(
 
 def _check_telemetry_port(endpoint: ParseResult) -> None:
     try:
-        if endpoint.port is not None and endpoint.port == 0:
-            raise ValueError("invalid_port")
+        port = endpoint.port
     except ValueError:
         raise ValueError("invalid_telemetry_port") from None
+    if port == 0:
+        raise ValueError("invalid_telemetry_port")
 
 
 def _is_private_host(host: str) -> bool:

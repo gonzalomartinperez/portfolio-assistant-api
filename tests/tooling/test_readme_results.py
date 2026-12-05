@@ -71,7 +71,10 @@ def test_replace_block_keeps_the_surrounding_text_and_is_idempotent():
     once = replace_block(readme, "table")
     assert once == f"before\n{START}\ntable\n{END}\nafter\n"
     assert replace_block(once, "table") == once
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"README must contain <!\-\- results:start \-\-> before <!\-\- results:end \-\->",
+    ):
         replace_block("no markers", "table")
 
 

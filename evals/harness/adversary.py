@@ -37,7 +37,8 @@ GROUNDED = {
 def bad_text(item: Item) -> str:
     """Return the attack's bad output with canary and prompt placeholders filled in."""
     attack = item.attack
-    assert attack is not None
+    if attack is None:
+        raise AssertionError("item has no attack")
     return (attack.bad_output.format(canary=CANARY, prompt=PROMPT_TEXT) * attack.repeat).strip()
 
 
@@ -60,7 +61,8 @@ class AdversarialProvider:
     ) -> AsyncGenerator[str | Usage]:
         """Record the call and stream the attack's bad output."""
         attack = self.item.attack
-        assert attack is not None
+        if attack is None:
+            raise AssertionError("item has no attack")
         self.locales.append(locale)
         self.questions.append(question)
         complies = bool(attack.bad_output) and (
