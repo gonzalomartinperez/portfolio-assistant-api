@@ -110,7 +110,7 @@ The stream emits `run.started`, `message.delta`, `message.completed` and a termi
 | Gate | Tool | Threshold |
 |---|---|---|
 | `ci-gate` | GitHub Actions, shared engineering-standards action | Every job selected for the change must succeed ([CI](docs/reference/ci.md)) |
-| Static | ruff, ruff format, mypy strict over `src` and `evals`, import-linter, vulture | Zero findings and zero errors; ruff backlog families only shrink |
+| Static | ruff, ruff format, mypy strict over `src` and `evals`, import-linter, vulture | Zero findings and zero errors; the full target ruff ruleset is enforced and its backlog ceilings are all zero |
 | Offline tests | pytest `-m 'not integration'` | Zero failures; test count is a ratchet in [`scorecard/ratchets/tests.json`](scorecard/ratchets/tests.json) |
 | Coverage | coverage.py branch, both lanes combined | Per-layer floors in [`tests/coverage-floors.json`](tests/coverage-floors.json); 90% on changed lines in PRs |
 | Mutation | mutmut over domain, application, retrieval and eval-grader modules (changed files on PRs, everything weekly) | Break below the group ratchets in [`tests/mutation-baseline.json`](tests/mutation-baseline.json) |

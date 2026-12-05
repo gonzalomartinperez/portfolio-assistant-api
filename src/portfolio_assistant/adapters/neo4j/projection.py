@@ -8,7 +8,7 @@ if TYPE_CHECKING:
 
 
 def project(
-    graph: Any,
+    graph: Any,  # noqa: ANN401, RUF100 - neo4j graph handle is untyped
     version: str,
     records: Sequence[Mapping[str, Any]],
     documents: Mapping[str, str],
@@ -27,7 +27,7 @@ def project(
         "CREATE CONSTRAINT entity_identity IF NOT EXISTS FOR (e:Entity) REQUIRE e.id IS UNIQUE"
     ).consume()
 
-    def write(tx: Any) -> int:
+    def write(tx: Any) -> int:  # noqa: ANN401, RUF100 - neo4j transaction is untyped
         tx.run("MATCH (n:Document {version:$version}) DETACH DELETE n", version=version).consume()
         tx.run("MATCH (n:Entity {version:$version}) DETACH DELETE n", version=version).consume()
         tx.run(

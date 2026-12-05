@@ -32,7 +32,7 @@ class StreamingUser(User):
             session.raise_for_status()
             self.client.headers["X-CSRF-Token"] = session.json()["csrf_token"]
             self.ready = True
-        except Exception as exc:  # noqa: BLE001 - every setup failure is a Locust failure
+        except Exception as exc:  # noqa: BLE001, RUF100 - every setup failure is a Locust failure
             self.report("setup", time.perf_counter() - started, exc)
 
     def on_stop(self):
@@ -58,7 +58,7 @@ class StreamingUser(User):
             created = self.client.post("/api/v1/conversations", json={})
             created.raise_for_status()
             conversation = created.json()["id"]
-        except Exception as exc:  # noqa: BLE001 - counted as a failure, never a crash
+        except Exception as exc:  # noqa: BLE001, RUF100 - counted as a failure, never a crash
             self.report("setup", time.perf_counter() - started, exc)
             return
         started = last = time.perf_counter()

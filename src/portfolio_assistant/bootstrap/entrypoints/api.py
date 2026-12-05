@@ -7,7 +7,7 @@ def main() -> None:
 
     uvicorn.run(
         "portfolio_assistant.main:app",
-        host="0.0.0.0",
+        host="0.0.0.0",  # noqa: S104, RUF100 - container entrypoint; the network boundary is the deployment proxy
         port=8000,
         access_log=False,
         proxy_headers=False,

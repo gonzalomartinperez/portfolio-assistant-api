@@ -16,8 +16,8 @@ sync:
 check:
     uv run python -m scripts.validate_skills
     uv run python -m scripts.check_license
-    uv run ruff check src tests contracts scripts evals
-    uv run ruff format --check src tests contracts scripts evals
+    uv run ruff check src tests contracts scripts evals scorecard
+    uv run ruff format --check src tests contracts scripts evals scorecard
     uv run mypy
     uv run python -m scripts.build_assistant_bank --check
     uv run lint-imports

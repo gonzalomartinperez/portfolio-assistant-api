@@ -25,7 +25,7 @@ def create_sync_client(*, api_key: str | None, timeout: float = 20) -> OpenAI:
         return client
 
 
-async def create_async_client(*, api_key: str | None, timeout: float = 45) -> AsyncOpenAI:
+async def create_async_client(*, api_key: str | None, timeout: float = 45) -> AsyncOpenAI:  # noqa: ASYNC109, RUF100 - forwarded to the SDK client constructor, not an asyncio timeout scope
     """Transfer async transport ownership only after SDK construction succeeds."""
     if not api_key:
         raise ValueError("provider API key is required")

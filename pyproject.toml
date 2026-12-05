@@ -123,7 +123,9 @@ ignore_names = [
 line-length = 100
 
 [tool.ruff.lint]
-extend-select = ["W", "F", "I", "B", "UP", "PIE", "LOG", "G", "N", "RET", "D", "C90"]
+# The full target ruleset of standards.md "Lint" (the backlog tool measures the same set).
+extend-select = ["E", "W", "F", "I", "B", "C4", "UP", "SIM", "RUF", "PERF", "PIE", "PT", "PTH", "TC", "ASYNC", "S", "T20", "TRY", "ARG", "FAST", "LOG", "G", "DTZ", "ERA", "FURB", "N", "RET", "D", "ANN", "C90"]
+ignore = ["E501", "TRY003", "D203", "D213"]
 
 [tool.ruff.lint.mccabe]
 # M4-2: every function in src/portfolio_assistant/ stays at cyclomatic complexity 10 or less.
@@ -152,10 +154,24 @@ max-complexity = 10
 # stay importable at runtime (TC001-TC003).
 "src/portfolio_assistant/presentation/**" = ["TC001", "TC002", "TC003"]
 # Test names and bodies document themselves; docstrings are required in shipped code only.
-"tests/**" = ["C901", "D", "S603", "S607"]
-"scripts/**" = ["C901", "T201", "S603", "S607"]
+# Reviewed test-fixture policy (M6): synthetic credentials and addresses, seeded random data,
+# fixture SQL built from constants, intentionally naive datetimes (naive-input rejection is
+# under test), CLI progress output from the load runner.
+"tests/**" = ["C901", "D", "S101", "ANN", "ARG", "S603", "S607", "S104", "S105", "S106", "S108", "S311", "S608", "DTZ001", "T201"]
+# Reviewed tooling policy (M6): smoke and verification scripts assert as their check, run only
+# on trusted local or CI inputs (fixed container paths, loopback URLs), and
+# raise inside a single try for uniform error reporting.
+"scripts/**" = ["C901", "T201", "S603", "S607", "S101", "S104", "S108", "TRY301"]
+# Graders share one callback signature (item, result, ctx); most use a subset.
+"evals/harness/graders/**" = ["ARG001"]
+# The folding table is the point of this module: it maps typographic punctuation to ASCII.
+"evals/harness/graders/_text.py" = ["RUF001"]
+# Console entrypoints print their JSON result to stdout by design.
+"src/portfolio_assistant/bootstrap/entrypoints/retention.py" = ["T201"]
+"src/portfolio_assistant/bootstrap/evaluation_export.py" = ["T201"]
+"src/portfolio_assistant/bootstrap/indexing.py" = ["T201"]
 "evals/**" = ["C901", "T201"]
-"scorecard/**" = ["T201"]
+"scorecard/**" = ["T201", "C901"]
 "contracts/**" = ["C901"]
 
 [tool.ruff.lint.flake8-type-checking]

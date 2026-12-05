@@ -96,7 +96,7 @@ def main() -> None:
     parser.add_argument("--minutes", type=int, default=45)
     arguments = parser.parse_args()
     if not arguments.authorize_fixture or not 1 <= arguments.minutes <= 60:
-        parser.error("explicit fixture authorization and a 1–60 minute lifetime are required")
+        parser.error("explicit fixture authorization and a 1-60 minute lifetime are required")
     if arguments.api_port == arguments.web_port or int(
         urlsplit(arguments.site_origin).port or 0
     ) in (arguments.api_port, arguments.web_port):

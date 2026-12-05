@@ -31,7 +31,7 @@ class FixtureEmbeddings:
     model = "hash64-v1"
     dimensions = 64
 
-    def encode(self, text: str, purpose: str) -> tuple[float, ...]:
+    def encode(self, text: str, purpose: str) -> tuple[float, ...]:  # noqa: ARG002, RUF100 - embeddings port signature; the fixture ignores the purpose
         """Encode text into the fixture vector; the purpose is ignored."""
         return tuple(float(value) for value in embed(text)[1:-1].split(","))
 

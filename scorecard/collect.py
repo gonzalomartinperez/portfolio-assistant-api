@@ -82,7 +82,7 @@ def mypy_errors(path: Path) -> float | None:
 def junit_totals(path: Path) -> dict[str, int] | None:
     """Sum test totals from a JUnit XML report, or None when unusable."""
     try:
-        root = ET.parse(path).getroot()
+        root = ET.parse(path).getroot()  # noqa: S314, RUF100 - JUnit XML produced by this repository CI step
     except OSError, ET.ParseError:
         return None
     if root.tag not in ("testsuites", "testsuite"):
@@ -102,7 +102,7 @@ def junit_totals(path: Path) -> dict[str, int] | None:
 def coverage_rates(path: Path) -> dict[str, float] | None:
     """Read line and branch coverage rates from a Cobertura XML report."""
     try:
-        root = ET.parse(path).getroot()
+        root = ET.parse(path).getroot()  # noqa: S314, RUF100 - coverage XML produced by this repository CI step
         return {
             "line": float(root.attrib["line-rate"]),
             "branch": float(root.attrib["branch-rate"]),

@@ -33,7 +33,7 @@ PROMPTS = (
     (
         "projects",
         "projects",
-        "Which projects best illustrate Gonzalo’s work?",
+        "Which projects best illustrate Gonzalo’s work?",  # noqa: RUF001, RUF100 - typographic apostrophe in public copy
         "¿Qué proyectos representan mejor el trabajo de Gonzalo?",
     ),
     ("education", "education", "What did Gonzalo study?", "¿Qué estudió Gonzalo?"),
