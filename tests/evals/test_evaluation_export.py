@@ -77,15 +77,18 @@ def test_real_sdk_payload_is_closed_sanitized_and_bounded(monkeypatch, summary):
     assert LangSmithEvaluationExporter("synthetic-credential-not-real", clock=FixedClock()).export(
         summary
     )
-    assert len(requests) == 1 and closed
+    assert len(requests) == 1
+    assert closed
     method, url, kwargs = requests[0]
     assert (method, url) == ("POST", ENDPOINT + "/runs")
     assert kwargs["allow_redirects"] is False
     assert kwargs["timeout"] == (2.0, 5.0)
     payload = json.loads(kwargs["data"])
-    assert payload["inputs"] == {} and payload["outputs"] == {}
+    assert payload["inputs"] == {}
+    assert payload["outputs"] == {}
     assert payload["extra"] == {"metadata": {**asdict(summary), "model": "gpt-6-luna"}}
-    assert "attachments" not in payload and "events" not in payload
+    assert "attachments" not in payload
+    assert "events" not in payload
     assert payload["session_name"] == "portfolio-synthetic-evaluations"
     assert payload["start_time"] == payload["end_time"]
 
@@ -108,7 +111,7 @@ def test_sdk_failure_is_safe_and_not_retried(monkeypatch, summary):
 
 
 @pytest.mark.parametrize(
-    "method,url", [("GET", ENDPOINT + "/info"), ("POST", "https://other.invalid/runs")]
+    ("method", "url"), [("GET", ENDPOINT + "/info"), ("POST", "https://other.invalid/runs")]
 )
 def test_transport_rejects_other_destinations(method, url):
     with EvaluationSession() as session, pytest.raises(ValueError):

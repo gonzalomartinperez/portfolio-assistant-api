@@ -74,7 +74,8 @@ def test_write_report_is_private_and_refuses_to_overwrite(tmp_path):
 def test_wilson_interval():
     assert wilson_interval(0, 0) == [0.0, 1.0]
     low, high = wilson_interval(80, 80)
-    assert 0.95 < low < 1.0 and high == 1.0  # rule of three: about 4.6% at n=80
+    assert 0.95 < low < 1.0
+    assert high == 1.0
     assert wilson_interval(0, 10)[0] == 0.0
     low, high = wilson_interval(5, 10)
     assert low < 0.5 < high

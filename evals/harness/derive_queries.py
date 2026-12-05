@@ -200,7 +200,7 @@ def golden_queries(builder: Builder, items: list[dict[str, Any]]) -> None:
         strata = set(item["strata"])
         if strata & GOLDEN_SKIP or len(item["turns"]) != 1:
             continue
-        gold = {key: 2 for key in item["gold_evidence_ids"]}
+        gold = dict.fromkeys(item["gold_evidence_ids"], 2)
         text = item["turns"][-1]["text"]
         topic = next((s for s in strata if s in TOPICS), "")
         if not topic and gold:
@@ -241,7 +241,7 @@ def golden_queries(builder: Builder, items: list[dict[str, Any]]) -> None:
         if counterpart is None:
             continue
         for text_item, locale_item in ((counterpart, item), (item, counterpart)):
-            gold = {key: 2 for key in locale_item["gold_evidence_ids"]}
+            gold = dict.fromkeys(locale_item["gold_evidence_ids"], 2)
             text = text_item["turns"][-1]["text"]
             topic = next((s for s in strata if s in TOPICS), "")
             if not topic:
@@ -269,7 +269,7 @@ def gold_topic(key: str) -> str:
 
 def legacy_retrieval(builder: Builder, cases: list[dict[str, Any]]) -> None:
     for case in cases:
-        gold = {key: 2 for key in case["qrels"]}
+        gold = dict.fromkeys(case["qrels"], 2)
         kind = case["kind"]
         if kind in ("ambiguity", "no-answer") or not gold:
             kind = "no-answer"
