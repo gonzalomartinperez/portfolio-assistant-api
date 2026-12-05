@@ -88,7 +88,8 @@ def test_html_has_no_remote_resources() -> None:
     assert not re.search(r"https?://", html)
     assert not re.search(r"<script[^>]*\ssrc=", html, re.IGNORECASE)
     assert not re.search(r"<link[^>]*\shref=", html, re.IGNORECASE)
-    assert "fetch(" not in html and "XMLHttpRequest" not in html
+    assert "fetch(" not in html
+    assert "XMLHttpRequest" not in html
 
 
 def test_rubrics_have_front_matter() -> None:

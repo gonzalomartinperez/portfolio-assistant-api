@@ -79,7 +79,8 @@ def test_profile_map_is_valid_json_with_the_expected_keys():
     }
     for name in ("docs", "harness", "workflow", "code"):
         spec = value["profiles"][name]
-        assert spec["paths"] and spec["adds"]
+        assert spec["paths"]
+        assert spec["adds"]
         assert spec["budgetP50Minutes"] < spec["budgetP95Minutes"]
     assert value["profiles"]["docs"]["adds"] == ["static"]
     assert value["profiles"]["deps-weekly"]["adds"] == ["all-profiles"]
@@ -578,7 +579,8 @@ def test_scorecard_runs_on_main_pushes_weekly_and_manually():
     events = yaml.safe_load(Path(".github/workflows/scorecard.yml").read_text())
     events = events.get("on", events.get(True))
     assert events["push"] == {"branches": ["main"]}
-    assert events["schedule"] and "workflow_dispatch" in events
+    assert events["schedule"]
+    assert "workflow_dispatch" in events
 
 
 def container_steps(value):
@@ -763,7 +765,8 @@ def test_image_dockle_exceptions_are_documented_and_scoped():
 def test_image_size_ratchet_file_is_valid_and_read_by_ci():
     limits = json.loads(Path("infra/docker/app/image.json").read_text())
     for key in ("api_max_bytes", "worker_max_bytes"):
-        assert type(limits[key]) is int and limits[key] > 0
+        assert type(limits[key]) is int
+        assert limits[key] > 0
     assert isinstance(limits["measured"], dict)
     step = next(
         step
@@ -771,7 +774,8 @@ def test_image_size_ratchet_file_is_valid_and_read_by_ci():
         if step.get("name") == "Enforce the image size ratchet"
     )
     assert "infra/docker/app/image.json" in step["run"]
-    assert ".api_max_bytes" in step["run"] and ".worker_max_bytes" in step["run"]
+    assert ".api_max_bytes" in step["run"]
+    assert ".worker_max_bytes" in step["run"]
 
 
 def test_dockle_exceptions_cannot_be_widened():

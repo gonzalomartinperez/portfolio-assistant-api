@@ -201,9 +201,11 @@ def test_calendar_window_is_half_open_aligned_and_timezone_independent(now, peri
     window = calendar_window(now, period, offset)
     assert window.start < window.end
     if period == "week":
-        assert window.start.weekday() == 0 and (window.end - window.start).days == 7
+        assert window.start.weekday() == 0
+        assert (window.end - window.start).days == 7
     if period == "month":
-        assert window.start.day == 1 and window.end.day == 1
+        assert window.start.day == 1
+        assert window.end.day == 1
     if period == "day":
         assert (window.end - window.start).days == 1
     today = now.astimezone(UTC).date()

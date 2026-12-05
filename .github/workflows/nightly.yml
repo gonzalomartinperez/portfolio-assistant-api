@@ -32,6 +32,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -50,6 +51,11 @@ jobs:
           uv run mypy > artifacts/mypy.txt 2>&1 || [ $? -eq 1 ]  # 0 clean, 1 errors; other codes fail
           uv run mypy --strict src > artifacts/mypy-strict-app.txt 2>&1 || [ $? -eq 1 ]
           uv run python -m scripts.ruff_backlog --out artifacts/ruff-backlog.json
+      - name: Thirty-day flake report from run history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: uv run python -m scripts.flake_report --repo "$REPOSITORY" --out artifacts/flaky.json
       - name: Run the offline test suite
         run: uv run pytest -q -m 'not integration' --junitxml=artifacts/unit.xml
       - name: Collect the scorecard

@@ -166,14 +166,17 @@ def test_observer_queue_is_bounded_and_export_failure_preserves_storage():
         value = Execution("d" * 32, datetime.now(UTC), "completed", 10, 2, (), None)
         for _ in range(130):
             observer.record(value)
-        assert observer.queue.qsize() == 128 and observer.dropped == 2
+        assert observer.queue.qsize() == 128
+        assert observer.dropped == 2
         observer.start()
         with pytest.raises(RuntimeError):
             observer.start()
         await observer.close()
-        assert len(stored) == 128 and observer.dropped == 130
+        assert len(stored) == 128
+        assert observer.dropped == 130
         observer.record(value)
-        assert observer.queue.empty() and observer.dropped == 131
+        assert observer.queue.empty()
+        assert observer.dropped == 131
         await observer.close()
 
     asyncio.run(run())
@@ -322,7 +325,8 @@ def test_empty_optional_configuration_keeps_fixture_defaults():
     config = Settings(
         _env_file=None, ops_read_token="", ops_api_commit="", otel_private_endpoint=""
     )
-    assert config.ops_read_token is None and config.ops_api_commit is None
+    assert config.ops_read_token is None
+    assert config.ops_api_commit is None
     assert config.otel_sdk_disabled
     assert TOKEN not in repr(
         Settings(_env_file=None, ops_read_token=TOKEN, ops_api_commit="a" * 40)
@@ -467,7 +471,8 @@ def test_real_sdk_http_stream_mapping_and_no_generation_retry(available):
         assert body["model"] == "gpt-6-luna"
         assert body["reasoning"] == {"effort": "medium"}
         assert body["max_output_tokens"] == MAX_OUTPUT_TOKENS
-        assert body["store"] is False and body["stream"] is True
+        assert body["store"] is False
+        assert body["stream"] is True
         if not available:
             return httpx.Response(
                 503,

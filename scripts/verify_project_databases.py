@@ -159,9 +159,9 @@ def verify_image(target: ProjectPostgres, image: str) -> dict[str, object]:
                     assert response.status == 200
                     assert json.load(response) == {"status": "ready"}
                     cache_control = response.headers["Cache-Control"]
-                    assert cache_control and "no-store" in {
-                        value.strip().lower() for value in cache_control.split(",")
-                    }
+                    directives = {value.strip().lower() for value in cache_control.split(",")}
+                    if "no-store" not in directives:
+                        raise AssertionError("readiness response must be no-store")
                 break
             except OSError, urllib.error.URLError:
                 if time.monotonic() >= deadline:
@@ -273,7 +273,8 @@ def main() -> None:
                 headers={**headers, "Idempotency-Key": str(uuid4())},
                 json={"content": "What information can you share?"},
             )
-            assert response.status_code == 200 and "event: run.completed" in response.text
+            if response.status_code != 200 or "event: run.completed" not in response.text:
+                raise AssertionError("smoke stream did not complete")
             assert (
                 len(client.get(f"/api/v1/conversations/{identity}/messages").json()["items"]) == 2
             )

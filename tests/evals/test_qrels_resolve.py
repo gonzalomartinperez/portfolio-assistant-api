@@ -110,8 +110,18 @@ def test_cli_writes_qrels_and_stats(tmp_path):
     c = write(tmp_path / "c.jsonl", [("q1", "en/projects", 2)])
     out, stats = tmp_path / "qrels.jsonl", tmp_path / "stats.json"
     code = main(
-        ["--a", str(a), "--b", str(b), "--resolution", str(c), "--out", str(out)]
-        + ["--stats", str(stats)]
+        [
+            "--a",
+            str(a),
+            "--b",
+            str(b),
+            "--resolution",
+            str(c),
+            "--out",
+            str(out),
+            "--stats",
+            str(stats),
+        ]
     )
     assert code == 0
     rows = [json.loads(line) for line in out.read_text().splitlines()]
