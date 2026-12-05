@@ -43,4 +43,4 @@ def test_neo4j_effective_vendor_reporting_settings_are_disabled():
                 names=names,
             )
         }
-    assert values == {name: "false" for name in names}
+    assert values == dict.fromkeys(names, "false")

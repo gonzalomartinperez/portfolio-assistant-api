@@ -36,14 +36,16 @@ def test_within_limits_passes_and_the_limit_itself_is_allowed():
 
 def test_over_the_declared_limit_fails():
     problems = check_budgets({**LIMITS, "tokens_in_p95": 6001}, budgets())
-    assert len(problems) == 1 and "tokens_in_p95" in problems[0]
+    assert len(problems) == 1
+    assert "tokens_in_p95" in problems[0]
 
 
 def test_more_than_20_percent_over_the_measured_baseline_fails():
     base = budgets({"first_delta_ms_p95": 100})
     assert check_budgets({**LIMITS, "first_delta_ms_p95": 120}, base) == []
     problems = check_budgets({**LIMITS, "first_delta_ms_p95": 120.5}, base)
-    assert len(problems) == 1 and "regressed" in problems[0]
+    assert len(problems) == 1
+    assert "regressed" in problems[0]
 
 
 def test_unobserved_declared_metric_fails_closed():
