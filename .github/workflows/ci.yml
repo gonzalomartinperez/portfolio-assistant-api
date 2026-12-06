@@ -301,7 +301,7 @@ jobs:
         name: coverage-combined
         overwrite: true
         path: artifacts/coverage.xml
-        retention-days: 7
+        retention-days: 30
         if-no-files-found: ignore
     - name: Retain retrieval quality report
       if: always()

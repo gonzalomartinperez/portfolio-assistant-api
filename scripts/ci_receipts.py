@@ -42,7 +42,11 @@ def find_run(
     that finished unsuccessfully ends the search because its artifacts are not evidence.
     """
     query = f"repos/{repo}/actions/workflows/{workflow}/runs?per_page=20"
-    query += f"&head_sha={sha}" if sha else "&status=success"
+    # CI evidence is a push run of exactly this commit; the weekly one is the latest scheduled
+    # run on develop (the default branch), never a manual dispatch from a feature branch.
+    query += (
+        f"&head_sha={sha}&event=push" if sha else "&status=success&branch=develop&event=schedule"
+    )
     for attempt in range(waits + 1):
         runs = json.loads(
             gh(
@@ -94,6 +98,46 @@ def receipt(run: dict[str, Any], artifact: str, produced: Sequence[str]) -> dict
     }
 
 
+def copy_input(source: Path, name: str, out: Path) -> bool:
+    """Copy one downloaded file into the scorecard inputs; False when it is not there."""
+    if not (source / name).is_file():
+        return False
+    (out / name).write_bytes((source / name).read_bytes())
+    return True
+
+
+def fetch_ci(
+    gh: Gh, repo: str, run: dict[str, Any], base: Path, out: Path
+) -> dict[str, dict[str, object]]:
+    """Inputs from the artifacts of one successful CI run."""
+    found: dict[str, dict[str, object]] = {}
+    run_id = int(run["id"])
+    for artifact, name in (
+        ("coverage-combined", "coverage.xml"),
+        ("coverage-integration", "integration.xml"),
+        ("image-sizes", "image-sizes.json"),
+    ):
+        folder = download(gh, repo, run_id, artifact, base / artifact)
+        if folder and copy_input(folder, name, out):
+            found[name] = receipt(run, artifact, [name])
+    return found
+
+
+def fetch_weekly(
+    gh: Gh, repo: str, run: dict[str, Any], base: Path, out: Path
+) -> dict[str, dict[str, object]]:
+    """The mutation score from the artifacts of one successful weekly run."""
+    folder = download(gh, repo, int(run["id"]), "mutation-results", base / "mut")
+    stats_path = folder / "mutants" / "mutmut-cicd-stats.json" if folder else None
+    if not stats_path or not stats_path.is_file():
+        return {}
+    score = mutation_score(json.loads(stats_path.read_text()))
+    if score is None:
+        return {}
+    (out / "mutation.json").write_text(json.dumps({"score": score}) + "\n")
+    return {"mutation.json": receipt(run, "mutation-results", ["mutation.json"])}
+
+
 def fetch(
     gh: Gh,
     repo: str,
@@ -103,45 +147,31 @@ def fetch(
     wait_minutes: int = 0,
     sleep: Callable[[float], None] = time.sleep,
 ) -> dict[str, dict[str, object]]:
-    """Download what exists, write the scorecard inputs under `out`, return the receipts."""
+    """Download what exists, write the scorecard inputs under `out`, return the receipts.
+
+    Each source is fetched on its own: a failure in one keeps the receipts of the other, and
+    `receipts.json` is always written, so an input without a receipt is never trusted.
+    """
     out.mkdir(parents=True, exist_ok=True)
     receipts: dict[str, dict[str, object]] = {}
-    ci_run = find_run(gh, repo, CI_WORKFLOW, sha, sleep=sleep, waits=wait_minutes)
-    with tempfile.TemporaryDirectory() as scratch:
-        base = Path(scratch)
-        if ci_run:
-            run_id = int(ci_run["id"])
-            coverage = download(gh, repo, run_id, "coverage-combined", base / "cov")
-            if coverage and (coverage / "coverage.xml").is_file():
-                (out / "coverage.xml").write_bytes((coverage / "coverage.xml").read_bytes())
-                receipts["coverage.xml"] = receipt(ci_run, "coverage-combined", ["coverage.xml"])
-            integration = download(gh, repo, run_id, "coverage-integration", base / "int")
-            if integration and (integration / "integration.xml").is_file():
-                (out / "integration.xml").write_bytes(
-                    (integration / "integration.xml").read_bytes()
-                )
-                receipts["integration.xml"] = receipt(
-                    ci_run, "coverage-integration", ["integration.xml"]
-                )
-            sizes = download(gh, repo, run_id, "image-sizes", base / "img")
-            if sizes and (sizes / "image-sizes.json").is_file():
-                (out / "image-sizes.json").write_bytes((sizes / "image-sizes.json").read_bytes())
-                receipts["image-sizes.json"] = receipt(ci_run, "image-sizes", ["image-sizes.json"])
-        weekly = find_run(gh, repo, MUTATION_WORKFLOW, None, sleep=sleep, waits=0)
-        if weekly:
-            folder = download(gh, repo, int(weekly["id"]), "mutation-results", base / "mut")
-            stats_path = folder / "mutants" / "mutmut-cicd-stats.json" if folder else None
-            if stats_path and stats_path.is_file():
+    failures = (OSError, subprocess.CalledProcessError, ValueError, KeyError)
+    try:
+        with tempfile.TemporaryDirectory() as scratch:
+            base = Path(scratch)
+            for workflow, wanted, wait, fetcher in (
+                (CI_WORKFLOW, sha, wait_minutes, fetch_ci),
+                (MUTATION_WORKFLOW, None, 0, fetch_weekly),
+            ):
                 try:
-                    score = mutation_score(json.loads(stats_path.read_text()))
-                except ValueError:
-                    score = None
-                if score is not None:
-                    (out / "mutation.json").write_text(json.dumps({"score": score}) + "\n")
-                    receipts["mutation.json"] = receipt(
-                        weekly, "mutation-results", ["mutation.json"]
+                    run = find_run(gh, repo, workflow, wanted, sleep=sleep, waits=wait)
+                    if run:
+                        receipts.update(fetcher(gh, repo, run, base, out))
+                except failures as error:
+                    print(
+                        f"ci receipts: {workflow} skipped ({type(error).__name__})", file=sys.stderr
                     )
-    (out / "receipts.json").write_text(json.dumps(receipts, indent=2, sort_keys=True) + "\n")
+    finally:
+        (out / "receipts.json").write_text(json.dumps(receipts, indent=2, sort_keys=True) + "\n")
     return receipts
 
 

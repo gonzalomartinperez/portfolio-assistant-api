@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from scorecard.__main__ import main as scorecard_main
 from scorecard.collect import collect
 from scripts import ci_receipts
 
@@ -34,9 +35,11 @@ class FakeGh:
     def __init__(self, ci_runs, weekly_runs, artifacts):
         self.ci_runs, self.weekly_runs, self.artifacts = ci_runs, weekly_runs, artifacts
         self.polls = 0
+        self.queries = []
 
     def __call__(self, arguments):
         if arguments[0] == "api":
+            self.queries.append(arguments[1])
             if ci_receipts.CI_WORKFLOW in arguments[1]:
                 self.polls += 1
                 runs = self.ci_runs.pop(0) if len(self.ci_runs) > 1 else self.ci_runs[0]
@@ -135,3 +138,103 @@ def test_collect_carries_the_producing_commit_into_each_metric(tmp_path):
     assert metrics["image.api_bytes"]["value"] == 5
     assert metrics["mutation.score"]["sha"] == OTHER
     assert metrics["static.ruff_findings"].get("sha") is None
+
+
+def test_runs_are_looked_up_by_event_and_branch(tmp_path):
+    gh = FakeGh([[run_record(7, SHA)]], [run_record(9, OTHER, url=WEEKLY_URL)], artifacts())
+    ci_receipts.fetch(gh, "o/r", SHA, tmp_path, sleep=no_sleep)
+    ci_query, weekly_query = gh.queries
+    assert f"head_sha={SHA}" in ci_query
+    assert "event=push" in ci_query
+    assert "status=success" in weekly_query
+    assert "branch=develop" in weekly_query
+    assert "event=schedule" in weekly_query
+
+
+def test_a_run_that_never_finishes_gives_up_after_the_waits(tmp_path):
+    running = run_record(7, SHA, status="queued", conclusion=None)
+    sleeps = []
+    gh = FakeGh([[running]], [], artifacts())
+    assert ci_receipts.fetch(gh, "o/r", SHA, tmp_path, wait_minutes=3, sleep=sleeps.append) == {}
+    assert sleeps == [60, 60, 60]
+    assert gh.polls == 4
+
+
+class ExplodingWeekly(FakeGh):
+    def __call__(self, arguments):
+        if arguments[0] == "api" and ci_receipts.MUTATION_WORKFLOW in arguments[1]:
+            raise subprocess.CalledProcessError(1, "gh")
+        return super().__call__(arguments)
+
+
+def test_a_failing_source_keeps_the_receipts_of_the_other(tmp_path):
+    gh = ExplodingWeekly([[run_record(7, SHA)]], [], artifacts())
+    receipts = ci_receipts.fetch(gh, "o/r", SHA, tmp_path, sleep=no_sleep)
+    assert "coverage.xml" in receipts
+    assert "mutation.json" not in receipts
+    assert json.loads((tmp_path / "receipts.json").read_text()) == receipts
+
+
+def test_receipts_json_is_written_even_when_the_first_lookup_fails(tmp_path):
+    def broken(_):
+        raise OSError("gh missing")
+
+    assert ci_receipts.fetch(broken, "o/r", SHA, tmp_path, sleep=no_sleep) == {}
+    assert json.loads((tmp_path / "receipts.json").read_text()) == {}
+
+
+def test_main_survives_a_mid_fetch_exception(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(
+        ci_receipts, "run_gh", ExplodingWeekly([[run_record(7, SHA)]], [], artifacts())
+    )
+    code = ci_receipts.main(["--repo", "o/r", "--sha", SHA, "--out", str(tmp_path)])
+    assert code == 0
+    assert (tmp_path / "receipts.json").is_file()
+    assert "skipped" in capsys.readouterr().err
+
+
+def test_an_input_without_a_receipt_is_not_trusted(tmp_path):
+    (tmp_path / "coverage.xml").write_text(COVERAGE)  # stale file, no receipt below
+    (tmp_path / "receipts.json").write_text("{}")
+    assert collect(tmp_path, tmp_path)["metrics"]["coverage.branch_rate"]["status"] == "missing"
+
+
+def test_a_ci_receipt_of_another_commit_is_not_trusted(tmp_path):
+    gh = FakeGh([[run_record(7, SHA)]], [run_record(9, OTHER, url=WEEKLY_URL)], artifacts())
+    ci_receipts.fetch(gh, "o/r", SHA, tmp_path, sleep=no_sleep)
+    metrics = collect(tmp_path, tmp_path, sha=OTHER)["metrics"]
+    assert metrics["coverage.branch_rate"]["status"] == "missing"
+    assert metrics["image.api_bytes"]["status"] == "missing"
+    assert metrics["mutation.score"]["status"] == "ok"  # the weekly run keeps its own commit
+
+
+ROOT = Path(__file__).resolve().parents[2]
+UNIT_XML = '<testsuites><testsuite tests="2693" failures="0" errors="0" skipped="6"/></testsuites>'
+INTEGRATION_XML = (
+    '<testsuites><testsuite tests="54" failures="0" errors="0" skipped="0"/></testsuites>'
+)
+
+
+def test_scorecard_check_passes_on_ci_fed_inputs(tmp_path):
+    parts = artifacts()
+    parts[("7", "coverage-integration")] = {"integration.xml": INTEGRATION_XML}
+    gh = FakeGh([[run_record(7, SHA)]], [run_record(9, OTHER, url=WEEKLY_URL)], parts)
+    ci_receipts.fetch(gh, "o/r", SHA, tmp_path, sleep=no_sleep)
+    (tmp_path / "unit.xml").write_text(UNIT_XML)
+    (tmp_path / "ruff.json").write_text("[]")
+    (tmp_path / "mypy.txt").write_text("Success: no issues found in 188 source files\n")
+    (tmp_path / "mypy-strict-app.txt").write_text("Success: no issues found in 120 source files\n")
+    families = {
+        key.removeprefix("static.ruff_backlog."): 0
+        for key in json.loads((ROOT / "scorecard/ratchets/static.json").read_text())["metrics"]
+        if key.startswith("static.ruff_backlog.")
+    }
+    (tmp_path / "ruff-backlog.json").write_text(json.dumps({"total": 0, "by_family": families}))
+    result = collect(tmp_path, ROOT, sha=SHA)
+    # The integration count is shown, but the legacy share ratchet is never fed from CI inputs.
+    assert result["metrics"]["tests.integration.total"]["value"] == 54
+    assert result["metrics"]["tests.integration_share"]["status"] == "missing"
+    current = tmp_path / "scorecard.json"
+    current.write_text(json.dumps(result))
+    argv = ["check", "--current", str(current), "--ratchets", str(ROOT / "scorecard/ratchets")]
+    assert scorecard_main([*argv, "--root", str(ROOT)]) == 0

@@ -59,7 +59,7 @@ jobs:
       - name: Run the offline test suite
         run: uv run pytest -q -m 'not integration' --junitxml=artifacts/unit.xml
       - name: Fetch coverage, integration, image-size and mutation artifacts bound to this commit
-        if: always()
+        if: ${{ !cancelled() }}
         # Each input comes from the CI run of exactly this commit (waited for up to 25 minutes) or the
         # latest weekly mutation run; a missing artifact leaves its metric unmeasured.
         env:

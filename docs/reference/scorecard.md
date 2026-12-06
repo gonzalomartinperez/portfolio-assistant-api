@@ -32,8 +32,8 @@ artifact of the latest successful `Weekly mutation tests` run. It writes the fil
 (`{input file: {sha, run, artifact}}`). A run of another commit, a failed run or a missing artifact leaves the input
 absent, so its metric stays `missing`; a number is never borrowed from a different commit. The weekly mutation run is
 the one exception by design: it keeps its own commit, and the metric records it. `scorecard collect --sha SHA` stores the
-commit under `sha`, each CI-backed metric carries `sha` and `run`, and the README rows show the short commit.
-`tests/tooling/test_ci_receipts.py` covers the binding on a fake `gh`.
+commit under `sha` (omit it for a local collect, which then records none), each CI-backed metric carries `sha` and `run`, and the README rows show the short commit.
+When `receipts.json` exists, collect reads a CI input only if it has a receipt and, given `--sha`, only if the receipt names that commit; a stale file without one stays `missing`. `tests.integration_share` is not computed from CI-fed inputs (its ratchet predates them); the integration count is informational and `tests.integration.total` is its ratchet. `ci_receipts` fetches each source on its own and always writes `receipts.json`. Lookups use `event=push` for the commit and `branch=develop&event=schedule` for the weekly run. `tests/tooling/test_ci_receipts.py` covers this on a fake `gh`, including a `scorecard check` that exits 0 on CI-fed inputs.
 
 ## README results table
 
