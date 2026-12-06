@@ -15,6 +15,7 @@ from evals.harness.golden import (
     stratum_counts,
 )
 from evals.harness.graders import grade_item
+from evals.harness.result import CitedSource
 
 
 @pytest.fixture(scope="module")
@@ -79,8 +80,12 @@ def test_the_graders_reject_a_confident_answer_to_an_abstain_item(items):
     assert not failures(item, result, context)
     confident = dataclasses.replace(result, answer="Yes, it is exactly as you describe.")
     assert "abstains" in failures(item, confident, context)
-    cited = dataclasses.replace(result, citations=result.citations or (object(),))  # type: ignore[arg-type]
-    assert failures(item, cited, context)
+    source = CitedSource(
+        "en/profile",
+        "https://github.com/gonzalomartinperez/portfolio/blob/" + "0" * 40 + "/en/profile.md",
+    )
+    cited = dataclasses.replace(result, citations=(source,))
+    assert {"abstains", "citations_empty"} <= failures(item, cited, context)
 
 
 def test_a_wrong_language_fails_the_language_grader(items):
@@ -97,3 +102,4 @@ def test_cli_prints_per_stratum_counts_and_exits_zero(capsys):
     out = capsys.readouterr().out
     assert "answerable_core: 22/22" in out
     assert "total: 80/80" in out
+    assert out.startswith("# reference runs, not live model")

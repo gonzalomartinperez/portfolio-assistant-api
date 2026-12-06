@@ -238,6 +238,7 @@ def _finish(outcomes: list[ItemOutcome]) -> int:
 
 def _deterministic() -> int:
     outcomes = run_deterministic(golden_items())
+    print("# reference runs, not live model")
     counts = stratum_counts(outcomes)
     for stratum, cell in counts.items():
         print(f"{stratum}: {cell['passed']}/{cell['total']}")
