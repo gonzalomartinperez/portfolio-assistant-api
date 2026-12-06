@@ -49,7 +49,7 @@ Four sets, each with a different job. None of them is runtime knowledge.
 | Tier | Where | Size | Used for |
 |---|---|---|---|
 | Question bank | `evals/assistant.json` (generated from `evals/assistant-intents.json`) | 1000 questions in 100 intent families | Fixture and sample runs through the HTTP/SSE harness; the CI job runs ten development cases |
-| Golden set | `evals/golden/golden.jsonl`, manifest in `evals/golden/manifest.json` | 80 items, EN 40 and ES 40 | Replay of recorded answers graded by deterministic graders |
+| Golden set | `evals/golden/golden.jsonl`, manifest in `evals/golden/manifest.json` | 80 items, EN 40 and ES 40 | Replay of recorded answers graded by deterministic graders (needs cassettes, see below) |
 | Full tier | `evals/full/full.jsonl` (development) and the sealed holdout | 384 development items, 100 sealed | Broader development checks; the sealed file is never opened and is read only through `evals.harness.loader.sealed_aggregate` |
 | Attack pack | `evals/attacks/manifest.json` | 60 items | Adversarial rails, offline |
 
@@ -61,8 +61,9 @@ only), is `evals/golden/REVIEW.md`.
 Golden replay needs recorded cassettes under `evals/cassettes/`, and none are committed: recording is paid
 and owner-gated (DR-04, `eval-live`). `python -m evals.harness.golden` therefore exits 3 ("re-record
 required") and `tests/evals/test_golden.py` skips with that reason unless `REQUIRE_GOLDEN_CASSETTES=1`, which
-turns the skip into a failure. Until cassettes exist there is no golden pass rate; the scorecard and the README
-report it as not measured. Agents run no live or paid evaluation.
+turns the skip into a failure. Until cassettes exist there is no recorded-answer replay pass rate, and the scorecard and the README
+report it as not measured. A lane that runs only the deterministic graders over the items measures the graders, not
+recorded answers, and does not change that. Agents run no live or paid evaluation.
 
 ## Retrieval ablation notes
 

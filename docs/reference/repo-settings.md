@@ -34,6 +34,7 @@ Read-only `gh api` calls on 2026-12-06. Newer than both tables below.
 | Immutable releases | disabled | owner toggle open (before M7) |
 | Merge commit / squash / rebase | allowed / allowed / allowed | owner toggle open (merge commit only) |
 | Delete head branch on merge / suggest updating branches | off / off | owner toggle open |
+| Secret scanning validity checks / non-provider patterns | disabled / disabled | owner toggle open |
 
 ## Re-read 2026-11-22 (M6)
 
@@ -90,7 +91,7 @@ Settings ▸ General:
 
 Settings ▸ Advanced Security (Code security):
 
-- [x] Secret scanning and push protection: enabled (confirmed 2026-12-06). [ ] Validity checks and non-provider patterns: last read disabled on 2026-11-22, not re-read.
+- [x] Secret scanning and push protection: enabled (confirmed 2026-12-06). [ ] Validity checks and non-provider patterns: disabled (re-read 2026-12-06), owner toggle open.
 - [x] CodeQL analysis: default setup configured (confirmed 2026-12-06).
 - [ ] Keep Dependabot alerts on and Dependabot security updates off (already correct).
 
