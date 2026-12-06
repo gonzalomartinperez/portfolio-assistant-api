@@ -22,11 +22,11 @@ GitHub-managed and are recorded by Actions.
 | workflows / Workflow validation | Pinned actionlint and trusted-event syntax; no dependency install or secret token | classify |
 | secrets / Secret scan | Redacted full reachable history/worktree patterns; no public raw logs | None (always runs) |
 | security / Security checks | Shared engineering-standards `security.yml`: zizmor, actionlint, gitleaks, dependency review with licence allow-list | classify |
-| static / Static checks | Frozen install, license/skills, Ruff, strict inner typing, bilingual bank, offline/contract/architecture negatives and deterministic drift | classify |
+| static / Static checks | Frozen install, license/skills, Ruff, strict inner typing, bilingual bank, offline/contract/architecture negatives, reference-run golden grading (items vs graders, not live) and deterministic drift | classify |
 | database / Database tests | Real PostgreSQL/Neo4j migrations, snapshot indexing, integration and bilingual fixture evaluation | classify, static |
 | container / Container verification | Own isolated databases/corpus, hadolint on both Dockerfiles, explicit api and worker builds (`VERSION`, `REVISION`, `CREATED` build args), container-structure-test and Dockle on both images, size ratchet (`infra/docker/app/image.json`), full Trivy scans of api, worker and PostgreSQL, non-root streaming/SIGTERM/proxy and tested image identity | classify, static |
 | ci-gate / ci-gate | Always-evaluated fail-closed aggregate: every job classify selected must succeed; unselected jobs may be skipped | Every other job |
-| checks / Required checks | Transitional alias that passes only when `ci-gate` succeeds | ci-gate |
+| checks / Required checks | Transitional alias that passes only when `ci-gate` succeeds. Nothing requires it any more (the `standard-develop` ruleset requires `ci-gate`, read 2026-12-06), so the job can be deleted, but deleting it also needs `scripts/ci_profile.py` (the `"checks": "Required checks"` entry at line 29), its negative fixtures, the stale comment above the job in `ci.yml`, and the `implement-task` and `verify-release` skills under `.agents/skills/` updated together | ci-gate |
 
 The workflow invariants are enforced by scripts/ci_profile.py and its negative
 fixtures. Pushes to develop/main, merge-group, manual and reusable events always run
@@ -53,9 +53,9 @@ runs (no PR event), run every job. A broken profile map fails `classify`, so the
 `scripts/ci_profile.py` and `tests/harness/test_ci_profile.py` require every tracked file to match a profile.
 
 `ci-gate` is the single required check going forward. It needs every other job, requires every
-selected job to succeed, and tolerates a skip only for unselected jobs. Until the owner switches
-branch protection from `Required checks` to `ci-gate`, the transitional `checks` job mirrors the
-`ci-gate` result; remove it after the switch (see reference/repo-settings.md).
+selected job to succeed, and tolerates a skip only for unselected jobs. The
+`standard-develop` ruleset already requires `ci-gate` (strict), so the transitional `checks` job that
+mirrors its result is no longer required by anything and can be removed (see reference/repo-settings.md).
 
 Static checks compile the authored bilingual question bank and reject generated
 drift. The real-service job exercises ten development cases spanning all topics and

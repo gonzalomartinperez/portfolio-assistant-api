@@ -46,6 +46,12 @@ class FailedPayload(Payload):
     # Contract v1.1 (ADR 030): always sent by this server; optional for older producers.
     retryable: bool | None = None
     messages: ProblemMessages | None = None
+    # Contract v1.2 (ADR 030 amendment): RFC 9457 members, always sent by this server.
+    type: str | None = Field(default=None, pattern=r"^urn:portfolio-assistant:error:[a-z_]+$")
+    title: str | None = None
+    status: int | None = Field(default=None, ge=400, le=599)
+    detail: str | None = None
+    instance: str | None = Field(default=None, pattern=r"^urn:run:[0-9a-f-]{36}$")
 
 
 class Envelope(BaseModel):
