@@ -6,6 +6,7 @@ added. Codes form a closed vocabulary: anything outside the catalog is reported 
 no framework or provider text can reach a response body.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
@@ -364,6 +365,9 @@ def headers(code: ErrorCode) -> dict[str, str]:
 LEGACY_MEDIA_TYPE = "application/json"
 
 
+_WEIGHT = re.compile(r"0(\.[0-9]{0,3})?|1(\.0{0,3})?")  # RFC 9110 qvalue; rejects +, e, > 3 digits
+
+
 def _accept_ranges(accept: str) -> list[tuple[str, str, float]]:
     """Parse an `Accept` header into `(type, subtype, q)`; malformed ranges are ignored."""
     ranges: list[tuple[str, str, float]] = []
@@ -376,10 +380,8 @@ def _accept_ranges(accept: str) -> list[tuple[str, str, float]]:
         for param in params:
             name, _, value = param.partition("=")
             if name.strip().lower() == "q":
-                try:
-                    weight = float(value.strip())
-                except ValueError:
-                    weight = -1.0
+                value = value.strip()
+                weight = float(value) if _WEIGHT.fullmatch(value) else -1.0
                 break
         if 0.0 <= weight <= 1.0:  # NaN and out-of-range weights fail this test
             ranges.append((main, sub, weight))
