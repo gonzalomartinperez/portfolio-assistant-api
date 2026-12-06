@@ -15,7 +15,7 @@ from uuid import uuid4
 import httpx
 import pytest
 
-pytestmark = [pytest.mark.e2e, pytest.mark.container_e2e]
+pytestmark = pytest.mark.container_e2e  # not `e2e`: that marker stays offline-only
 
 IMAGE = os.environ.get("E2E_IMAGE")
 BASE_URL = os.environ.get("E2E_BASE_URL")  # an already running API (local debugging)
@@ -25,6 +25,7 @@ DATABASE_URL = os.environ.get(
     "DATABASE_URL", "postgresql://assistant:assistant@127.0.0.1:5433/assistant"
 )
 NEO4J_URI = os.environ.get("NEO4J_URI", "bolt://127.0.0.1:7688")
+REVISION = "0123456789abcdef0123456789abcdef01234567"  # injected as OPS_API_COMMIT
 
 if not (IMAGE or BASE_URL):
     pytest.skip("E2E_IMAGE is not set", allow_module_level=True)
@@ -43,18 +44,22 @@ def base_url():
         return
     name = "assistant-e2e-" + uuid4().hex[:10]
     port = free_port()
-    subprocess.run(
+    started = subprocess.run(
         [
             "docker", "run", "-d", "--name", name, "--network", "host", "--read-only",
             "--tmpfs", "/tmp", "--cap-drop=ALL", "--security-opt=no-new-privileges",
             "-e", f"DATABASE_URL={DATABASE_URL}", "-e", f"NEO4J_URI={NEO4J_URI}",
             "-e", "AI_PROVIDER=fixture", "-e", "ALLOW_PAID_AI=false",
+            "-e", f"OPS_API_COMMIT={REVISION}",
             IMAGE, "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port),
             "--no-access-log",
         ],
-        check=True,
+        check=False,
         capture_output=True,
+        text=True,
     )  # fmt: skip
+    if started.returncode != 0:
+        raise RuntimeError(f"docker run failed: {started.stderr.strip()}")
     url = f"http://127.0.0.1:{port}"
     try:
         deadline = time.monotonic() + 60
@@ -85,8 +90,10 @@ def anonymous(base_url):
 
 @pytest.fixture
 def visitor(anonymous):
+    # The bootstrap is limited to 20 per hour per client, so a persistent local database allows only a
+    # few runs of this module per hour; CI starts from an empty fixture database.
     response = anonymous.post("/api/v1/session", json={}, headers={"X-Session-Bootstrap": "1"})
-    assert response.status_code == 200
+    assert response.status_code == 200, response.text
     anonymous.headers["X-CSRF-Token"] = response.json()["csrf_token"]
     yield anonymous
     anonymous.delete("/api/v1/session")
@@ -113,6 +120,8 @@ def test_probes_report_liveness_readiness_and_the_source_revision(anonymous):
     assert health.status_code == 200
     assert health.json()["status"] == "ok"
     assert health.json()["version"]
+    if IMAGE:  # an already running API has an unknown revision
+        assert health.json()["version"] == REVISION
     ready = anonymous.get("/readyz")
     assert ready.status_code == 200
     assert ready.json()["status"] == "ok"
@@ -171,9 +180,12 @@ def test_an_idempotent_retry_does_not_start_a_second_run(visitor):
     first = ask(visitor, conversation, key=key)
     again = ask(visitor, conversation, key=key)
     assert first.status_code == 200
-    assert again.status_code in (200, 409)
+    assert again.status_code == 409
+    assert again.json()["code"] == "run_already_exists"
     history = visitor.get(f"/api/v1/conversations/{conversation}/messages").json()
-    assert sum(item["role"] == "user" for item in history["items"]) == 1
+    roles = [item["role"] for item in history["items"]]
+    assert roles.count("user") == 1
+    assert roles.count("assistant") == 1
 
 
 def test_conversation_history_rename_and_delete(visitor):
