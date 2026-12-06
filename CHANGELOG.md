@@ -26,6 +26,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Error content negotiation follows RFC 9110 `Accept` weights: a client that lists `application/problem+json` at a lower weight than `application/json` or `*/*`, or with `q=0`, now receives `application/json` (the body is unchanged).
 - OpenAPI: every 422 documents the real `ErrorBody` problem body; the unused default `HTTPValidationError` and
   `ValidationError` schemas are removed from `contracts/openapi.json` (the wire behavior is unchanged).
 
