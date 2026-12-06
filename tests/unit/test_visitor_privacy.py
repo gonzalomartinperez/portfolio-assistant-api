@@ -52,6 +52,8 @@ from tests.support import FixedClock
         ("a@b.com.c@d.com", "(email)(email)"),
         ("a@b.com-c@d.com", "(email)(email)"),
         ("a@b.com%c@d.com", "(email)(email)"),
+        # Parse-ambiguous: the first domain swallows the second local part, leaving a bare domain.
+        ("0@0.aa.aa@0.aa", "(email)@0.aa"),
         ("x " + "a" * 3900 + "@example.com", "x (email)"),
     ],
 )

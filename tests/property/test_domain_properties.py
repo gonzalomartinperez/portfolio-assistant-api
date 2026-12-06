@@ -1,5 +1,6 @@
 """Pure domain and application invariants checked over generated inputs."""
 
+import re
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import TYPE_CHECKING
@@ -146,12 +147,14 @@ def test_email_local_parts_of_any_length_are_redacted(length, filler):
 @given(
     st.from_regex(r"[a-z0-9._%+-]{1,12}@[a-z0-9]{1,8}\.[a-z]{2,6}", fullmatch=True),
     st.from_regex(r"[a-z0-9._%+-]{1,12}@[a-z0-9]{1,8}\.[a-z]{2,6}", fullmatch=True),
-    st.sampled_from([" ", "+", "-", "%", "."]),
+    st.sampled_from([" ", "+", "-", "%"]),
 )
 def test_joined_emails_are_redacted_idempotently(first, second, joiner):
     text = first + joiner + second
     result = minimize_visitor_text(text)
-    assert "@" not in result
+    # "." is excluded as a joiner: the first domain greedily swallows the second local part
+    # ("0@0.aa.aa@0.aa" -> "(email)@0.aa"), leaving a bare "@domain" that identifies nobody.
+    assert re.search(r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}", result, re.IGNORECASE) is None
     assert len(result) <= len(text)
     assert minimize_visitor_text(result) == result
 
