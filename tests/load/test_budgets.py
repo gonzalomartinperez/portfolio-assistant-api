@@ -3,6 +3,7 @@ import json
 import pytest
 
 from tests.load.run_load import BUDGET_KEYS, HERE, load_budgets, metrics, verdict
+from tests.load.sse_timing import timing_rows
 
 ROWS = {
     "stream": {"Request Count": "2000", "Failure Count": "0"},
@@ -39,9 +40,58 @@ def test_missing_rows_and_too_few_streams_fail():
     assert set(verdict(metrics(few, 100, 100), BUDGETS, {}, 900, 30)) == {"streams"}
 
 
-def test_setup_failures_count_as_errors():
+def test_setup_failures_count_as_errors_once():
     rows = {**ROWS, "setup": {"Failure Count": "50"}}
-    assert metrics(rows, 100, 100)["error_rate"] > 0.005
+    assert metrics(rows, 100, 100)["error_rate"] == pytest.approx(50 / 2050)
+
+
+def test_stream_failures_are_counted_once_in_the_denominator():
+    rows = {**ROWS, "stream": {"Request Count": "2000", "Failure Count": "10"}}
+    measured = metrics(rows, 100, 100)
+    assert measured["error_rate"] == pytest.approx(10 / 2000)
+    assert measured["streams"] == 1990
+
+
+def test_ttfe_is_the_first_delta_not_the_first_event():
+    events = [
+        ("run.started", 0.001),
+        ("message.delta", 0.9),
+        ("message.delta", 0.92),
+        ("run.completed", 0.95),
+    ]
+    rows = timing_rows(events, 0.0)
+    assert dict(rows)["ttfe"] == pytest.approx(0.9)
+    assert [name for name, _ in rows].count("ttfe") == 1
+    assert [name for name, _ in rows].count("gap") == 3
+
+
+def test_instant_run_started_with_a_delayed_delta_fails_the_first_delta_budget():
+    config = load_budgets()
+    ttfe_ms = (
+        dict(timing_rows([("run.started", 0.001), ("message.delta", 0.9)], 0.0))["ttfe"] * 1000
+    )
+    rows = {**ROWS, "ttfe": {"95%": str(ttfe_ms)}}
+    over = verdict(metrics(rows, 100, 100), config["budgets"], config["baseline"], 20, 1)
+    assert set(over) == {"ttfe_p95_ms"}
+
+
+def test_a_tenfold_ttfe_regression_on_the_reference_fails_the_gate():
+    config = load_budgets()
+    reference = json.loads((HERE / "reference.json").read_text())
+    worst = max(run["ttfe_p95_ms"] for run in reference["runs"])
+    rows = {**ROWS, "ttfe": {"95%": str(worst * 10)}}
+    over = verdict(metrics(rows, 100, 100), config["budgets"], config["baseline"], 20, 1)
+    assert "ttfe_p95_ms" in over
+
+
+def test_seeded_baseline_only_tightens_and_keeps_headroom_over_the_reference():
+    config = load_budgets()
+    reference = json.loads((HERE / "reference.json").read_text())
+    assert set(config["baseline"]) == set(BUDGET_KEYS)
+    for key, value in config["baseline"].items():
+        assert value <= config["budgets"][key]  # never looser than the budget (ADR 024)
+        worst = max(run[key] for run in reference["runs"])
+        assert value >= worst * 1.5  # headroom so hosted noise does not flake the nightly
 
 
 def test_budget_file_is_valid_and_rejects_bad_keys(tmp_path):

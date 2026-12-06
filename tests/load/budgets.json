@@ -5,5 +5,10 @@
     "error_rate": 0.005,
     "rss_growth": 0.2
   },
-  "baseline": {}
+  "baseline": {
+    "ttfe_p95_ms": 100,
+    "gap_p95_ms": 100,
+    "error_rate": 0.001,
+    "rss_growth": 0.12
+  }
 }

@@ -24,7 +24,7 @@ limit, where the limit is the baseline value if one is recorded, else the budget
 
 | Metric | Budget |
 | --- | --- |
-| Time to first event p95 | 1500 ms |
+| Time to first delta (`message.delta`) p95 | 1500 ms |
 | Inter-event gap p95 | 500 ms |
 | Error plus premature close rate | 0.5% |
 | Concurrent streams | 30 (3 times the expected 10) |
@@ -41,6 +41,14 @@ profile is for local verification and does not check RSS growth.
 - The load run exercises routers, middleware and workflow, not PostgreSQL, Neo4j or a
   provider; it bounds API overhead, not end-to-end latency.
 - The local smoke run (5 users, 20 s) met every budget; the soak numbers are measured by the hosted nightly. Three recent hosted full-profile nightlies (2026-12-02 to 12-04) are seeded in `tests/load/reference.json`: ttfe p95 9 to 15 ms, gap p95 21 to 22 ms, no errors, RSS growth 6.5 to 6.8 percent, about 70,000 streams each, all far inside the budgets.
+
+Update (2026-12-06): the load client reports `ttfe` at the first `message.delta`, not the
+first event (`run.started` arrives before any answer text), and each failure is counted once in
+the error-rate denominator. `baseline` is now seeded below the budgets from `reference.json`
+with headroom (ttfe 100 ms, gap 100 ms, error rate 0.1%, RSS growth 12%), so a tenfold TTFE
+regression fails the nightly. The reference was recorded with the first-event definition; the
+first nightly after this change re-measures first-delta values, and a miss is reported, not
+loosened silently (raising a baseline still needs a new ADR and the owner).
 
 ## Confirmation
 
