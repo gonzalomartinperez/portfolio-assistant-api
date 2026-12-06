@@ -499,7 +499,7 @@ def test_abstention_gate_fails_when_a_group_returns_more_evidence():
     current = {"hybrid": abstention_sweep(worse, queries, qrels, thresholds=(0,))}
     result = abstention_gate(base, current)
     assert result["failed"]
-    assert result["strategies"]["hybrid"]["by_class:personal"]["regressed"]
+    assert result["strategies"]["hybrid"]["by_class:personal"]["status"] == "regressed"
     better = dict(records)
     better["n1"] = {"sources": [], "commit_sha": None}
     improved = {"hybrid": abstention_sweep(better, queries, qrels, thresholds=(0,))}
@@ -523,3 +523,42 @@ def test_committed_baseline_carries_the_false_positive_breakdown():
     assert row["by_family"]["abstain"] == {"with_evidence": 10, "total": 21}
     assert sum(c["total"] for c in row["by_class"].values()) == 21
     assert not abstention_gate(committed, committed)["failed"]
+
+
+def test_abstention_gate_is_strict_about_new_groups_and_changed_totals():
+    queries, qrels, records = _no_answer_fixture()
+    base = {"hybrid": abstention_sweep(records, queries, qrels, thresholds=(0,))}
+    extra = [*queries, query("n4", kind="no-answer", family="abstain", expects_evidence=False)]
+    more = {**records, "n4": {"sources": [], "commit_sha": None}}
+    grown = {"hybrid": abstention_sweep(more, extra, qrels, thresholds=(0,))}
+    result = abstention_gate(base, grown)
+    assert result["failed"]
+    assert result["strategies"]["hybrid"]["by_family:abstain"]["status"].startswith("total changed")
+    renamed = [
+        query("n5", kind="no-answer", family="other", expects_evidence=False, locale="fr"),
+        *queries,
+    ]
+    fresh = {
+        "hybrid": abstention_sweep(
+            {**records, "n5": {"sources": [], "commit_sha": None}}, renamed, qrels, thresholds=(0,)
+        )
+    }
+    statuses = abstention_gate(base, fresh)["strategies"]["hybrid"]
+    assert statuses["by_locale:fr"]["status"].startswith("absent from the baseline")
+    assert abstention_gate(fresh, base)["failed"]
+
+
+def test_abstention_gate_handles_empty_groups_without_dividing():
+    empty = {
+        "hybrid": {
+            "sweep": [
+                {
+                    "threshold": 0,
+                    "by_family": {"abstain": {"with_evidence": 0, "total": 0}},
+                    "by_class": {},
+                    "by_locale": {},
+                }
+            ]
+        }
+    }
+    assert not abstention_gate(empty, empty)["failed"]

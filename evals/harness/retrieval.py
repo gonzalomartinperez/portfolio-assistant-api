@@ -393,9 +393,13 @@ def abstention_gate(
     """Fail when a no-answer group returns evidence more often than in the baseline.
 
     Compares, per strategy and for each family, class and locale of the no-answer queries,
-    the share still returning any source at ``threshold`` (0 means no filter). A rate above
-    the baseline's fails; so does a baseline group missing from the current run. It is a
-    ratchet: lower the committed numbers when retrieval improves, never raise them.
+    the sources-returned counts at ``threshold`` (0 means no filter). It is strict on purpose:
+    a group fails when its count is above the baseline's, when its total differs (the query
+    set changed), when it is absent from the baseline, or when a baseline group is missing
+    from the current run, so a baseline refresh is always an explicit, reviewed step. To
+    refresh after an improvement or a deliberate query change, run the harness with
+    ``--write-baseline`` against the isolated fixture stack and commit the new
+    ``evals/baselines/retrieval.json``; ratchets only tighten, so never raise a count.
     """
     results: dict[str, Any] = {}
     failed = False
@@ -408,24 +412,34 @@ def abstention_gate(
             continue
         groups: dict[str, Any] = {}
         for field in ("by_family", "by_class", "by_locale"):
-            for name, base_cell in base_row[field].items():
-                cell = cur_row.get(field, {}).get(name)
+            base_cells = base_row[field]
+            cur_cells = cur_row.get(field, {})
+            for name in sorted(set(base_cells) | set(cur_cells)):
+                base_cell, cell = base_cells.get(name), cur_cells.get(name)
                 label = f"{field}:{name}"
                 if cell is None:
-                    groups[label] = {"status": "missing in current run"}
-                    failed = True
-                    continue
-                base_rate = base_cell["with_evidence"] / base_cell["total"]
-                rate = cell["with_evidence"] / cell["total"] if cell["total"] else 0.0
-                regressed = rate > base_rate + 1e-9
-                failed |= regressed
+                    status = "missing in current run"
+                elif base_cell is None:
+                    status = "absent from the baseline (refresh it explicitly)"
+                elif cell["total"] != base_cell["total"]:
+                    status = f"total changed {base_cell['total']} -> {cell['total']}"
+                elif cell["with_evidence"] > base_cell["with_evidence"]:
+                    status = "regressed"
+                else:
+                    status = "ok"
+                failed |= status != "ok"
                 groups[label] = {
-                    "baseline": f"{base_cell['with_evidence']}/{base_cell['total']}",
-                    "current": f"{cell['with_evidence']}/{cell['total']}",
-                    "regressed": regressed,
+                    "baseline": _ratio(base_cell),
+                    "current": _ratio(cell),
+                    "status": status,
                 }
         results[strategy] = groups
     return {"threshold": threshold, "strategies": results, "failed": failed}
+
+
+def _ratio(cell: dict[str, int] | None) -> str | None:
+    """Return ``with_evidence/total``; an empty group reads ``0/0`` and never divides."""
+    return None if cell is None else f"{cell['with_evidence']}/{cell['total']}"
 
 
 def _sweep_row(section: dict[str, Any] | None, threshold: float) -> dict[str, Any] | None:
