@@ -174,9 +174,7 @@ def test_ci_gate_must_always_run():
     assert profile_errors(value, profile_map())
 
 
-@pytest.mark.parametrize(
-    "dropped", [k for k in NAMES if k not in ("ci-gate", "checks", "mutation")]
-)
+@pytest.mark.parametrize("dropped", [k for k in NAMES if k not in ("ci-gate", "checks")])
 def test_ci_gate_must_need_every_other_job(dropped):
     value = workflow()
     value["jobs"]["ci-gate"]["needs"].remove(dropped)
@@ -791,12 +789,12 @@ def test_dockle_exceptions_cannot_be_widened():
     assert any("Dockle exceptions" in error for error in profile_errors(value, profile_map()))
 
 
-def test_mutation_is_pr_only_and_outside_required_gate():
+def test_mutation_is_pr_only_and_reaches_the_required_gate():
     value = workflow()
     job = value["jobs"]["mutation"]
     assert job["if"] == "github.event_name == 'pull_request'"
     assert job["timeout-minutes"] == 30
-    assert "mutation" not in value["jobs"]["ci-gate"]["needs"]
+    assert "mutation" in value["jobs"]["ci-gate"]["needs"]
     for field, replacement in [("if", "always()"), ("timeout-minutes", 90)]:
         broken = workflow()
         broken["jobs"]["mutation"][field] = replacement

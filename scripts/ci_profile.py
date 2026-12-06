@@ -292,14 +292,14 @@ def profile_errors(workflow: dict, profile_map: dict) -> list[str]:
         or mutation.get("needs")
         or mutation.get("timeout-minutes") != 30
     ):
-        errors.append("mutation: independent PR-only advisory job with 30-minute budget")
+        errors.append("mutation: independent PR-only job with 30-minute budget")
     gate = jobs.get("ci-gate", {})
     if gate.get("if") not in ("always()", "${{ always() }}") or gate.get("permissions") != {}:
         errors.append("ci-gate: must always run without permissions")
     if sorted(as_list(gate.get("needs"))) != sorted(
-        key for key in jobs if key not in ("checks", "ci-gate", "mutation")
+        key for key in jobs if key not in ("checks", "ci-gate")
     ):
-        errors.append("ci-gate: must need every required job except checks")
+        errors.append("ci-gate: must need every job except checks (mutation included)")
     if "ci-gate" in as_list(gate.get("needs")):
         errors.append("ci-gate: cannot need itself")
     gate_steps = gate.get("steps", [])

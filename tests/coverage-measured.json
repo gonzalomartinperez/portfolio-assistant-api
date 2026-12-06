@@ -1,0 +1,14 @@
+{
+  "source": "CI run 47574850144 (develop 53cfeb07e7785dae406362d654cd4d2417d973e8), artifact coverage-combined, scripts.coverage_gate --print",
+  "date": "2026-12-05",
+  "branch_coverage": {
+    "adapters": 89.59,
+    "ai": 94.93,
+    "application": 95.0,
+    "bootstrap": 85.96,
+    "domain": 94.37,
+    "entrypoints": 100.0,
+    "presentation": 93.75,
+    "whole": 91.7
+  }
+}

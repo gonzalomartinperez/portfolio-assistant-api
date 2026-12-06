@@ -708,6 +708,7 @@ jobs:
     - database
     - container
     - contract
+    - mutation
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
