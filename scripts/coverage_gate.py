@@ -11,6 +11,10 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 FLOORS_PATH = Path("tests/coverage-floors.json")
 # The ASGI module plus the deprecated `app` compatibility namespace (ADR 028; removed in the
@@ -24,7 +28,7 @@ ENTRY_POINTS = (
     "src/app/knowledge_watch.py",
     "src/app/retention.py",
 )
-GROUPS = {
+GROUPS: dict[str, Callable[[str], bool]] = {
     "whole": lambda _path: True,
     "domain": lambda path: path.startswith("src/portfolio_assistant/domain/"),
     "application": lambda path: path.startswith("src/portfolio_assistant/application/"),
@@ -65,7 +69,7 @@ def branch_counts(report: Path) -> dict[str, tuple[int, int]]:
 
 def measure(counts: dict[str, tuple[int, int]]) -> dict[str, float]:
     """Return the coverage percentage of each configured group."""
-    measured = {}
+    measured: dict[str, float] = {}
     for name, belongs in GROUPS.items():
         selected = [value for path, value in counts.items() if belongs(path)]
         total = sum(item[1] for item in selected)

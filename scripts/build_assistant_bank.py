@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 KINDS = ("direct", "conversational", "evidence", "brief", "evidence_limits")
@@ -20,7 +21,7 @@ SUFFIXES = {
 RUBRIC = ("correctness", "source_support", "scope", "language", "helpfulness")
 
 
-def compile_bank(source: dict) -> dict:
+def compile_bank(source: dict[str, Any]) -> dict[str, Any]:
     """Compile the assistant intent source into the evaluation bank."""
     if (
         set(source)

@@ -195,7 +195,9 @@ def main() -> None:
                     }
                     cid = client.post("/api/v1/conversations", headers=auth, json={}).json()["id"]
                     first_delta = threading.Event()
-                    events, run_ids, failures = [], [], []
+                    events: list[str] = []
+                    run_ids: list[str] = []
+                    failures: list[str] = []
                     worker = threading.Thread(
                         target=consume,
                         args=(
@@ -223,9 +225,11 @@ def main() -> None:
                     assert docker("inspect", "--format", "{{.State.ExitCode}}", name) == "0"
                     if slow:
                         with psycopg.connect(database_url) as conn:
-                            state = conn.execute(
+                            row = conn.execute(
                                 "SELECT state FROM runs WHERE id=%s", (run_ids[0],)
-                            ).fetchone()[0]
+                            ).fetchone()
+                            assert row is not None
+                            state = row[0]
                             assert state == "interrupted", state
                             # The test owns this synthetic session and its cleanup record.
                             conn.execute(
