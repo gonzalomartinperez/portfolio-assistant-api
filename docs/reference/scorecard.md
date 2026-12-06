@@ -52,4 +52,4 @@ needs a deliberate ratchet edit in the same PR. Loosening a ratchet needs an ADR
 offline suite, collects, uploads `scorecard.json` as the `scorecard` artifact (30 days; numbers only, in line
 with the artifact privacy boundary in [ci.md](ci.md)) and fails the job on a regression.
 
-`scorecard` is part of the global ruff paths (justfile, `ci.yml`, AGENTS.md, CONTRIBUTING); adding it to the mypy files is still a follow-up.
+`scorecard` is part of the global ruff paths (justfile, `ci.yml`, AGENTS.md, CONTRIBUTING); it is also in the mypy `files` list, with a shrink-only offender list (`tests/tooling/test_mypy_ratchet.py`).

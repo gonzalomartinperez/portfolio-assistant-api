@@ -11,6 +11,10 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 FLOORS_PATH = Path("tests/coverage-floors.json")
 # The ASGI module plus the deprecated `app` compatibility namespace (ADR 028; removed in the
@@ -24,7 +28,7 @@ ENTRY_POINTS = (
     "src/app/knowledge_watch.py",
     "src/app/retention.py",
 )
-GROUPS = {
+GROUPS: dict[str, Callable[[str], bool]] = {
     "whole": lambda _path: True,
     "domain": lambda path: path.startswith("src/portfolio_assistant/domain/"),
     "application": lambda path: path.startswith("src/portfolio_assistant/application/"),
@@ -64,13 +68,19 @@ def branch_counts(report: Path) -> dict[str, tuple[int, int]]:
 
 
 def measure(counts: dict[str, tuple[int, int]]) -> dict[str, float]:
-    """Return the coverage percentage of each configured group."""
-    measured = {}
+    """Return the coverage percentage of each group that has files in the report.
+
+    A group with no files at all (a missing or renamed package) is left out, so a floor for it
+    fails instead of passing at 100 percent. A group whose files have no branches has nothing
+    to miss and reads 100.
+    """
+    measured: dict[str, float] = {}
     for name, belongs in GROUPS.items():
         selected = [value for path, value in counts.items() if belongs(path)]
         total = sum(item[1] for item in selected)
         covered = sum(item[0] for item in selected)
-        measured[name] = round(100 * covered / total, 2) if total else 100.0
+        if selected:
+            measured[name] = round(100 * covered / total, 2) if total else 100.0
     return measured
 
 
@@ -78,8 +88,10 @@ def evaluate(measured: dict[str, float], floors: dict[str, float]) -> list[str]:
     """Return a failure message for each group below its floor or unknown."""
     failures = []
     for name, floor in floors.items():
-        if name not in measured:
+        if name not in GROUPS:
             failures.append(f"{name}: unknown coverage group")
+        elif name not in measured:
+            failures.append(f"{name}: no files in the report (package missing)")
         elif measured[name] < floor:
             failures.append(
                 f"{name}: branch coverage {measured[name]:.2f}% is below the floor {floor:.2f}%"

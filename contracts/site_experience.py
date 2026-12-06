@@ -72,7 +72,7 @@ CONDITIONS: list[dict[str, object]] = [
 class SiteExperience(BaseModel):
     """A bounded core still requires a product-owned route/target/region profile."""
 
-    model_config = ConfigDict(extra="forbid", strict=True, json_schema_extra={"allOf": CONDITIONS})
+    model_config = ConfigDict(extra="forbid", strict=True, json_schema_extra={"allOf": CONDITIONS})  # type: ignore[dict-item]
     schema_version: Literal[1]
     project: Literal["portfolio", "pequeverso"]
     source: Literal["site"]
@@ -136,7 +136,7 @@ def portfolio_conditions() -> list[dict[str, object]]:
 class PortfolioExperience(SiteExperience):
     """Offline Portfolio profile for the two existing region-aware interaction events."""
 
-    model_config = ConfigDict(json_schema_extra={"allOf": portfolio_conditions()})
+    model_config = ConfigDict(json_schema_extra={"allOf": portfolio_conditions()})  # type: ignore[dict-item]
     project: Literal["portfolio"]
     event_name: Literal["public_click", "section_view"]
     route: PortfolioRoute

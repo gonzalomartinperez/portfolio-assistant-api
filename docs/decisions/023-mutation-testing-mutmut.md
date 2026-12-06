@@ -88,7 +88,7 @@ This is an environment workaround, not a dependency change. Mutmut warns that
 
 ## Consequences
 
-- PR mutation runs only changed scoped Python files (30 minutes); weekly/manual
+- PR mutation runs only changed scoped Python files (60 minutes); weekly/manual
   runs cover the full configured scope (90 minutes). Both use fixture mode,
   two workers and SHA-pinned actions copied from existing CI.
 - The stdlib gate groups individual outcomes from `results --all true`. The JSON
