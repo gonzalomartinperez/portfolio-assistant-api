@@ -100,7 +100,28 @@ forbidden_modules = [
     "subprocess",
     "uvicorn",
 ]
-allow_indirect_imports = true
+# Indirect chains count too (no allow_indirect_imports): an inner layer may not reach these
+# packages through any intermediate module either (ADR 010).
+
+[[tool.importlinter.contracts]]
+name = "Only bootstrap and main import adapters"
+type = "forbidden"
+source_modules = [
+    "portfolio_assistant.domain",
+    "portfolio_assistant.application",
+    "portfolio_assistant.ai",
+    "portfolio_assistant.presentation",
+]
+forbidden_modules = ["portfolio_assistant.adapters"]
+
+[[tool.importlinter.contracts]]
+name = "Presentation, ai and adapters are independent"
+type = "independence"
+modules = [
+    "portfolio_assistant.presentation",
+    "portfolio_assistant.ai",
+    "portfolio_assistant.adapters",
+]
 
 [[tool.importlinter.contracts]]
 name = "Application siblings are acyclic"
