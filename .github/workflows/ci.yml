@@ -521,6 +521,10 @@ jobs:
       run: uv run python -m scripts.proxy_smoke --image portfolio-assistant-api:ci > artifacts/proxy-smoke.json
       env:
         FRONTEND_IMAGE: ${{ inputs.frontend_image }}
+    - name: Run the black-box journeys against the built API image
+      run: uv run pytest -q -p no:cacheprovider -m container_e2e tests/e2e/test_container_journey.py
+      env:
+        E2E_IMAGE: portfolio-assistant-api:ci
     # Release candidate (M6-6, OD-64 MV-R): the same targets exported as OCI archives with an SPDX SBOM
     # and SLSA provenance, never pushed to a registry (DR-13). The verifier binds each archive to the
     # digest BuildKit reported and to this commit. Only the identity (digests, SBOM and provenance

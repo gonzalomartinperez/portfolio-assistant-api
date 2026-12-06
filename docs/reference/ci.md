@@ -74,6 +74,7 @@ Test modules are grouped by purpose. Run individual lanes with these commands:
 | Architecture | `tests/architecture/` | `uv run pytest -q tests/architecture` |
 | Contract | `tests/contract/` | `uv run pytest -q tests/contract` |
 | End to end | `tests/e2e/` (marker `e2e`; one visitor journey over the composed API with fakes) | `uv run pytest -q tests/e2e` |
+| Container end to end | `tests/e2e/test_container_journey.py` (marker `container_e2e`; 12 black-box cases against the built image with the fixture provider and the job's PostgreSQL and Neo4j) | container job, `E2E_IMAGE=portfolio-assistant-api:ci uv run pytest -q -m container_e2e tests/e2e/test_container_journey.py`; skipped without `E2E_IMAGE` (or `E2E_BASE_URL` for a running API) |
 | Evals | `tests/evals/` | `uv run pytest -q tests/evals` |
 | Tooling | `tests/tooling/` | `uv run pytest -q tests/tooling` |
 | Harness | `tests/harness/` | `uv run pytest -q tests/harness` |

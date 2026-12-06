@@ -225,6 +225,7 @@ markers = [
     "integration: requires isolated PostgreSQL/pgvector and Neo4j",
     "contract: public API contract, schema and SSE conformance (offline)",
     "e2e: one visitor journey through the whole composed API over fakes (offline)",
+    "container_e2e: black-box journeys against the built API image (needs E2E_IMAGE, PostgreSQL and Neo4j)",
     "property: Hypothesis property-based tests (profiles ci and nightly)",
 ]
 
