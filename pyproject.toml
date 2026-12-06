@@ -305,6 +305,7 @@ tests_dir = [
     "tests/unit/test_web_search_branches.py",
     "tests/unit/test_workflow.py",
     "tests/unit/test_citation_mapping.py",
+    "tests/unit/test_application_mutation_pins.py",
     "tests/unit/test_content_root_compatibility.py",
     "tests/unit/test_conversation_context.py",
     "tests/unit/test_presentation_context.py",
