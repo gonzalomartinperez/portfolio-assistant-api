@@ -31,20 +31,21 @@ latency, so that objective is re-baselined from the first live week (MV) and onl
 
 ## When the budget burns
 
-1. Fast burn (2% of the monthly budget in one hour) pages the owner; slow burn (10% in three days) opens an
-   issue. vps-ops owns scraping, routing and paging (MV-2); the rules themselves ship in `deploy/prometheus/alerts.yml` (see below).
+1. The shipped rules are 30-day window threshold alerts (see below): spend at the cap pages the owner, the other
+   alerts open tickets. Fast and slow burn-rate alerts (2% of the budget in one hour, 10% in three days) are future
+   work for vps-ops (MV-2), which owns scraping, routing and paging.
 2. While a budget is exhausted, only reliability fixes merge to `develop`; feature work waits.
 3. Every page gets a short post-incident note in `docs/evidence/`.
 
 ## Alert rules as code
 
 `deploy/prometheus/alerts.yml` defines six alerts on the metrics `/internal/ops/v1/metrics` exposes: answer failure
-ratio above 1% (needs 50 runs), first fragment p95 above 1.5 s, spend at 90% and 100% of the monthly budget,
-dropped observations, and absent metrics. `deploy/prometheus/alerts.test.yml` holds the `promtool test rules`
+ratio above 1% and first fragment p95 above 1.5 s (both need 200 runs in the window, and raise tickets), spend at 90% and 100% of the monthly budget,
+observations dropped in the last hour, and absent metrics. `deploy/prometheus/alerts.test.yml` holds the `promtool test rules`
 cases. CI (static job) downloads promtool v3.5.0 pinned by SHA-256 and runs `promtool check rules` and
 `promtool test rules`; `tests/tooling/test_alert_rules.py` fails when a rule references a metric the endpoint
 does not expose, an alert lacks a unit test, or a runbook link breaks. The gauges are 30-day windows, so `for`
-debounces scrapes only; thresholds and severities (`page`, `ticket`) are proposals until vps-ops wires routing.
+debounces scrapes only; only spend at the cap pages; thresholds and severities are proposals until vps-ops wires routing.
 This repository ships no Alertmanager or scrape configuration.
 
 ## Correlation

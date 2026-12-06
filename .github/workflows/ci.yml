@@ -146,7 +146,7 @@ jobs:
       run: |
         mkdir -p /tmp/promtool-download /tmp/promtool-bin
         # Source: https://github.com/prometheus/prometheus/releases/download/v3.5.0/sha256sums.txt
-        curl --fail --silent --show-error --location \
+        curl --fail --silent --show-error --location --retry 3 --max-time 120 \
           https://github.com/prometheus/prometheus/releases/download/v3.5.0/prometheus-3.5.0.linux-amd64.tar.gz \
           --output /tmp/promtool-download/prometheus.tar.gz
         echo 'e811827af26d822afb09a4f28314f61b618b12cff5369835a67f674d8b46f39a  /tmp/promtool-download/prometheus.tar.gz' | sha256sum --check

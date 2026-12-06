@@ -1,26 +1,31 @@
 # Prometheus alert rules for the metrics this API exposes at /internal/ops/v1/metrics.
 # This repository only ships the rules; vps-ops owns scraping, routing and paging (SLOs: docs/reference/slos.md).
-# Every metric below is a gauge over the rolling 30-day window, so `for` clauses debounce scrapes, not incidents.
+# Every metric is a gauge over the rolling 30-day window, so these are threshold alerts on the window, not
+# burn-rate alerts (burn-rate alerting is future work, see the SLO document). Window ratios and percentiles move
+# slowly and stay firing for weeks, so they raise tickets; only spend at the cap pages. Real scrapes add `job`
+# and `instance` labels, so ratios aggregate with sum() and join the sample floor with `on()`.
 groups:
   - name: portfolio-assistant-api
     rules:
       - alert: AssistantAnswerFailureRatioHigh
-        # SLO: at most 1% of runs end in run.failed. Needs 50 runs so a quiet window cannot page.
+        # SLO: at most 1% of runs end in run.failed. The floor of 200 runs keeps a quiet window from alerting.
         expr: |
-          assistant_executions_window{outcome="failed"} / ignoring(outcome) group_left sum(assistant_executions_window) > 0.01
-          and on() sum(assistant_executions_window) >= 50
+          sum(assistant_executions_window{outcome="failed"}) / sum(assistant_executions_window) > 0.01
+          and on() sum(assistant_executions_window) >= 200
         for: 15m
         labels:
-          severity: page
+          severity: ticket
         annotations:
           summary: More than 1% of assistant runs failed in the 30-day window.
           runbook: docs/reference/slos.md#when-the-budget-burns
       - alert: AssistantFirstChunkLatencyHigh
-        # SLO: p95 time to the first answer fragment is at most 1.5 s.
-        expr: assistant_first_chunk_p95_seconds > 1.5
+        # SLO: p95 time to the first answer fragment is at most 1.5 s; same 200-run sample floor.
+        expr: |
+          assistant_first_chunk_p95_seconds > 1.5
+          and on() sum(assistant_executions_window) >= 200
         for: 15m
         labels:
-          severity: page
+          severity: ticket
         annotations:
           summary: First answer fragment p95 is above the 1.5 s objective.
           runbook: docs/reference/slos.md#objectives
@@ -42,12 +47,13 @@ groups:
           summary: Estimated spend reached the monthly budget; new answers are refused.
           runbook: docs/reference/slos.md#objectives
       - alert: AssistantObservationsDropped
-        expr: assistant_operational_observations_dropped > 0
-        for: 10m
+        # The gauge counts drops since the process started; increase() handles restarts and stops firing after the hour.
+        expr: increase(assistant_operational_observations_dropped[1h]) > 0
+        for: 5m
         labels:
           severity: ticket
         annotations:
-          summary: Operational observations were dropped; the 30-day window gauges may under-count.
+          summary: Operational observations were dropped in the last hour; the 30-day window gauges may under-count.
           runbook: docs/reference/slos.md#what-counts
       - alert: AssistantMetricsAbsent
         expr: absent(assistant_usage_budget_usd)

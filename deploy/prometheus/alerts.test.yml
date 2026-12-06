@@ -1,16 +1,18 @@
 # promtool unit tests for alerts.yml: `promtool test rules deploy/prometheus/alerts.test.yml`
+# Input series carry the `job` and `instance` labels a real scrape adds, so the tests resemble production.
 rule_files:
   - alerts.yml
 evaluation_interval: 1m
 tests:
   - interval: 1m
+    # 20 failures in 1000 runs (2%) fires once `for` has elapsed.
     input_series:
-      - series: 'assistant_executions_window{outcome="completed"}'
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="completed"}'
         values: "980+0x40"
-      - series: 'assistant_executions_window{outcome="cancelled"}'
-        values: "0+0x40"
-      - series: 'assistant_executions_window{outcome="failed"}'
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="failed"}'
         values: "20+0x40"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="cancelled"}'
+        values: "0+0x40"
     alert_rule_test:
       - eval_time: 10m
         alertname: AssistantAnswerFailureRatioHigh
@@ -19,27 +21,64 @@ tests:
         alertname: AssistantAnswerFailureRatioHigh
         exp_alerts:
           - exp_labels:
-              severity: page
-              outcome: failed
+              severity: ticket
             exp_annotations:
               summary: More than 1% of assistant runs failed in the 30-day window.
               runbook: docs/reference/slos.md#when-the-budget-burns
   - interval: 1m
-    # 1 failure in 100 runs is exactly the 1% objective, and a 10-run window is too small to judge.
+    # Floor: 199 runs (194 completed, 5 failed) is below 200, so even 2.5% failures do not alert.
     input_series:
-      - series: 'assistant_executions_window{outcome="completed"}'
-        values: "99+0x40"
-      - series: 'assistant_executions_window{outcome="failed"}'
-        values: "1+0x40"
-      - series: 'assistant_executions_window{outcome="cancelled"}'
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="completed"}'
+        values: "194+0x40"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="failed"}'
+        values: "5+0x40"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="cancelled"}'
         values: "0+0x40"
     alert_rule_test:
       - eval_time: 30m
         alertname: AssistantAnswerFailureRatioHigh
         exp_alerts: []
   - interval: 1m
+    # Floor: exactly 200 runs at 5% fires.
     input_series:
-      - series: "assistant_first_chunk_p95_seconds"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="completed"}'
+        values: "190+0x40"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="failed"}'
+        values: "10+0x40"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="cancelled"}'
+        values: "0+0x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: AssistantAnswerFailureRatioHigh
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+            exp_annotations:
+              summary: More than 1% of assistant runs failed in the 30-day window.
+              runbook: docs/reference/slos.md#when-the-budget-burns
+  - interval: 1m
+    # Exactly 1% of 1000 runs is within the objective.
+    input_series:
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="completed"}'
+        values: "990+0x40"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="failed"}'
+        values: "10+0x40"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="cancelled"}'
+        values: "0+0x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: AssistantAnswerFailureRatioHigh
+        exp_alerts: []
+  - interval: 1m
+    # p95 above 1.5 s with enough runs fires after `for`.
+    input_series:
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="completed"}'
+        values: "300+0x40"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="failed"}'
+        values: "0+0x40"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="cancelled"}'
+        values: "0+0x40"
+      - series: 'assistant_first_chunk_p95_seconds{job="assistant",instance="api:8000"}'
         values: "0.4+0x5 2.1+0x40"
     alert_rule_test:
       - eval_time: 10m
@@ -49,23 +88,42 @@ tests:
         alertname: AssistantFirstChunkLatencyHigh
         exp_alerts:
           - exp_labels:
-              severity: page
+              instance: "api:8000"
+              job: assistant
+              severity: ticket
             exp_annotations:
               summary: First answer fragment p95 is above the 1.5 s objective.
               runbook: docs/reference/slos.md#objectives
   - interval: 1m
+    # Floor: 40 runs is too few to judge a percentile.
     input_series:
-      - series: "assistant_usage_settled_usd"
-        values: "80+0x20 80+0x20"
-      - series: "assistant_usage_reserved_usd"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="completed"}'
+        values: "40+0x40"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="failed"}'
+        values: "0+0x40"
+      - series: 'assistant_executions_window{job="assistant",instance="api:8000",outcome="cancelled"}'
+        values: "0+0x40"
+      - series: 'assistant_first_chunk_p95_seconds{job="assistant",instance="api:8000"}'
+        values: "2.1+0x45"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: AssistantFirstChunkLatencyHigh
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'assistant_usage_settled_usd{job="assistant",instance="api:8000"}'
+        values: "80+0x40"
+      - series: 'assistant_usage_reserved_usd{job="assistant",instance="api:8000"}'
         values: "11+0x20 21+0x20"
-      - series: "assistant_usage_budget_usd"
+      - series: 'assistant_usage_budget_usd{job="assistant",instance="api:8000"}'
         values: "100+0x40"
     alert_rule_test:
       - eval_time: 10m
         alertname: AssistantSpendNearMonthlyCap
         exp_alerts:
           - exp_labels:
+              instance: "api:8000"
+              job: assistant
               severity: ticket
             exp_annotations:
               summary: Estimated spend reached 90% of the monthly budget.
@@ -77,30 +135,42 @@ tests:
         alertname: AssistantSpendCapReached
         exp_alerts:
           - exp_labels:
+              instance: "api:8000"
+              job: assistant
               severity: page
             exp_annotations:
               summary: Estimated spend reached the monthly budget; new answers are refused.
               runbook: docs/reference/slos.md#objectives
   - interval: 1m
     input_series:
-      - series: "assistant_operational_observations_dropped"
+      - series: 'assistant_operational_observations_dropped{job="assistant",instance="api:8000"}'
         values: "0+0x5 3+0x30"
-      - series: "assistant_usage_budget_usd"
+      - series: 'assistant_usage_budget_usd{job="assistant",instance="api:8000"}'
         values: "100+0x35"
     alert_rule_test:
-      - eval_time: 10m
-        alertname: AssistantObservationsDropped
-        exp_alerts: []
       - eval_time: 20m
         alertname: AssistantObservationsDropped
         exp_alerts:
           - exp_labels:
+              instance: "api:8000"
+              job: assistant
               severity: ticket
             exp_annotations:
-              summary: Operational observations were dropped; the 30-day window gauges may under-count.
+              summary: Operational observations were dropped in the last hour; the 30-day window gauges may under-count.
               runbook: docs/reference/slos.md#what-counts
       - eval_time: 30m
         alertname: AssistantMetricsAbsent
+        exp_alerts: []
+  - interval: 1m
+    # No drops: no alert.
+    input_series:
+      - series: 'assistant_operational_observations_dropped{job="assistant",instance="api:8000"}'
+        values: "0+0x40"
+      - series: 'assistant_usage_budget_usd{job="assistant",instance="api:8000"}'
+        values: "100+0x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: AssistantObservationsDropped
         exp_alerts: []
   - interval: 1m
     # No series at all: the scrape is down.
