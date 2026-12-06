@@ -58,7 +58,8 @@ in-stream `run.failed` codes are out of scope for problem documents.
 - Good: framework 404 and 405 and malformed bodies are now documented problem documents, which removes
   the Schemathesis malformed-body exception.
 - Bad: two media types per error response in OpenAPI until the contract phase drops `application/json`
-  (a later, labelled major change), and one stale 422 schema on the analytics route.
+  (a later, labelled major change). The earlier stale 422 schema on the analytics route is gone: every 422
+  documents `ErrorBody` (see the paragraph on `document_validation_errors` above).
 - Neutral: adding a code means one enum member and one catalog entry; tests fail otherwise.
 
 ## Confirmation

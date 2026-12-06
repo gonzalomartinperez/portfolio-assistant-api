@@ -6,6 +6,7 @@ added. Codes form a closed vocabulary: anything outside the catalog is reported 
 no framework or provider text can reach a response body.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
@@ -391,9 +392,63 @@ def headers(code: ErrorCode) -> dict[str, str]:
     return {"Retry-After": str(after)} if after is not None else {}
 
 
+LEGACY_MEDIA_TYPE = "application/json"
+
+
+_WEIGHT = re.compile(r"0(\.[0-9]{0,3})?|1(\.0{0,3})?")  # RFC 9110 qvalue; rejects +, e, > 3 digits
+
+
+def _accept_ranges(accept: str) -> list[tuple[str, str, float]]:
+    """Parse an `Accept` header into `(type, subtype, q)`; malformed ranges are ignored."""
+    ranges: list[tuple[str, str, float]] = []
+    for item in accept.split(","):
+        head, *params = (part.strip() for part in item.split(";"))
+        main, slash, sub = head.lower().partition("/")
+        if not slash or not main or not sub or "/" in sub:
+            continue
+        weight = 1.0
+        for param in params:
+            name, _, value = param.partition("=")
+            if name.strip().lower() == "q":
+                value = value.strip()
+                weight = float(value) if _WEIGHT.fullmatch(value) else -1.0
+                break
+        if 0.0 <= weight <= 1.0:  # NaN and out-of-range weights fail this test
+            ranges.append((main, sub, weight))
+    return ranges
+
+
+def _quality(ranges: list[tuple[str, str, float]], media: str) -> tuple[float, int]:
+    """Weight and specificity (2 exact, 1 `type/*`, 0 `*/*`) of the best-matching range."""
+    main, _, sub = media.partition("/")
+    best, specificity = 0.0, -1
+    for range_main, range_sub, weight in ranges:
+        if range_main == main and range_sub == sub:
+            level = 2
+        elif range_main == main and range_sub == "*":
+            level = 1
+        elif range_main == "*" and range_sub == "*":
+            level = 0
+        else:
+            continue
+        if level > specificity:
+            best, specificity = weight, level
+    return best, specificity
+
+
 def media_type(accept: str) -> str:
-    """`application/problem+json` when the client asks for it; v1 clients keep `application/json`."""
-    return PROBLEM_MEDIA_TYPE if PROBLEM_MEDIA_TYPE in accept.lower() else "application/json"
+    """Negotiate `application/problem+json` against the v1 `application/json` (RFC 9110).
+
+    The problem type wins only when the client weights it above `application/json`, or equally
+    when it names it explicitly; wildcards, a missing or malformed header and `q=0` keep the v1
+    `application/json` default, so v1 clients are unaffected.
+    """
+    ranges = _accept_ranges(accept)
+    problem, problem_level = _quality(ranges, PROBLEM_MEDIA_TYPE)
+    legacy, _ = _quality(ranges, LEGACY_MEDIA_TYPE)
+    if problem > legacy or (problem > 0 and problem == legacy and problem_level == 2):
+        return PROBLEM_MEDIA_TYPE
+    return LEGACY_MEDIA_TYPE
 
 
 def response(code: str, status: int, request_id: str, accept: str = "") -> JSONResponse:
