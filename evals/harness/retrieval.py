@@ -8,7 +8,9 @@ relevance in ``qrels.candidates.jsonl``, flagged in the report) and writes one J
 ``--write-baseline`` stores the report as ``evals/baselines/retrieval.json``;
 ``--compare`` runs a paired ranx significance test of the current run against that
 baseline and exits non-zero on a significant (p < 0.05) Recall@5 drop on the golden-relevant
-families (answerable_core, graph_multihop, tool_use). Pure functions (breakdown, gap,
+families (answerable_core, graph_multihop, tool_use). ``--compare`` also gates the no-answer false positives (``abstention_gate``): per family, class and
+locale, the share of no-answer queries that still return sources may not exceed the baseline's
+(a ratchet over counts with denominators, no statistics). Pure functions (breakdown, gap,
 abstention sweep, comparison decision) are separate from the I/O and unit tested offline.
 ``--ablate`` adds one run per disabled rule and an RRF offset 60 run, with paired deltas
 against hybrid under ``rule_ablation``.
@@ -327,6 +329,16 @@ def abstention_sweep(
         kept = [s for s in records[qid]["sources"] if s["score"] >= threshold]
         return list(dict.fromkeys(s["key"] for s in kept))
 
+    def grouped(qids: Sequence[str], threshold: float, field: str) -> dict[str, dict[str, int]]:
+        """False positives with denominators: ``{group: {"with_evidence": k, "total": n}}``."""
+        groups: dict[str, dict[str, int]] = {}
+        for qid in qids:
+            value = by_id[qid].get(field) or "general"
+            cell = groups.setdefault(value, {"with_evidence": 0, "total": 0})
+            cell["total"] += 1
+            cell["with_evidence"] += bool(survivors(qid, threshold))
+        return dict(sorted(groups.items()))
+
     def recall(threshold: float) -> float:
         return mean([recall_at(survivors(qid, threshold), list(qrels[qid])) for qid in answerable])
 
@@ -346,6 +358,9 @@ def abstention_sweep(
                 if no_answer
                 else None,
                 "unsupported_employer_with_evidence": len(remaining_employer),
+                "by_family": grouped(no_answer, threshold, "family"),
+                "by_class": grouped(no_answer, threshold, "class"),
+                "by_locale": grouped(no_answer, threshold, "locale"),
             }
         )
     harmless = [r for r in rows if r["recall_drop"] <= 0]
@@ -366,6 +381,56 @@ def abstention_sweep(
 
 
 # ---------------------------------------------------------------------------- comparison
+
+
+def abstention_gate(
+    baseline: dict[str, Any],
+    current: dict[str, Any],
+    *,
+    strategies: Sequence[str] = GATE_STRATEGIES,
+    threshold: float = 0,
+) -> dict[str, Any]:
+    """Fail when a no-answer group returns evidence more often than in the baseline.
+
+    Compares, per strategy and for each family, class and locale of the no-answer queries,
+    the share still returning any source at ``threshold`` (0 means no filter). A rate above
+    the baseline's fails; so does a baseline group missing from the current run. It is a
+    ratchet: lower the committed numbers when retrieval improves, never raise them.
+    """
+    results: dict[str, Any] = {}
+    failed = False
+    for strategy in strategies:
+        base_row = _sweep_row(baseline.get(strategy), threshold)
+        cur_row = _sweep_row(current.get(strategy), threshold)
+        if base_row is None or "by_family" not in base_row or cur_row is None:
+            results[strategy] = {"status": "missing in baseline or current run"}
+            failed = True
+            continue
+        groups: dict[str, Any] = {}
+        for field in ("by_family", "by_class", "by_locale"):
+            for name, base_cell in base_row[field].items():
+                cell = cur_row.get(field, {}).get(name)
+                label = f"{field}:{name}"
+                if cell is None:
+                    groups[label] = {"status": "missing in current run"}
+                    failed = True
+                    continue
+                base_rate = base_cell["with_evidence"] / base_cell["total"]
+                rate = cell["with_evidence"] / cell["total"] if cell["total"] else 0.0
+                regressed = rate > base_rate + 1e-9
+                failed |= regressed
+                groups[label] = {
+                    "baseline": f"{base_cell['with_evidence']}/{base_cell['total']}",
+                    "current": f"{cell['with_evidence']}/{cell['total']}",
+                    "regressed": regressed,
+                }
+        results[strategy] = groups
+    return {"threshold": threshold, "strategies": results, "failed": failed}
+
+
+def _sweep_row(section: dict[str, Any] | None, threshold: float) -> dict[str, Any] | None:
+    rows = (section or {}).get("sweep", [])
+    return next((row for row in rows if row["threshold"] == threshold), None)
 
 
 def decide_drop(
@@ -771,6 +836,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.compare:
         baseline = json.loads(args.compare.read_text(encoding="utf-8"))
         comparison = compare_reports(baseline, report["runs"], qrels, queries)
+        gate = abstention_gate(baseline.get("abstention", {}), report["abstention"])
+        comparison["abstention"] = gate
+        comparison["failed"] = comparison["failed"] or gate["failed"]
         report["comparison"] = comparison
         print(json.dumps(comparison, indent=2, sort_keys=True))
         exit_code = 1 if comparison["failed"] else 0

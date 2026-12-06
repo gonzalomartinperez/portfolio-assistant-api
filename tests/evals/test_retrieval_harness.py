@@ -7,6 +7,7 @@ import pytest
 
 from evals.harness import retrieval as harness
 from evals.harness.retrieval import (
+    abstention_gate,
     abstention_sweep,
     assemble_report,
     breakdown,
@@ -452,3 +453,73 @@ def test_derivation_is_deterministic():
     assert (
         dumps(builder.candidates) == (ROOT / "evals/retrieval/qrels.candidates.jsonl").read_text()
     )
+
+
+def _no_answer_fixture():
+    queries = [
+        query("a1"),
+        query("n1", kind="no-answer", family="abstain", expects_evidence=False, locale="en"),
+        query(
+            "n2",
+            kind="no-answer",
+            family="abstain",
+            expects_evidence=False,
+            locale="es",
+            **{"class": "personal"},
+        ),
+        query("n3", kind="no-answer", family="abstain", expects_evidence=False, locale="es"),
+    ]
+    qrels = {"a1": {"en/projects": 2}}
+    records = {
+        "a1": record("en/projects", score=12.0),
+        "n1": record("en/profile", score=2.0),
+        "n2": {"sources": [], "commit_sha": None},
+        "n3": record("es/profile", score=2.0),
+    }
+    return queries, qrels, records
+
+
+def test_abstention_sweep_reports_false_positives_with_denominators():
+    queries, qrels, records = _no_answer_fixture()
+    row = abstention_sweep(records, queries, qrels, thresholds=(0,))["sweep"][0]
+    assert row["by_family"] == {"abstain": {"with_evidence": 2, "total": 3}}
+    assert row["by_class"] == {
+        "general": {"with_evidence": 2, "total": 2},
+        "personal": {"with_evidence": 0, "total": 1},
+    }
+    assert row["by_locale"]["es"] == {"with_evidence": 1, "total": 2}
+
+
+def test_abstention_gate_fails_when_a_group_returns_more_evidence():
+    queries, qrels, records = _no_answer_fixture()
+    base = {"hybrid": abstention_sweep(records, queries, qrels, thresholds=(0,))}
+    assert not abstention_gate(base, base)["failed"]
+    worse = dict(records)
+    worse["n2"] = record("es/profile", score=2.0)
+    current = {"hybrid": abstention_sweep(worse, queries, qrels, thresholds=(0,))}
+    result = abstention_gate(base, current)
+    assert result["failed"]
+    assert result["strategies"]["hybrid"]["by_class:personal"]["regressed"]
+    better = dict(records)
+    better["n1"] = {"sources": [], "commit_sha": None}
+    improved = {"hybrid": abstention_sweep(better, queries, qrels, thresholds=(0,))}
+    assert not abstention_gate(base, improved)["failed"]
+
+
+def test_abstention_gate_fails_closed_on_missing_sections():
+    queries, qrels, records = _no_answer_fixture()
+    base = {"hybrid": abstention_sweep(records, queries, qrels, thresholds=(0,))}
+    assert abstention_gate(base, {})["failed"]
+    assert abstention_gate({}, base)["failed"]
+    stripped = {"hybrid": {"sweep": [{"threshold": 0, "no_answer_with_evidence": 1}]}}
+    assert abstention_gate(stripped, base)["failed"]
+
+
+def test_committed_baseline_carries_the_false_positive_breakdown():
+    from evals.harness.retrieval import BASELINE
+
+    committed = json.loads(BASELINE.read_text())["abstention"]
+    row = committed["hybrid"]["sweep"][0]
+    assert row["by_family"]["abstain"] == {"with_evidence": 10, "total": 21}
+    assert sum(c["total"] for c in row["by_class"].values()) == 21
+    assert not abstention_gate(committed, committed)["failed"]
