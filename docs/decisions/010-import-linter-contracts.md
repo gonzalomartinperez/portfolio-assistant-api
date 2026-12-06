@@ -31,11 +31,14 @@ access to Python syntax. The quality gate needs a separate check for unused code
 
 This decision amends the enforcement mechanism in [ADR 001](001-dependency-direction.md).
 Import Linter 2.17 checks `portfolio_assistant` with external packages included and no ignored imports.
+No contract sets `allow_indirect_imports`: indirect import chains count as violations (amended 2026-12-06; the earlier setting was unjustified, because removing it broke no contract).
 
 | Contract | Enforcement |
 |---|---|
 | Application layer direction | `layers` uses `portfolio_assistant` as the container, with bootstrap above the independent presentation, adapters and AI siblings, then application and domain. `portfolio_assistant.ai` may not import `portfolio_assistant.adapters`. The ASGI module and four module dispatchers form an independent top tier. Each can import the six layers. The AST guard rejects imports of the separate compatibility namespace described in [ADR028](028-src-layout-package-rename.md). |
 | Inner layers avoid third-party and platform I/O imports | `forbidden` rejects direct imports by domain or application of the declared third-party packages and the top-level platform modules `os`, `socket`, `subprocess`, `sqlite3` and `http`. |
+| Only bootstrap and main import adapters | `forbidden` rejects any import of `portfolio_assistant.adapters` by domain, application, ai or presentation, including indirect chains through other modules. |
+| Presentation, ai and adapters are independent | `independence` rejects direct and indirect imports among the three middle-tier packages, which the `layers` contract also lists as siblings. |
 | Application siblings are acyclic | `acyclic_siblings` checks for dependency cycles among siblings below `portfolio_assistant`. |
 
 `scripts/check_architecture.py` enforces the full standard-library-only rule using
