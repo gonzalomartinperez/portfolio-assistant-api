@@ -29,7 +29,7 @@ jobs:
   scorecard:
     name: Scorecard and ratchets
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read
@@ -58,15 +58,28 @@ jobs:
         run: uv run python -m scripts.flake_report --repo "$REPOSITORY" --out artifacts/flaky.json
       - name: Run the offline test suite
         run: uv run pytest -q -m 'not integration' --junitxml=artifacts/unit.xml
+      - name: Fetch coverage, integration, image-size and mutation artifacts bound to this commit
+        if: always()
+        # Each input comes from the CI run of exactly this commit (waited for up to 25 minutes) or the
+        # latest weekly mutation run; a missing artifact leaves its metric unmeasured.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REVISION: ${{ github.sha }}
+        run: uv run python -m scripts.ci_receipts --repo "$REPOSITORY" --sha "$REVISION" --out artifacts --wait-minutes 25
       - name: Collect the scorecard
         if: always()
-        run: uv run python -m scorecard collect --artifacts artifacts --out artifacts/scorecard.json
+        env:
+          REVISION: ${{ github.sha }}
+        run: uv run python -m scorecard collect --artifacts artifacts --out artifacts/scorecard.json --sha "$REVISION"
       - name: Retain the scorecard (numbers only)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: scorecard
-          path: artifacts/scorecard.json
+          path: |
+            artifacts/scorecard.json
+            artifacts/receipts.json
           retention-days: 30
           if-no-files-found: error
       - name: Fail on ratchet regression

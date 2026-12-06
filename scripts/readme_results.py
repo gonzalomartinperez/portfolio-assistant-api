@@ -45,6 +45,13 @@ def measured(scorecard: dict, key: str) -> int | float | None:
     return entry.get("value")
 
 
+def bound(scorecard: dict, key: str, label: str) -> str:
+    """` (label `sha`)` when the metric came from a CI artifact bound to a commit, else empty."""
+    entry = scorecard.get("metrics", {}).get(key, {})
+    sha = entry.get("sha") if isinstance(entry, dict) else None
+    return f" ({label} `{str(sha)[:7]}`)" if sha else ""
+
+
 def count(value: float) -> str:
     """Format a number with thousands separators."""
     return f"{int(value):,}"
@@ -61,13 +68,42 @@ def tests_result(scorecard: dict) -> str | None:
     return result if skipped is None else f"{result}, {count(skipped)} skipped"
 
 
+def coverage_result(scorecard: dict) -> str | None:
+    """Branch and line coverage of the combined CI report, with the commit it measured."""
+    branch = measured(scorecard, "coverage.branch_rate")
+    line = measured(scorecard, "coverage.line_rate")
+    if branch is None:
+        return None
+    result = f"{branch:.1%} branch" + ("" if line is None else f", {line:.1%} line")
+    return result + bound(scorecard, "coverage.branch_rate", "CI")
+
+
+def integration_result(scorecard: dict) -> str | None:
+    """Real-service integration test totals, with the commit they ran on."""
+    total = measured(scorecard, "tests.integration.total")
+    failures = measured(scorecard, "tests.integration.failures")
+    if total is None or failures is None:
+        return None
+    result = f"{count(total)} tests, {count(failures)} failed"
+    return result + bound(scorecard, "tests.integration.total", "CI")
+
+
+def mutation_result(scorecard: dict) -> str | None:
+    """Share of mutants killed by the last weekly campaign, with the commit it mutated."""
+    score = measured(scorecard, "mutation.score")
+    if score is None:
+        return None
+    return f"{score:g}% killed" + bound(scorecard, "mutation.score", "weekly run")
+
+
 def image_result(scorecard: dict) -> str | None:
     """Summarize image sizes in MiB, or None when unmeasured."""
     api = measured(scorecard, "image.api_bytes")
     worker = measured(scorecard, "image.worker_bytes")
     if api is None or worker is None:
         return None
-    return f"API {api / MIB:.0f} MiB, worker {worker / MIB:.0f} MiB"
+    result = f"API {api / MIB:.0f} MiB, worker {worker / MIB:.0f} MiB"
+    return result + bound(scorecard, "image.api_bytes", "CI")
 
 
 def metric_rows(scorecard: dict) -> list[tuple[str, str | None, str]]:
@@ -95,13 +131,13 @@ def metric_rows(scorecard: dict) -> list[tuple[str, str | None, str]]:
         ),
         ("Offline tests", tests_result(scorecard), "tests.unit.total"),
         (
-            "Branch coverage (offline lane)",
-            fmt("coverage.branch_rate", "{:.1%}"),
+            "Coverage (offline and integration lanes combined)",
+            coverage_result(scorecard),
             "coverage.branch_rate",
         ),
         (
             "Integration tests",
-            fmt("tests.integration.total", "{:g} tests"),
+            integration_result(scorecard),
             "tests.integration.total",
         ),
         (
@@ -109,7 +145,7 @@ def metric_rows(scorecard: dict) -> list[tuple[str, str | None, str]]:
             fmt("eval.golden_pass_rate", "{:.1%}"),
             "eval.golden_pass_rate",
         ),
-        ("Mutation score", fmt("mutation.score", "{:g}%"), "mutation.score"),
+        ("Mutation score (weekly run)", mutation_result(scorecard), "mutation.score"),
         ("Image size", image_result(scorecard), "image.api_bytes"),
     ]
 
