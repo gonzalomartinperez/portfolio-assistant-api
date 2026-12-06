@@ -3,23 +3,23 @@
   "metrics": {
     "coverage.line_rate": {
       "direction": "higher",
-      "value": 0.8873,
-      "source": "not measurable yet: pytest-cov and coverage.xml are not wired (audit baseline 0.776)"
+      "value": 0.955,
+      "source": "CI artifact coverage-combined (offline and integration lanes) on develop 53cfeb0 measured line 0.9643; ratchet leaves about one point of margin; only moves up"
     },
     "coverage.branch_rate": {
       "direction": "higher",
-      "value": 0.8422,
-      "source": "not measurable yet: no coverage.xml (audit baseline 0.687; floor 0.85)"
+      "value": 0.91,
+      "source": "CI artifact coverage-combined (offline and integration lanes) on develop 53cfeb0 measured branch 0.917; ratchet is the measure truncated to whole points; floor 0.85 (rubrics D3)"
     },
     "mutation.score": {
       "direction": "higher",
       "value": 84.43,
-      "source": "placeholder: mutation testing lands later in M2"
+      "source": "weekly mutation run 46450940047 on 1d4d511: 2707 killed of 3206 mutants = 84.43; scorecard reads it from the mutation-results artifact (tests/mutation-baseline.json owns the per-group floors)"
     },
     "eval.golden_pass_rate": {
       "direction": "higher",
       "value": null,
-      "source": "golden set and cassette replayer land in M2-7"
+      "source": "golden set and cassette replayer land in M2-7; no committed cassettes yet, so unmeasured on purpose"
     }
   }
 }
