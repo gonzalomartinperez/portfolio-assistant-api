@@ -30,10 +30,12 @@ limit, where the limit is the baseline value if one is recorded, else the budget
 | Concurrent streams | 30 (3 times the expected 10) |
 | RSS growth over the 15-minute soak | 20% |
 
-Ratchet rule: the first nightly run on the CI runner sets the baseline only for a metric
-that misses its budget, by a PR that edits `baseline` and links the report artifact. A
-baseline may only be lowered toward the budget, never raised, and is removed once the
-metric meets the budget; raising it needs a new ADR and the owner. A 20-second smoke
+Ratchet rule: `baseline` holds the limit that is enforced instead of the budget. The first
+nightly run on the CI runner sets a baseline for a metric that misses its budget (a relaxation,
+by a PR that edits `baseline` and links the report artifact); a baseline may also be set below
+the budget to tighten the gate, from measured data with headroom. A baseline may only move
+toward the budget when it is above it, and only down when it is below; it is removed once the
+metric meets the budget. Raising a baseline needs a new ADR and the owner. A 20-second smoke
 profile is for local verification and does not check RSS growth.
 
 ## Consequences
@@ -44,11 +46,16 @@ profile is for local verification and does not check RSS growth.
 
 Update (2026-12-06): the load client reports `ttfe` at the first `message.delta`, not the
 first event (`run.started` arrives before any answer text), and each failure is counted once in
-the error-rate denominator. `baseline` is now seeded below the budgets from `reference.json`
-with headroom (ttfe 100 ms, gap 100 ms, error rate 0.1%, RSS growth 12%), so a tenfold TTFE
-regression fails the nightly. The reference was recorded with the first-event definition; the
-first nightly after this change re-measures first-delta values, and a miss is reported, not
-loosened silently (raising a baseline still needs a new ADR and the owner).
+the error-rate denominator. `baseline` is seeded only for the definition-independent metrics,
+below the budgets: error rate 0.1% and RSS growth 12% (reference worst: 0 and 6.8%).
+`ttfe` and `gap` are deliberately not seeded: `reference.json` holds first-event data, and a
+smoke run showed first-delta p95 near 100 ms (about 500 ms at 30 users on the stub app), so a
+tight baseline could turn the nightly red with no way to raise it without an ADR and the owner.
+
+Follow-up (in-repo, owner-free): the first hosted nightly or manual dispatch of
+`load-nightly.yml` after this change produces first-delta numbers. Add a first-delta entry to
+`reference.json` from that artifact, then seed `ttfe_p95_ms` and `gap_p95_ms` baselines at
+about 2 to 3 times the measured p95.
 
 ## Confirmation
 

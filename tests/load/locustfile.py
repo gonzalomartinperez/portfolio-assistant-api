@@ -5,11 +5,15 @@ Locust rows: `ttfe` (time to the first `message.delta`, not the first event), `g
 `setup` (session or conversation creation; only failures are reported).
 """
 
+import sys
 import time
 import uuid
+from pathlib import Path
 
 import httpx
 from locust import User, constant, events, task
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root, whatever the cwd
 
 from tests.load.sse_timing import timing_rows
 

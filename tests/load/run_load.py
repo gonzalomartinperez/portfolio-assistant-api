@@ -3,8 +3,9 @@
     uv run --group load python -m tests.load.run_load --profile smoke
     uv run --group load python -m tests.load.run_load --profile full --report load-report.json
 
-A metric over its budget fails the run unless `baseline` in budgets.json records an accepted
-higher value (ADR 024); baselines may only be tightened.
+A metric fails the run when it exceeds its limit: the `baseline` value in budgets.json when one
+is recorded, else the budget (ADR 024). A baseline below the budget is a tightening ratchet; one
+above it is an accepted relaxation. A baseline may only move toward (or below) the budget.
 """
 
 import argparse
