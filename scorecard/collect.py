@@ -152,7 +152,11 @@ def collect(artifacts: Path, root: Path = Path(), sha: str | None = None) -> dic
     """Aggregate the build artifacts and repository evidence into scorecard metrics."""
     m: dict[str, dict] = {}
     loaded_receipts = read_json(artifacts / "receipts.json")
-    fed = loaded_receipts if isinstance(loaded_receipts, dict) else None
+    # A receipts file that exists but cannot be parsed trusts nothing, never the local mode.
+    receipts_present = (artifacts / "receipts.json").exists()
+    fed = (
+        loaded_receipts if isinstance(loaded_receipts, dict) else ({} if receipts_present else None)
+    )
     receipts = fed or {}
 
     def ci_input(name: str) -> Path:

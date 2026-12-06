@@ -238,3 +238,11 @@ def test_scorecard_check_passes_on_ci_fed_inputs(tmp_path):
     current.write_text(json.dumps(result))
     argv = ["check", "--current", str(current), "--ratchets", str(ROOT / "scorecard/ratchets")]
     assert scorecard_main([*argv, "--root", str(ROOT)]) == 0
+
+
+@pytest.mark.parametrize("content", ["not json", "[]", '"text"', "null"])
+def test_an_unparsable_receipts_file_trusts_nothing(tmp_path, content):
+    (tmp_path / "coverage.xml").write_text(COVERAGE)
+    (tmp_path / "receipts.json").write_text(content)
+    metrics = collect(tmp_path, tmp_path)["metrics"]
+    assert metrics["coverage.branch_rate"]["status"] == "missing"
