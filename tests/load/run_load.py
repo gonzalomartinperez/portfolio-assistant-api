@@ -3,8 +3,9 @@
     uv run --group load python -m tests.load.run_load --profile smoke
     uv run --group load python -m tests.load.run_load --profile full --report load-report.json
 
-A metric over its budget fails the run unless `baseline` in budgets.json records an accepted
-higher value (ADR 024); baselines may only be tightened.
+A metric fails the run when it exceeds its limit: the `baseline` value in budgets.json when one
+is recorded, else the budget (ADR 024). A baseline below the budget is a tightening ratchet; one
+above it is an accepted relaxation. A baseline may only move toward (or below) the budget.
 """
 
 import argparse
@@ -37,9 +38,11 @@ def metrics(rows, rss_start, rss_end):
     """Reduce Locust stats rows (by name) and RSS samples to the budgeted numbers."""
     stream = rows.get("stream", {})
     requests = int(stream.get("Request Count", 0))
-    failures = int(stream.get("Failure Count", 0)) + int(
-        rows.get("setup", {}).get("Failure Count", 0)
-    )
+    stream_failures = int(stream.get("Failure Count", 0))
+    # Locust's request count already includes failed streams; setup rows are only fired on
+    # failure and never produce a stream row, so each failure is counted exactly once.
+    setup_failures = int(rows.get("setup", {}).get("Failure Count", 0))
+    failures = stream_failures + setup_failures
 
     def p95(name):
         row = rows.get(name)
@@ -48,8 +51,8 @@ def metrics(rows, rss_start, rss_end):
     return {
         "ttfe_p95_ms": p95("ttfe"),
         "gap_p95_ms": p95("gap"),
-        "streams": requests - int(stream.get("Failure Count", 0)),
-        "error_rate": failures / max(requests + failures, 1),
+        "streams": requests - stream_failures,
+        "error_rate": failures / max(requests + setup_failures, 1),
         "rss_growth": (rss_end - rss_start) / max(rss_start, 1),
     }
 

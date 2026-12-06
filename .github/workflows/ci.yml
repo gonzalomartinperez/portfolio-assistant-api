@@ -140,6 +140,8 @@ jobs:
       run: uv run --frozen lint-imports
     - name: Detect unused Python code
       run: uv run --frozen vulture
+    - name: Grade the golden items with the deterministic graders
+      run: uv run python -m evals.harness.golden --deterministic
     - name: Enforce architecture and run offline and contract tests
       run: |
         mkdir -p artifacts
