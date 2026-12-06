@@ -793,7 +793,7 @@ def test_mutation_is_pr_only_and_reaches_the_required_gate():
     value = workflow()
     job = value["jobs"]["mutation"]
     assert job["if"] == "github.event_name == 'pull_request'"
-    assert job["timeout-minutes"] == 30
+    assert job["timeout-minutes"] == 60
     assert "mutation" in value["jobs"]["ci-gate"]["needs"]
     for field, replacement in [("if", "always()"), ("timeout-minutes", 90)]:
         broken = workflow()

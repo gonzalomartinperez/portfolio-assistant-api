@@ -290,9 +290,9 @@ def profile_errors(workflow: dict, profile_map: dict) -> list[str]:
     if (
         mutation.get("if") != "github.event_name == 'pull_request'"
         or mutation.get("needs")
-        or mutation.get("timeout-minutes") != 30
+        or mutation.get("timeout-minutes") != 60
     ):
-        errors.append("mutation: independent PR-only job with 30-minute budget")
+        errors.append("mutation: independent PR-only job with 60-minute budget")
     gate = jobs.get("ci-gate", {})
     if gate.get("if") not in ("always()", "${{ always() }}") or gate.get("permissions") != {}:
         errors.append("ci-gate: must always run without permissions")

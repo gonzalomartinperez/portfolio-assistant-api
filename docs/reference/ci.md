@@ -438,7 +438,7 @@ the measured sizes after a verified run. The PostgreSQL Dockerfile carries one s
 ## Mutation testing (M2-11)
 
 [ADR023](../decisions/023-mutation-testing-mutmut.md) records the Python 3.14 spike.
-`ci.yml` runs a PR-only `mutation` job (30 minutes, two workers). It diffs
+`ci.yml` runs a PR-only `mutation` job (60 minutes, one worker per runner CPU). It diffs
 against the PR base with `git diff base...HEAD`, intersects changed Python files
 with the explicit `[tool.mutmut]` scope, and narrows the disposable checkout's
 configuration before generation. Deleted, unscoped and test files are excluded;
@@ -495,7 +495,12 @@ to the combined offline and integration coverage of CI run 47574850144 (develop 
 recorded in `tests/coverage-measured.json`: whole 91.70, domain 94.37, application 95.00, ai 94.93,
 adapters 89.59, presentation 93.75, bootstrap 85.96, entry points 100), about one point
 below each measured value; `tests/tooling/test_coverage_gate.py` keeps every floor within 1.5
-points of that record. The earlier floors (whole 83, adapters 78) came from run 43623496149
+points of that record.
+Refresh procedure (a visible chore, never silent drift): take the `coverage-combined` artifact
+of the latest successful CI run on develop (`gh run list --workflow CI --branch develop --status
+success --limit 1`, then `gh run download <run-id> -n coverage-combined -D /tmp/cov`), run
+`uv run python -m scripts.coverage_gate --print /tmp/cov/coverage.xml`, record the values, run id
+and SHA in `tests/coverage-measured.json` and raise the floors in the same PR. The earlier floors (whole 83, adapters 78) came from run 43623496149
 (2026-11-14) and had drifted 8 to 11 points under the measurement. Measure locally with
 `uv run pytest -q -m 'not integration' --cov --cov-branch --cov-report=xml:/tmp/cov.xml` and
 `uv run python -m scripts.coverage_gate /tmp/cov.xml --print` (offline only, so adapters read low).

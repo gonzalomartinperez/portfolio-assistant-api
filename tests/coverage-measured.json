@@ -10,5 +10,6 @@
     "entrypoints": 100.0,
     "presentation": 93.75,
     "whole": 91.7
-  }
+  },
+  "refresh": "Chore: when floors are raised, refresh this file in the same PR. Take the artifact 'coverage-combined' of the latest successful CI run on develop (gh run list --workflow CI --branch develop --status success --limit 1; gh run download <run-id> -n coverage-combined -D /tmp/cov), run 'uv run python -m scripts.coverage_gate --print /tmp/cov/coverage.xml', copy the values here with the run id and SHA, then set each floor to about one point below, in half-point steps. Never lower a floor."
 }
