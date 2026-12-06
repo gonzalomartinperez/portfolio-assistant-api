@@ -312,3 +312,15 @@ def test_invalid_direction_is_rejected_at_load(tmp_path):
                 str(tmp_path),
             ]
         )
+
+
+def test_the_recruiter_lens_is_read_as_a_judged_axis(tmp_path):
+    scores = tmp_path / "docs/evidence/scores"
+    scores.mkdir(parents=True)
+    (scores / "2026-12-01.md").write_text(
+        "| Axis | Score | Evidence | Top gaps |\n|---|---|---|---|\n"
+        "| D1 Architecture | 94 | x | y |\n| Recruiter | 83 | x | y |\n"
+    )
+    result = collect(tmp_path, tmp_path)
+    assert result["metrics"]["judged.Recruiter"]["value"] == 83
+    assert result["judged"]["scores"]["Recruiter"] == 83

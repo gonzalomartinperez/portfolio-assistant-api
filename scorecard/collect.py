@@ -44,6 +44,7 @@ AXES = (
     "P4",
     "P5",
     "P6",
+    "Recruiter",
 )
 
 
@@ -52,6 +53,29 @@ def metric(value: float | None, source: str) -> dict:
     if value is None:
         return {"value": None, "status": "missing", "source": source}
     return {"value": value, "status": "ok", "source": source}
+
+
+def usable(receipts: dict | None, file: str, sha: str | None) -> bool:
+    """Whether a CI-fed input may be read: with receipts present it needs its own receipt.
+
+    `receipts` is None for a local collect (no `receipts.json`), where every input is read as
+    before. A CI receipt must also name the commit being collected when one is given; the weekly
+    mutation receipt keeps its own commit by design.
+    """
+    if receipts is None:
+        return True
+    found = receipts.get(file)
+    if not isinstance(found, dict):
+        return False
+    return file == "mutation.json" or sha is None or found.get("sha") == sha
+
+
+def with_receipt(record: dict, receipts: dict, file: str) -> dict:
+    """Attach the producing commit and run to a metric that came from a CI artifact."""
+    found = receipts.get(file)
+    if record["status"] == "ok" and isinstance(found, dict):
+        record = {**record, "sha": found.get("sha"), "run": found.get("run")}
+    return record
 
 
 def read_json(path: Path) -> object:
@@ -119,14 +143,26 @@ def judged_scores(root: Path) -> tuple[str | None, dict[str, int]]:
     latest = files[-1]
     scores = {}
     for line in latest.read_text().splitlines():
-        if match := re.match(r"\|\s*(D[1-8]|P[1-6])\b[^|]*\|\s*\**(\d+)", line):
+        if match := re.match(r"\|\s*(D[1-8]|P[1-6]|Recruiter)\b[^|]*\|\s*\**(\d+)", line):
             scores[match[1]] = int(match[2])
     return latest.name, scores
 
 
-def collect(artifacts: Path, root: Path = Path()) -> dict:
+def collect(artifacts: Path, root: Path = Path(), sha: str | None = None) -> dict:
     """Aggregate the build artifacts and repository evidence into scorecard metrics."""
     m: dict[str, dict] = {}
+    loaded_receipts = read_json(artifacts / "receipts.json")
+    # A receipts file that exists but cannot be parsed trusts nothing, never the local mode.
+    receipts_present = (artifacts / "receipts.json").exists()
+    fed = (
+        loaded_receipts if isinstance(loaded_receipts, dict) else ({} if receipts_present else None)
+    )
+    receipts = fed or {}
+
+    def ci_input(name: str) -> Path:
+        """Path of a CI-fed input, or a path that does not exist when it is not trusted."""
+        return artifacts / name if usable(fed, name, sha) else artifacts / "untrusted" / name
+
     m["static.ruff_findings"] = metric(
         ruff_findings(artifacts / "ruff.json"), "artifacts/ruff.json"
     )
@@ -141,24 +177,39 @@ def collect(artifacts: Path, root: Path = Path()) -> dict:
         m[f"static.ruff_backlog.{name}"] = metric(count, "artifacts/ruff-backlog.json")
     lanes = {}
     for lane in ("unit", "integration"):
-        totals = junit_totals(artifacts / f"{lane}.xml")
+        totals = junit_totals(
+            ci_input(f"{lane}.xml") if lane == "integration" else artifacts / f"{lane}.xml"
+        )
         lanes[lane] = totals
         for field in ("total", "failures", "skipped"):
-            m[f"tests.{lane}.{field}"] = metric(
-                totals[field] if totals else None, f"artifacts/{lane}.xml"
+            m[f"tests.{lane}.{field}"] = with_receipt(
+                metric(totals[field] if totals else None, f"artifacts/{lane}.xml"),
+                receipts,
+                f"{lane}.xml",
             )
-    both = lanes["unit"] and lanes["integration"]
+    # The share ratchet predates CI-fed inputs; an integration count from CI is informational.
+    both = lanes["unit"] and lanes["integration"] and fed is None
     share = None
     if both:
         all_tests = lanes["unit"]["total"] + lanes["integration"]["total"]
         share = lanes["integration"]["total"] / all_tests if all_tests else None
     m["tests.integration_share"] = metric(share, "unit.xml and integration.xml")
-    cov = coverage_rates(artifacts / "coverage.xml")
-    m["coverage.line_rate"] = metric(cov["line"] if cov else None, "coverage.xml")
-    m["coverage.branch_rate"] = metric(cov["branch"] if cov else None, "coverage.xml")
-    mutation = read_json(artifacts / "mutation.json")
+    cov = coverage_rates(ci_input("coverage.xml"))
+    m["coverage.line_rate"] = with_receipt(
+        metric(cov["line"] if cov else None, "coverage.xml (CI artifact coverage-combined)"),
+        receipts,
+        "coverage.xml",
+    )
+    m["coverage.branch_rate"] = with_receipt(
+        metric(cov["branch"] if cov else None, "coverage.xml (CI artifact coverage-combined)"),
+        receipts,
+        "coverage.xml",
+    )
+    mutation = read_json(ci_input("mutation.json"))
     score = mutation.get("score") if isinstance(mutation, dict) else None
-    m["mutation.score"] = metric(score, "artifacts/mutation.json (placeholder)")
+    m["mutation.score"] = with_receipt(
+        metric(score, "artifacts/mutation.json (weekly mutation run)"), receipts, "mutation.json"
+    )
     flaky = read_json(artifacts / "flaky.json")
     flaky_count = flaky.get("flaky") if isinstance(flaky, dict) else None
     m["tests.flaky_30d"] = metric(flaky_count, "artifacts/flaky.json")
@@ -166,10 +217,14 @@ def collect(artifacts: Path, root: Path = Path()) -> dict:
     pr_ci = pr_ci if isinstance(pr_ci, dict) else {}
     m["ci.pr_p50_minutes"] = metric(pr_ci.get("p50_minutes"), "artifacts/flaky.json")
     m["ci.pr_p95_minutes"] = metric(pr_ci.get("p95_minutes"), "artifacts/flaky.json")
-    sizes = read_json(artifacts / "image-sizes.json")
+    sizes = read_json(ci_input("image-sizes.json"))
     sizes = sizes if isinstance(sizes, dict) else {}
     for name in ("api", "worker"):
-        m[f"image.{name}_bytes"] = metric(sizes.get(f"{name}_bytes"), "artifacts/image-sizes.json")
+        m[f"image.{name}_bytes"] = with_receipt(
+            metric(sizes.get(f"{name}_bytes"), "artifacts/image-sizes.json"),
+            receipts,
+            "image-sizes.json",
+        )
     golden = read_json(artifacts / "golden.json")
     rate = None
     if isinstance(golden, dict) and golden.get("total"):
@@ -258,6 +313,8 @@ def collect(artifacts: Path, root: Path = Path()) -> dict:
     return {
         "schema": 1,
         "generated": datetime.now(UTC).isoformat(timespec="seconds"),
+        "sha": sha,
+        "receipts": receipts or None,
         "metrics": m,
         "criteria": criteria,
         "judged": {

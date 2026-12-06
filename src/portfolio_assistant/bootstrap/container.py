@@ -348,7 +348,7 @@ def create_app(
 
     app = FastAPI(
         title="Portfolio Assistant API",
-        version="1.1.0",
+        version="1.2.0",
         lifespan=lifespan,
         telemetry={
             "tracing": False,
