@@ -142,6 +142,17 @@ jobs:
       run: uv run --frozen vulture
     - name: Grade the golden items with the deterministic graders
       run: uv run python -m evals.harness.golden --deterministic
+    - name: Check and test Prometheus alert rules with the pinned promtool
+      run: |
+        mkdir -p /tmp/promtool-download /tmp/promtool-bin
+        # Source: https://github.com/prometheus/prometheus/releases/download/v3.5.0/sha256sums.txt
+        curl --fail --silent --show-error --location \
+          https://github.com/prometheus/prometheus/releases/download/v3.5.0/prometheus-3.5.0.linux-amd64.tar.gz \
+          --output /tmp/promtool-download/prometheus.tar.gz
+        echo 'e811827af26d822afb09a4f28314f61b618b12cff5369835a67f674d8b46f39a  /tmp/promtool-download/prometheus.tar.gz' | sha256sum --check
+        tar -xzf /tmp/promtool-download/prometheus.tar.gz -C /tmp/promtool-bin --strip-components=1 prometheus-3.5.0.linux-amd64/promtool
+        /tmp/promtool-bin/promtool check rules deploy/prometheus/alerts.yml
+        /tmp/promtool-bin/promtool test rules deploy/prometheus/alerts.test.yml
     - name: Enforce architecture and run offline and contract tests
       run: |
         mkdir -p artifacts
