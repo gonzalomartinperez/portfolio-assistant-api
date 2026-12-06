@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from scripts.mutation_gate import changed_scope, evaluate, parse_results
+from scripts.mutation_gate import changed_scope, evaluate, parse_modules, parse_results
 
 
 def baseline(ratchet=70):
@@ -138,3 +138,74 @@ def test_mutation_sandbox_never_copies_the_sealed_holdout():
         if child.name not in {"full", "__pycache__"}
     }
     assert expected <= set(copied)
+
+
+def full_baseline():
+    base = baseline()
+    base["groups"]["application"] = {"ratchet": 70, "target": 75}
+    base["module_targets"] = {"src/portfolio_assistant/domain/budget.py": 85}
+    return base
+
+
+def counts(killed, survived=0):
+    return Counter(killed=killed, survived=survived)
+
+
+def test_a_full_run_fails_when_a_baseline_group_is_missing():
+    groups = {"domain": counts(10)}
+    messages, failed = evaluate(
+        groups,
+        full_baseline(),
+        date(2026, 12, 6),
+        enforce=True,
+        modules={"portfolio_assistant.domain.budget": counts(10)},
+    )
+    assert failed
+    assert any("application: no measured mutants" in message for message in messages)
+
+
+def test_a_changed_run_does_not_need_every_group():
+    messages, failed = evaluate(
+        {"domain": counts(10)},
+        full_baseline(),
+        date(2026, 12, 6),
+        enforce=True,
+        changed=True,
+    )
+    assert not failed, messages
+
+
+def test_the_budget_module_target_fails_below_85_and_when_missing():
+    groups = {"domain": counts(10), "application": counts(10)}
+    base = full_baseline()
+    today = date(2026, 12, 6)
+    low = {"portfolio_assistant.domain.budget": counts(80, 20)}
+    _, failed = evaluate(groups, base, today, enforce=True, modules=low)
+    assert failed
+    ok = {"portfolio_assistant.domain.budget": counts(90, 10)}
+    assert not evaluate(groups, base, today, enforce=True, modules=ok)[1]
+    assert evaluate(groups, base, today, enforce=True, modules={})[1]
+    # A PR run that does not touch the module is not held to it.
+    assert not evaluate(groups, base, today, enforce=True, changed=True, modules={})[1]
+    # A PR run that touches it below the target fails.
+    assert evaluate(groups, base, today, enforce=True, changed=True, modules=low)[1]
+
+
+def test_modules_are_counted_per_file_without_unchecked_mutants():
+    modules = parse_modules(
+        """
+ portfolio_assistant.domain.budget.x_cost__mutmut_1: killed
+ portfolio_assistant.domain.budget.x_cost__mutmut_2: survived
+ portfolio_assistant.domain.privacy.x_clean__mutmut_1: not checked
+"""
+    )
+    assert modules == {"portfolio_assistant.domain.budget": Counter(killed=1, survived=1)}
+
+
+def test_committed_baseline_budget_target_matches_the_documented_85():
+    import json
+
+    from tests.support import ROOT
+
+    committed = json.loads((ROOT / "tests/mutation-baseline.json").read_text())
+    assert committed["module_targets"]["src/portfolio_assistant/domain/budget.py"] == 85
