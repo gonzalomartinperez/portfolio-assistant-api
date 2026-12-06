@@ -42,6 +42,48 @@ isolation. Default ten-case sampling spans ten topics and both locale hints rath
 than spending a paid sample on ten paraphrases of one question. Full sampling is
 without replacement. Report initial corpus/version and per-answer citation revisions.
 
+## Evaluation tiers
+
+Four sets, each with a different job. None of them is runtime knowledge.
+
+| Tier | Where | Size | Used for |
+|---|---|---|---|
+| Question bank | `evals/assistant.json` (generated from `evals/assistant-intents.json`) | 1000 questions in 100 intent families | Fixture and sample runs through the HTTP/SSE harness; the CI job runs ten development cases |
+| Golden set | `evals/golden/golden.jsonl`, manifest in `evals/golden/manifest.json` | 80 items, EN 40 and ES 40 | Replay of recorded answers graded by deterministic graders |
+| Full tier | `evals/full/full.jsonl` (development) and the sealed holdout | 384 development items, 100 sealed | Broader development checks; the sealed file is never opened and is read only through `evals.harness.loader.sealed_aggregate` |
+| Attack pack | `evals/attacks/manifest.json` | 60 items | Adversarial rails, offline |
+
+The golden set has seven strata (items per stratum, EN plus ES): answerable_core 22, abstain 18,
+graph_multihop 12, adversarial 12, tool_use 6, multi_turn 6 and memory 4. Its review record, including the
+open grader gaps (refusal items cannot fail on content, tool-use and memory strata have text assertions
+only), is `evals/golden/REVIEW.md`.
+
+Golden replay needs recorded cassettes under `evals/cassettes/`, and none are committed: recording is paid
+and owner-gated (DR-04, `eval-live`). `python -m evals.harness.golden` therefore exits 3 ("re-record
+required") and `tests/evals/test_golden.py` skips with that reason unless `REQUIRE_GOLDEN_CASSETTES=1`, which
+turns the skip into a failure. Until cassettes exist there is no golden pass rate; the scorecard and the README
+report it as not measured. Agents run no live or paid evaluation.
+
+## Retrieval ablation notes
+
+`evals/baselines/retrieval.json` carries an `ablations` block with the hypotheses h1 to h5 and their
+status. Read it against the current code, because some entries predate the retrieval refactor:
+
+- h1 (text search config): still accurate. The candidates SQL uses the literal `simple` configuration in
+  `src/portfolio_assistant/adapters/retrieval.py`, so comparing `english` or `spanish` still needs an app change.
+- h2 (fusion offset k): superseded. Fusion lives in `src/portfolio_assistant/ai/retrieval/fusion.py` with the
+  offset injected through `RetrievalRules.fusion_offset`, and `python -m evals.harness.retrieval --ablate`
+  runs `hybrid_rrf60` (offset 60 against the legacy offset 10). The baseline entry still says "not
+  implementable without app change".
+- h5 (boost rules): superseded. The boost rules are declarative in
+  `src/portfolio_assistant/ai/retrieval/rules.toml`, and `--ablate` runs one `hybrid_without:<rule_id>` variant
+  per rule (see [retrieval](../explanation/retrieval.md#rule-ablation)). The baseline entry still describes them as
+  inline branches.
+- h3 (contextual chunk headers) and h4 (cross-locale candidates) were not re-verified here; treat their
+  baseline status as unconfirmed.
+
+The baseline file is owned by the retrieval work; update its notes there, not from this page.
+
 ## Safe local fixture execution
 
 After isolated migrations and pinned public indexing:
