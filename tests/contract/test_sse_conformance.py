@@ -277,6 +277,26 @@ def test_run_failed_is_also_a_problem_document_since_v1_2(code, status, known):
     )
 
 
+def test_every_catalog_and_stream_code_yields_a_schema_valid_type():
+    """Guards future codes (digits, hyphens) against the schema's `type` pattern."""
+    from portfolio_assistant.presentation.events import FailedPayload
+    from portfolio_assistant.presentation.problems import (
+        CATALOG,
+        STREAM_ONLY,
+        TYPE_PREFIX,
+        stream_problem,
+    )
+
+    pattern = FailedPayload.model_fields["type"].metadata[0].pattern
+    schema_pattern = SCHEMA["$defs"]["FailedPayload"]["properties"]["type"]["anyOf"][0]["pattern"]
+    assert pattern == schema_pattern
+    for code in (*CATALOG, *STREAM_ONLY):
+        document = stream_problem(code, uuid4())
+        assert document["type"] == TYPE_PREFIX + code
+        assert re.fullmatch(pattern, str(document["type"]))
+        FailedPayload.model_validate({"code": code, **document})
+
+
 def test_v1_and_v1_1_failed_payloads_still_validate():
     """Producers that omit the v1.2 members stay valid for consumers of the schema."""
     base = {

@@ -270,27 +270,39 @@ STREAM_ONLY: dict[str, Problem] = {
 }
 
 
+_STREAM_LOOKUP: dict[str, Problem] = {key: value for key, value in CATALOG.items()}  # noqa: C416
+_STREAM_LOOKUP.update(STREAM_ONLY)
+
+
+def _stream_entry(code: str) -> tuple[str, Problem, bool]:
+    """Resolve a `run.failed` code to `(catalog key, entry, listed)`; unlisted maps to the generic entry."""
+    problem = _STREAM_LOOKUP.get(code)
+    if problem is None:
+        return "generation_failed", STREAM_ONLY["generation_failed"], False
+    return code, problem, True
+
+
 def stream_failure(code: str) -> dict[str, object]:
     """`retryable` and EN and ES `messages` for a `run.failed` code (contract v1.1, ADR 030).
 
     `retryable` invites an explicit visitor retry; clients never resubmit a run automatically.
+    An unlisted code gets the generic text and no retry invitation (the safe default).
     """
-    problem = STREAM_ONLY.get(code) or CATALOG.get(code)  # type: ignore[call-overload]
-    if problem is None:  # unlisted: generic text, and no retry invitation (the safe default)
-        fallback = STREAM_ONLY["generation_failed"]
-        return {"retryable": False, "messages": {"en": fallback.en, "es": fallback.es}}
-    return {"retryable": problem.retryable, "messages": {"en": problem.en, "es": problem.es}}
+    _, problem, listed = _stream_entry(code)
+    return {
+        "retryable": problem.retryable and listed,
+        "messages": {"en": problem.en, "es": problem.es},
+    }
 
 
 def stream_problem(code: str, run_id: object) -> dict[str, object]:
     """RFC 9457 members for a `run.failed` payload (additive contract v1.2, ADR 030 amendment).
 
     `type` stays in the closed vocabulary: an unlisted code reports `generation_failed`, as the
-    messages do. `instance` identifies the run, since a stream failure has no HTTP request.
+    messages do. `status` is nominal, not an HTTP status. `instance` identifies the run, since a
+    stream failure has no HTTP request.
     """
-    known = code in STREAM_ONLY or code in CATALOG
-    key = code if known else "generation_failed"
-    problem = STREAM_ONLY.get(key) or CATALOG[key]  # type: ignore[index]
+    key, problem, _ = _stream_entry(code)
     return {
         "type": TYPE_PREFIX + key,
         "title": problem.title,
