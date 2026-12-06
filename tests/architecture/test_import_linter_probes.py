@@ -29,6 +29,7 @@ def lint_package(tmp_path, monkeypatch):
         (package / f"{shim}.py").touch()
     (package / "adapters/postgres").mkdir()
     (package / "application/shared.py").touch()
+    (package / "ai/shared.py").touch()
     for leaf in (
         "adapters/postgres/__init__.py",
         "adapters/postgres/db.py",
@@ -118,6 +119,14 @@ def test_rejects_illegal_import(lint_package, path, source, contract):
             ADAPTERS,
         ),
         ({"presentation/example.py": "import portfolio_assistant.ai"}, INDEPENDENT),
+        # EXTERNAL: a chain through a module outside the inner layers still reaches httpx.
+        (
+            {
+                "domain/example.py": "import portfolio_assistant.ai.shared",
+                "ai/shared.py": "import httpx",
+            },
+            EXTERNAL,
+        ),
         ({"ai/example.py": "import portfolio_assistant.adapters"}, INDEPENDENT),
         ({"adapters/example.py": "import portfolio_assistant.presentation"}, INDEPENDENT),
         (
