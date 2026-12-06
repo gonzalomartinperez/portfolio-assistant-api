@@ -53,8 +53,12 @@ def request_for(script):
 
 
 def collect(script, *, progress=False):
+    return collect_with_run_id(uuid4(), script, progress=progress)
+
+
+def collect_with_run_id(run_id, script, *, progress=False):
     async def run():
-        stream = execute_run(request_for(script), uuid4(), uuid4(), "q", "en", progress=progress)
+        stream = execute_run(request_for(script), run_id, uuid4(), "q", "en", progress=progress)
         return [frame async for frame in stream]
 
     return asyncio.run(run())
@@ -240,6 +244,81 @@ def test_run_failed_carries_retry_advice_and_bilingual_messages(code, retryable)
     assert payload["messages"]["en"]
     assert payload["messages"]["es"]
     assert payload["messages"]["en"] != payload["messages"]["es"]
+
+
+@pytest.mark.parametrize(
+    ("code", "status", "known"),
+    [
+        ("generation_failed", 502, True),
+        ("provider_unavailable", 503, True),
+        ("budget_exhausted", 503, True),
+        ("knowledge_updating", 503, True),
+        ("unlisted_internal_code", 502, False),
+        ("", 502, False),
+    ],
+)
+def test_run_failed_is_also_a_problem_document_since_v1_2(code, status, known):
+    """Additive v1.2: RFC 9457 members join the v1 `code` and v1.1 `retryable`/`messages`."""
+    run_id = uuid4()
+    frames = collect_with_run_id(
+        run_id, [("run.started", {"state": "running"}), ("run.failed", {"code": code})]
+    )
+    event = decoded(frames)[-1]
+    jsonschema.Draft202012Validator(SCHEMA).validate(event)
+    payload = event["payload"]
+    assert payload["code"] == code  # v1 member unchanged
+    assert payload["status"] == status
+    assert payload["detail"] == payload["messages"]["en"]
+    assert payload["title"]
+    assert payload["instance"] == f"urn:run:{run_id}"
+    # An unlisted code never reaches `type`: the closed vocabulary falls back to generation_failed.
+    assert payload["type"] == "urn:portfolio-assistant:error:" + (
+        code if known else "generation_failed"
+    )
+
+
+def test_every_catalog_and_stream_code_yields_a_schema_valid_type():
+    """Guards future codes (digits, hyphens) against the schema's `type` pattern."""
+    from portfolio_assistant.presentation.events import FailedPayload
+    from portfolio_assistant.presentation.problems import (
+        CATALOG,
+        STREAM_ONLY,
+        TYPE_PREFIX,
+        stream_problem,
+    )
+
+    pattern = FailedPayload.model_fields["type"].metadata[0].pattern
+    schema_pattern = SCHEMA["$defs"]["FailedPayload"]["properties"]["type"]["anyOf"][0]["pattern"]
+    assert pattern == schema_pattern
+    for code in (*CATALOG, *STREAM_ONLY):
+        document = stream_problem(code, uuid4())
+        assert document["type"] == TYPE_PREFIX + code
+        assert re.fullmatch(pattern, str(document["type"]))
+        FailedPayload.model_validate({"code": code, **document})
+
+
+def test_v1_and_v1_1_failed_payloads_still_validate():
+    """Producers that omit the v1.2 members stay valid for consumers of the schema."""
+    base = {
+        "schema_version": "1",
+        "run_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": "00000000-0000-0000-0000-000000000002",
+        "sequence": 3,
+        "timestamp": "2026-09-27T12:00:00Z",
+        "type": "run.failed",
+    }
+    validator = jsonschema.Draft202012Validator(SCHEMA)
+    validator.validate({**base, "payload": {"code": "generation_failed"}})
+    validator.validate(
+        {
+            **base,
+            "payload": {
+                "code": "generation_failed",
+                "retryable": True,
+                "messages": {"en": "a", "es": "b"},
+            },
+        }
+    )
 
 
 def test_every_reachable_failure_code_has_its_own_entry():

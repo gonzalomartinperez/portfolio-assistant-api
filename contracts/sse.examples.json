@@ -73,7 +73,12 @@
       "messages": {
         "en": "The answer could not be completed. You can ask again.",
         "es": "No se pudo completar la respuesta. Puedes volver a preguntar."
-      }
+      },
+      "type": "urn:portfolio-assistant:error:generation_failed",
+      "title": "Answer failed",
+      "status": 502,
+      "detail": "The answer could not be completed. You can ask again.",
+      "instance": "urn:run:00000000-0000-0000-0000-000000000001"
     }
   },
   "cancelled": {
