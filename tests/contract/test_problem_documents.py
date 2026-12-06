@@ -13,6 +13,7 @@ from portfolio_assistant.presentation.problems import (
     ERROR_CODES,
     PROBLEM_MEDIA_TYPE,
     document,
+    media_type,
     resolve,
 )
 from tests.contract.test_schemathesis import ORIGIN, build_app
@@ -128,6 +129,63 @@ def test_v1_clients_keep_application_json_with_the_same_body():
     error_body_validator().validate(body)
     assert body["code"] == "session_required"
     assert set(body) >= V1_MEMBERS
+
+
+PROBLEM = "application/problem+json"
+LEGACY = "application/json"
+
+
+@pytest.mark.parametrize(
+    ("accept", "expected"),
+    [
+        ("", LEGACY),
+        ("*/*", LEGACY),
+        ("application/*", LEGACY),
+        ("text/html", LEGACY),
+        (PROBLEM, PROBLEM),
+        ("APPLICATION/PROBLEM+JSON", PROBLEM),
+        (f"{LEGACY}, {PROBLEM}", PROBLEM),
+        (f"{PROBLEM}, {LEGACY}", PROBLEM),
+        (f"{LEGACY};q=0.9, {PROBLEM};q=0.5", LEGACY),
+        (f"{LEGACY};q=0.5, {PROBLEM};q=0.9", PROBLEM),
+        (f"{PROBLEM};q=0, {LEGACY}", LEGACY),
+        (f"{PROBLEM};q=0", LEGACY),
+        (f"{PROBLEM};q=0, */*", LEGACY),
+        (f"{PROBLEM};q=0.001", PROBLEM),
+        (f"text/html, {PROBLEM};q=0.1", PROBLEM),
+        (f"*/*;q=0.1, {PROBLEM}", PROBLEM),
+        (f"{PROBLEM};q=0.2, application/*;q=0.8", LEGACY),
+        (f"{PROBLEM};q=0.8, */*;q=0.2", PROBLEM),
+        (f"{PROBLEM};q=0.8, {LEGACY};q=0", PROBLEM),
+        (f"{PROBLEM} ; q = 0.9 , {LEGACY} ; q = 0.1", PROBLEM),
+        # Malformed weights and ranges fall back to the v1 default without raising.
+        (f"{PROBLEM};q=abc", LEGACY),
+        (f"{PROBLEM};q=2", LEGACY),
+        (f"{PROBLEM};q=-1", LEGACY),
+        (f"{PROBLEM};q=nan", LEGACY),
+        (f"{PROBLEM};q=", LEGACY),
+        (f"{PROBLEM};q=abc, {PROBLEM};q=0.5", PROBLEM),
+        (",,;,application/problem", LEGACY),
+        ("application/problem+json/extra", LEGACY),
+        ("problem", LEGACY),
+        (PROBLEM + "x", LEGACY),
+        ("x-" + PROBLEM, LEGACY),
+    ],
+)
+def test_content_negotiation_follows_rfc_9110_weights(accept, expected):
+    assert media_type(accept) == expected
+
+
+@pytest.mark.parametrize(
+    ("accept", "expected"),
+    [(LEGACY, LEGACY), ("*/*", LEGACY), (PROBLEM, PROBLEM), (f"{PROBLEM};q=0", LEGACY)],
+)
+def test_both_media_types_carry_the_same_valid_error_body(accept, expected):
+    response = TestClient(build_app()).get("/api/v1/session", headers={"Accept": accept})
+    assert response.status_code == 401
+    assert response.headers["content-type"] == expected
+    error_body_validator().validate(response.json())
+    assert response.json()["code"] == "session_required"
 
 
 def test_raised_status_is_preserved_and_unknown_text_dropped():
