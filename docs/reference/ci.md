@@ -438,7 +438,7 @@ the measured sizes after a verified run. The PostgreSQL Dockerfile carries one s
 ## Mutation testing (M2-11)
 
 [ADR023](../decisions/023-mutation-testing-mutmut.md) records the Python 3.14 spike.
-`ci.yml` runs a PR-only `mutation` job (30 minutes, two workers). It diffs
+`ci.yml` runs a PR-only `mutation` job (60 minutes, one worker per runner CPU). It diffs
 against the PR base with `git diff base...HEAD`, intersects changed Python files
 with the explicit `[tool.mutmut]` scope, and narrows the disposable checkout's
 configuration before generation. Deleted, unscoped and test files are excluded;
@@ -461,6 +461,9 @@ are grouped by domain, application, AI retrieval and graders. Targets are 75%,
 null means unmeasured, not zero-quality evidence. The full weekly run supplies
 the remaining measurements; ratchets may only increase.
 
+A full run fails when a baseline group or a `module_targets` module (budget math, 85) has no
+measured mutants; a `--changed` run only holds the touched modules.
+
 Run `uv run python -m scripts.mutation_gate --results PATH` after collecting
 results. Since M6-1 both workflows pass `--enforce`: the weekly full run fails below
 the committed group ratchet, and the PR run (`--changed`, only the touched scoped files)
@@ -468,12 +471,11 @@ fails below the 60% break floor, because one touched module is not a fair sample
 group. `--warn` or `MUTATION_MODE=warn` only applies through 2026-11-28 UTC and cannot
 extend that grace period. Invalid or empty evidence always fails.
 
-Mutation remains outside `ci-gate` and the classifier map: the pinned shared
-action's handling of this unclassified PR-only/skipped advisory job has not been
-verified locally. The local profile guard explicitly permits this one independent
-job while preserving every existing required dependency. This also means mutation
-shortfalls do not block merging through `ci-gate`, including after warning expiry;
-promoting mutation to a required check needs verified shared-gate semantics.
+The PR-only mutation job is a `ci-gate` need. The shared ci-gate action (v1.0.0, read from
+`engineering-standards/actions/ci-gate/action.yml`) passes a job that is `skipped` and not selected
+by classify, and fails any other result. Mutation is skipped on push, merge-group and manual
+runs and succeeds without work when no scoped file changed, so only a selected mutation failure
+(below the break floor, or `domain/budget.py` below its 85 target) blocks a pull request.
 
 ## Coverage gates
 
@@ -486,13 +488,20 @@ plain modifications that equal `ruff format` of the base file (`scripts/format_o
 mechanical formatting PR): no behavior changed, so the step logs a notice instead of running
 diff-cover. Any added, deleted or otherwise edited file runs diff-cover as usual.
 
-Floors only ratchet up. After a run that exceeds a floor, raise that value (rounded down to an
-integer) in the same PR; never lower one. Roadmap exit targets for M2 are whole-repo at least 80%,
-adapters at least 70% and entry points at least 75%. The floors were set from the combined
-offline and integration coverage of CI run 43623496149 (2026-11-14: whole 83.54, domain 90.53,
-application 87.69, ai 85.19, adapters 78.65, presentation 90.79, bootstrap 74.11, entry points
-100), rounded down; `ai` and `bootstrap` keep one extra point of headroom because their margin
-was under half a point. Measure locally with
+Floors only ratchet up. After a run that exceeds a floor, raise that value (in half-point
+steps) in the same PR; never lower one. A group with no files in the report (a missing or
+renamed package) fails its floor instead of reading 100. The floors were reset on 2026-12-06
+to the combined offline and integration coverage of CI run 47574850144 (develop `53cfeb0`,
+recorded in `tests/coverage-measured.json`: whole 91.70, domain 94.37, application 95.00, ai 94.93,
+adapters 89.59, presentation 93.75, bootstrap 85.96, entry points 100), about one point
+below each measured value; `tests/tooling/test_coverage_gate.py` keeps every floor within 1.5
+points of that record.
+Refresh procedure (a visible chore, never silent drift): take the `coverage-combined` artifact
+of the latest successful CI run on develop (`gh run list --workflow CI --branch develop --status
+success --limit 1`, then `gh run download <run-id> -n coverage-combined -D /tmp/cov`), run
+`uv run python -m scripts.coverage_gate --print /tmp/cov/coverage.xml`, record the values, run id
+and SHA in `tests/coverage-measured.json` and raise the floors in the same PR. The earlier floors (whole 83, adapters 78) came from run 43623496149
+(2026-11-14) and had drifted 8 to 11 points under the measurement. Measure locally with
 `uv run pytest -q -m 'not integration' --cov --cov-branch --cov-report=xml:/tmp/cov.xml` and
 `uv run python -m scripts.coverage_gate /tmp/cov.xml --print` (offline only, so adapters read low).
 
