@@ -10,6 +10,8 @@ from tests.support import ROOT
 LAYERS = "Application layer direction"
 EXTERNAL = "Inner layers avoid third-party and platform I/O imports"
 CYCLES = "Application siblings are acyclic"
+ADAPTERS = "Only bootstrap and main import adapters"
+INDEPENDENT = "Presentation, ai and adapters are independent"
 
 
 @pytest.fixture
@@ -26,6 +28,8 @@ def lint_package(tmp_path, monkeypatch):
     for shim in ("main",):
         (package / f"{shim}.py").touch()
     (package / "adapters/postgres").mkdir()
+    (package / "application/shared.py").touch()
+    (package / "ai/shared.py").touch()
     for leaf in (
         "adapters/postgres/__init__.py",
         "adapters/postgres/db.py",
@@ -96,6 +100,50 @@ def test_rejects_illegal_import(lint_package, path, source, contract):
     assert f"{contract} BROKEN" in result.output
 
 
+@pytest.mark.parametrize(
+    ("sources", "contract"),
+    [
+        ({"domain/example.py": "import portfolio_assistant.adapters"}, ADAPTERS),
+        ({"application/example.py": "import portfolio_assistant.adapters.postgres"}, ADAPTERS),
+        (
+            {"ai/example.py": "from portfolio_assistant.adapters.postgres.db import connect"},
+            ADAPTERS,
+        ),
+        ({"presentation/example.py": "import portfolio_assistant.adapters"}, ADAPTERS),
+        # An indirect chain through another module counts: no allow_indirect_imports.
+        (
+            {
+                "application/example.py": "import portfolio_assistant.bootstrap.container",
+                "bootstrap/container.py": "import portfolio_assistant.adapters",
+            },
+            ADAPTERS,
+        ),
+        ({"presentation/example.py": "import portfolio_assistant.ai"}, INDEPENDENT),
+        # EXTERNAL: a chain through a module outside the inner layers still reaches httpx.
+        (
+            {
+                "domain/example.py": "import portfolio_assistant.ai.shared",
+                "ai/shared.py": "import httpx",
+            },
+            EXTERNAL,
+        ),
+        ({"ai/example.py": "import portfolio_assistant.adapters"}, INDEPENDENT),
+        ({"adapters/example.py": "import portfolio_assistant.presentation"}, INDEPENDENT),
+        (
+            {
+                "presentation/example.py": "import portfolio_assistant.application.shared",
+                "application/shared.py": "import portfolio_assistant.ai",
+            },
+            INDEPENDENT,
+        ),
+    ],
+)
+def test_rejects_contract_violation_even_indirectly(lint_package, sources, contract):
+    result = lint_package(sources)
+    assert result.exit_code == 1, result.output
+    assert f"{contract} BROKEN" in result.output
+
+
 @pytest.mark.parametrize("layer", ["domain", "application"])
 def test_rejects_sibling_cycle(lint_package, layer):
     result = lint_package(
@@ -122,5 +170,5 @@ def test_allows_owned_ports_and_shims(lint_package):
         }
     )
     assert result.exit_code == 0, result.output
-    for contract in (LAYERS, EXTERNAL, CYCLES):
+    for contract in (LAYERS, EXTERNAL, CYCLES, ADAPTERS, INDEPENDENT):
         assert f"{contract} KEPT" in result.output
