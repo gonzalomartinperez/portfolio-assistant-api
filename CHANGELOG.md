@@ -19,6 +19,8 @@ All notable changes to this project are documented here. The format follows
 - Contract v1.1: every error is an RFC 9457 problem document (`application/problem+json`) with a closed
   `code`, `retryable`, `retry_after_s` and English and Spanish `messages`; the v1 members stay.
 - `run.failed` stream events also carry `retryable` and English and Spanish `messages`.
+- Contract v1.2: `run.failed` payloads are also RFC 9457 problem documents (`type`, `title`, `status`,
+  `detail`, `instance`); `code`, `retryable` and `messages` stay; OpenAPI `info.version` is 1.2.0.
 - Contract v1.1: opt-in `run.progress` stream events (`retrieving`, `reading`, `writing`) with
   `X-Assistant-Progress: 1`; streams without the header are unchanged.
 - OpenAPI operation descriptions and validated schema examples; the frontend handoff documents the v1.1
@@ -26,6 +28,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Error content negotiation follows RFC 9110 `Accept` weights: a client that lists `application/problem+json` at a lower weight than `application/json` or `*/*`, or with `q=0`, now receives `application/json` (the body is unchanged).
 - OpenAPI: every 422 documents the real `ErrorBody` problem body; the unused default `HTTPValidationError` and
   `ValidationError` schemas are removed from `contracts/openapi.json` (the wire behavior is unchanged).
 

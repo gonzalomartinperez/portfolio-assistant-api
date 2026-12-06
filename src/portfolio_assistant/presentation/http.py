@@ -36,7 +36,7 @@ from portfolio_assistant.presentation.models import (
     StarterPrompt,
     SuggestionsView,
 )
-from portfolio_assistant.presentation.problems import stream_failure
+from portfolio_assistant.presentation.problems import stream_failure, stream_problem
 from portfolio_assistant.presentation.progress import ProgressPhases
 from portfolio_assistant.presentation.streaming import ClosingStreamingResponse, heartbeat
 
@@ -281,7 +281,8 @@ def sse(
 ) -> str:
     """Validate an event and format it as a server-sent event frame."""
     if event_type == "run.failed":
-        payload = {**payload, **stream_failure(str(payload.get("code", "")))}
+        code = str(payload.get("code", ""))
+        payload = {**payload, **stream_failure(code), **stream_problem(code, run_id)}
     body = events.validate_python(
         {
             "type": event_type,

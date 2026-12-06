@@ -268,7 +268,8 @@ jobs:
         path: |
           artifacts/coverage-integration.data
           artifacts/coverage-integration.xml
-        retention-days: 7
+          artifacts/integration.xml
+        retention-days: 30
         if-no-files-found: ignore
     - name: Retrieve offline coverage data from the static job
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -302,7 +303,7 @@ jobs:
         name: coverage-combined
         overwrite: true
         path: artifacts/coverage.xml
-        retention-days: 7
+        retention-days: 30
         if-no-files-found: ignore
     - name: Retain retrieval quality report
       if: always()
@@ -513,8 +514,19 @@ jobs:
         api_size=$(docker image inspect --format '{{.Size}}' portfolio-assistant-api:ci)
         worker_size=$(docker image inspect --format '{{.Size}}' portfolio-assistant-api-worker:ci)
         echo "api ${api_size} bytes (max ${api_max}); worker ${worker_size} bytes (max ${worker_max})"
+        mkdir -p artifacts
+        printf '{"api_bytes": %s, "worker_bytes": %s}\n' "$api_size" "$worker_size" > artifacts/image-sizes.json
         test "$api_size" -le "$api_max"
         test "$worker_size" -le "$worker_max"
+    - name: Retain the measured image sizes
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: image-sizes
+        overwrite: true
+        path: artifacts/image-sizes.json
+        retention-days: 30
+        if-no-files-found: ignore
     - name: Verify image streaming and graceful shutdown
       run: uv run python -m scripts.container_smoke --image portfolio-assistant-api:ci > artifacts/container-smoke.json
     - name: Verify proxy routing and stream cancellation
