@@ -282,6 +282,24 @@ def stream_failure(code: str) -> dict[str, object]:
     return {"retryable": problem.retryable, "messages": {"en": problem.en, "es": problem.es}}
 
 
+def stream_problem(code: str, run_id: object) -> dict[str, object]:
+    """RFC 9457 members for a `run.failed` payload (additive contract v1.2, ADR 030 amendment).
+
+    `type` stays in the closed vocabulary: an unlisted code reports `generation_failed`, as the
+    messages do. `instance` identifies the run, since a stream failure has no HTTP request.
+    """
+    known = code in STREAM_ONLY or code in CATALOG
+    key = code if known else "generation_failed"
+    problem = STREAM_ONLY.get(key) or CATALOG[key]  # type: ignore[index]
+    return {
+        "type": TYPE_PREFIX + key,
+        "title": problem.title,
+        "status": problem.status,
+        "detail": problem.en,
+        "instance": f"urn:run:{run_id}",
+    }
+
+
 FALLBACK_BY_STATUS: dict[int, ErrorCode] = {
     400: "malformed_body",
     401: "session_required",
