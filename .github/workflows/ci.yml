@@ -617,7 +617,7 @@ jobs:
     name: Mutation tests
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -643,7 +643,7 @@ jobs:
       if: steps.scope.outputs.has_changes == 'true'
       run: |
         mkdir -p artifacts
-        uv run mutmut run --max-children 2
+        uv run mutmut run --max-children "$(nproc)"
         uv run mutmut results --all true > artifacts/mutation-results.txt
         uv run mutmut export-cicd-stats
         uv run python -m scripts.mutation_gate --enforce --changed
@@ -720,6 +720,7 @@ jobs:
     - database
     - container
     - contract
+    - mutation
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
