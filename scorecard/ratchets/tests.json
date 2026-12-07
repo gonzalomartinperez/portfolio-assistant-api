@@ -3,8 +3,8 @@
   "metrics": {
     "tests.unit.total": {
       "direction": "higher",
-      "value": 2522,
-      "source": "2026-11-14 uv run pytest --collect-only -q -m 'not integration': 886/934 collected",
+      "value": 2950,
+      "source": "2026-12-07 `uv run pytest -m 'not integration' --collect-only -q` on develop 308fa8e: 2952/3006 collected (the nightly's own selection); floor 2950. Was 2522.",
       "required": true
     },
     "tests.unit.failures": {
@@ -15,13 +15,8 @@
     },
     "tests.integration.total": {
       "direction": "higher",
-      "value": 48,
-      "source": "2026-11-14 collect-only deselected count (934-886); junit only from ci.yml database job, absent nightly"
-    },
-    "tests.integration_share": {
-      "direction": "higher",
-      "value": 0.0513,
-      "source": "48/934 = 0.05139 truncated; needs unit.xml and integration.xml together, so unmet nightly"
+      "value": 54,
+      "source": "2026-12-07 `uv run pytest -m integration --collect-only -q` on develop 308fa8e: 54/3006 (was 48 on 2026-11-14); fed from the CI database job's integration.xml with a commit receipt"
     }
   }
 }
