@@ -1,6 +1,7 @@
 """The offline detector: supported-locale routing and unsupported-prose rejection."""
 
 import tomllib
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -113,3 +114,45 @@ def test_the_dependency_set_has_no_language_detection_package():
 
     for name in ("lingua", "langdetect", "langid", "fasttext", "cld"):
         assert name not in declared
+
+
+REGRESSION_TURNS = [
+    "donde trabajaste antes de Rampy",
+    "Que lenguajes de programacion usas",
+    "Cuantos anos de experiencia tenes en Python?",
+    "Estas disponible para trabajar?",
+    "explicame RAG como si tuviera cinco anos",
+    "ejemplo de uso de la API",
+    "he trabajado con Python",
+    "Hey, contame de tus proyectos",
+    "Contame qué hiciste en Teamcubation",
+    "Vos sabés mucho de bases de datos?",
+]
+
+
+@pytest.mark.parametrize("text", REGRESSION_TURNS)
+def test_unaccented_and_voseo_spanish_is_spanish(text):
+    assert LocalLanguageDetector().supported(text) == "es"
+
+
+def test_decomposed_unicode_is_detected_like_composed_unicode():
+    text = "¿Qué proyectos desarrolló Gonzalo durante su carrera?"
+    decomposed = unicodedata.normalize("NFD", text)
+
+    assert decomposed != text
+    assert LocalLanguageDetector().supported(decomposed) == "es"
+    assert confidence_values(decomposed) == confidence_values(text)
+
+
+@pytest.mark.parametrize("text", ["hola", "Rampy", "RAG", "ok gracias", "a b", "Yes?"])
+def test_one_and_two_word_turns_never_route(text):
+    assert LocalLanguageDetector().supported(text) is None
+
+
+def test_unmarked_mixed_turns_follow_the_larger_function_word_share():
+    # Explicit requests ("responde en español") are resolved earlier by explicit_locale; for
+    # unmarked mixed turns the detector reports the language with more function words.
+    detector = LocalLanguageDetector()
+
+    assert detector.supported("The report says that Gonzalo worked at Rampy") == "en"
+    assert detector.supported("El informe dice que Gonzalo trabajó en Rampy") == "es"

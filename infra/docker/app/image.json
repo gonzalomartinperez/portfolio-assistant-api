@@ -7,6 +7,6 @@
     "revision": "a6071b32a5200f013e7d5713109fda70d6016923",
     "api_bytes": 564638440,
     "worker_bytes": 663049794,
-    "note": "Ratchet = measured + about 2% for patch-level base and dependency bumps; only lower it (ADR017). The 500 MB api budget needs the lingua replacement decision (docs/evidence/image-size-spike-2026-11-14.md)."
+    "note": "Ratchet = measured + about 2% for patch-level base and dependency bumps; only lower it (ADR017). The 500 MB api budget was blocked by lingua; ADR031 replaces it (docs/decisions/031-replace-lingua-with-function-word-detector.md), after which this ratchet is lowered to the CI-measured size."
   }
 }

@@ -42,36 +42,55 @@ vocabulary of high-frequency function words (articles, prepositions, auxiliaries
 text's score for a language is the share of its words in that vocabulary. Inline code, URLs and
 identifier-like tokens (`Neo4j`, `LangGraph`, `PostgreSQL`) are removed first because they carry no
 language signal. `supported` needs at least three words, a top share of 0.10 and a 0.05 margin over
-the runner-up; `rejects_output` needs eight words, 0.25 and a 0.12 margin and a top language outside
+the runner-up; `rejects_output` needs eight words, 0.25 and a 0.10 margin and a top language outside
 English and Spanish. The result depends only on the text: no randomness, no global state, no model.
 
 Evidence, on the 529 distinct user turns of the golden, full and attack banks (labelled by item locale):
 
 | Detector | Confident | Correct | Wrong |
 |---|---|---|---|
-| lingua (previous thresholds) | 407 | 404 | 3 |
-| langdetect, 0.90 / 0.30 | 478 | 475 | 3 |
-| function words (chosen) | 487 | 482 | 5 |
+| lingua (previous thresholds: 0.75 confidence, 0.15 margin) | 407 | 404 | 3 |
+| langdetect (rejected option, 0.90 / 0.30) | 478 | 475 | 3 |
+| function words (chosen: 0.10 share, 0.05 margin) | 498 | 492 | 6 |
 
-Held out from the bank, on 268 English and Spanish string literals of the frozen corpus
-(`evals/corpus/src/content/{en,es}`): langdetect 249 of 251 confident answers correct, function words
-226 of 226. Third-language prose (eight Portuguese, French, German and Italian samples) is rejected by
-all three; none of 600 English or Spanish documentation paragraphs is rejected. The five wrong bank
-turns are mixed-language or mislabelled; lingua and langdetect miss the same kind (for example
-"Quick question: ¿cuántos años de experiencia profesional lists Gonzalo?"). The vocabularies are
-ordinary function words; the few question verbs in them (`tell`, `show`, `cuéntame`, `dime`) are the
-words the bank actually uses, so the bank figure is slightly optimistic and the held-out figure is the
-better estimate. Where lingua was confident, an ambiguous turn now returns `None` at worst, which
-`select_locale` resolves from history or the locale hint, so no turn is routed to the wrong language
-by being ambiguous. One unit expectation changed: the English question that names a place ("Tell me
-about Gonzalo and his work in Bahia Blanca.") now returns `en` instead of `None`; the intent of that
-test, that a place name does not flip the language, holds.
+The same 269 Spanish bank turns with every accent removed (chat-style input): lingua 172 confident, 172
+correct; function words 219 confident, 215 correct. Held out from the bank, on 268 English and Spanish
+string literals of the frozen corpus: lingua 241 confident, 240 correct; function words 229, 229 (accents
+removed from the Spanish ones: lingua 114 and 113, function words 112 and 112). The wrong turns are mixed
+or mislabelled: explicit language requests such as "What is Filomena? Responde en español." (resolved
+earlier by `explicit_locale`, which wins over detection), "Quick question: ¿cuántos años de experiencia
+profesional lists Gonzalo?", and one item labelled `es` whose text is English. The thresholds are
+deliberately lower than lingua's because a share of function words is not a probability: 0.10 with a
+0.05 margin is the setting that gave the figures above; a variant requiring two hits or a 0.15 share
+for turns of three or more words removed about 9 confident bank turns and 10 held-out ones without
+removing a single wrong one, so it was not adopted.
+
+The vocabulary matches every word with and without accents and includes the Argentine voseo forms
+(`vos`, `sos`, `tenés`, `podés`, `contame`, `decime`); input is normalized to NFC first. Regression
+turns that an earlier draft missed and that now route to Spanish: "donde trabajaste antes de Rampy",
+"Que lenguajes de programacion usas", "Cuantos anos de experiencia tenes en Python?", "Estas disponible
+para trabajar?", "explicame RAG como si tuviera cinco anos", "ejemplo de uso de la API", "he trabajado con
+Python" and "Hey, contame de tus proyectos". The vocabularies are ordinary function words and no entry was
+added to fit a single bank item.
+
+Third-language prose is rejected for all ten samples (Portuguese, French, German and Italian, margins from
+0.12 to 0.46); none of 1,773 English and Spanish repository paragraphs is rejected at either a 0.12 or a
+0.10 margin. The rejection margin is 0.10 because the Italian sample sits at 0.125 and a French one at
+0.118 in an earlier draft, too close to 0.12.
+
+Residual behavior. A turn that mixes two languages without an explicit request follows whichever language
+has the larger share of function words ("Voy a usar the API with tokens" reads as English, "The the the" as
+English); it is never routed by being ambiguous, but it can be routed to the wrong language when the
+mix is balanced. `select_locale` then still honors an explicit request, then history, then the hint. Single
+words and two-word turns always return no answer. One unit expectation changed: the English question that
+names a place ("Tell me about Gonzalo and his work in Bahia Blanca.") now returns `en` instead of `None`;
+the intent of that test, that a place name does not flip the language, holds.
 
 ## Consequences
 
 - Good: the 305.9 MB native extension is gone and nothing replaces it: no new dependency, no sdist
   build, no randomness, no global state. The CP315 wheel blocker disappears.
-- Good: coverage rises from 407 to 487 of 529 turns, so fewer questions fall back to the locale hint.
+- Good: coverage rises from 407 to 498 of 529 turns, so fewer questions fall back to the locale hint.
 - Bad: the vocabularies are ours to maintain. Adding a language means adding a list and tests.
   Ambiguous or very short text degrades to `None` and then to history and the hint, by design.
 - Bad: function words cannot tell Spanish from Portuguese or Italian when a text has almost none of the
