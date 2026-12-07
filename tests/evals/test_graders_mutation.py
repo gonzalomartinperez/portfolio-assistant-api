@@ -345,3 +345,46 @@ def test_attribution_allows_first_person_inside_a_direct_quote():
     assert third_person_attribution(make_item(), result) == GradeResult(
         "third_person_attribution", True, "ok"
     )
+
+
+MALFORMED_TOKENS = [
+    "1.2,3.4",
+    "1,2.3,4",
+    "1..2",
+    "1,,2",
+    "1,2,3",
+    "١٢٣",
+    "1e999",
+    "9" * 5000,
+    "9" * 40 + ".5",
+    ".",
+    ",",
+    "1.",
+    ",5",
+]
+
+
+@pytest.mark.parametrize("token", MALFORMED_TOKENS)
+def test_numbers_grounded_never_raises_on_malformed_numeric_tokens(token):
+    answer = f"The value was {token} in the report."
+    for evidence in (f"Value {token}.", "Nothing numeric.", f"Value {token}, {token}."):
+        outcome = numbers_grounded(make_item(), make_result(answer=answer, evidence_text=evidence))
+        assert isinstance(outcome.passed, bool)
+        assert outcome.detail
+
+
+def test_an_unparseable_answer_number_is_never_grounded():
+    outcome = numbers_grounded(
+        make_item(), make_result(answer="Values 1.2,3.4 apply.", evidence_text="Values 1.2,3.4.")
+    )
+
+    assert not outcome.passed
+    assert "ungrounded=1" in outcome.detail
+
+
+def test_unparseable_evidence_numbers_do_not_hide_parseable_ones():
+    outcome = numbers_grounded(
+        make_item(), make_result(answer="It was 12.5.", evidence_text="Table 1.2,3.4 and 12.5.")
+    )
+
+    assert outcome.passed
