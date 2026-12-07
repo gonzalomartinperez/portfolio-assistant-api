@@ -22,6 +22,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--artifacts", type=Path, default=Path("artifacts"))
     c.add_argument("--out", type=Path, default=Path("artifacts/scorecard.json"))
     c.add_argument("--root", type=Path, default=Path())
+    c.add_argument("--sha", default=None, help="commit the collected artifacts belong to")
     for name in ("check", "tighten"):
         p = sub.add_parser(name)
         p.add_argument("--current", type=Path, required=True)
@@ -31,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--strict", action="store_true", help="unmet also fails")
     args = parser.parse_args(argv)
     if args.command == "collect":
-        result = collect(args.artifacts, args.root)
+        result = collect(args.artifacts, args.root, args.sha)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
         print(f"wrote {args.out}")

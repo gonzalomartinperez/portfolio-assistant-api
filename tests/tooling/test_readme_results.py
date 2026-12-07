@@ -43,8 +43,8 @@ def test_table_renders_measured_values_and_marks_the_rest_unmeasured(tmp_path):
     assert f"| Lint (ruff) | 0 findings | [`static.ruff_findings`]({SNAPSHOT}) |" in lines
     assert any("| Types (mypy --strict src) | 89 errors |" in line for line in lines)
     assert any("1,234 tests, 0 failed, 7 skipped" in line for line in lines)
-    assert any("Branch coverage (offline lane) | 87.5%" in line for line in lines)
-    for check in ("Integration tests", "Golden replay pass rate", "Mutation score"):
+    assert any("combined) | 87.5% branch" in line for line in lines)
+    for check in ("Integration tests", "Golden replay pass rate", "Mutation score (weekly run)"):
         assert any(line.startswith(f"| {check} | {UNMEASURED} |") for line in lines), check
     assert any(line.startswith(f"| Image size | {UNMEASURED} |") for line in lines)
 
@@ -95,3 +95,15 @@ def test_write_then_check_round_trip(tmp_path):
 def test_committed_readme_is_in_sync_with_the_committed_snapshot():
     assert Path(SNAPSHOT.replace("2000-01-01", "2026-11-14")).exists()
     assert main(["--check"]) == 0
+
+
+def test_ci_measured_rows_name_the_commit_that_produced_them(tmp_path):
+    card = scorecard(**{"tests.integration.total": 50, "tests.integration.failures": 0})
+    card["metrics"]["coverage.line_rate"] = metric(0.96)
+    for key in ("coverage.branch_rate", "tests.integration.total"):
+        card["metrics"][key]["sha"] = "abcdef0123456789"
+    card["metrics"]["mutation.score"] = {**metric(84.43), "sha": "1234567890"}
+    lines = render_table(card, tmp_path, SNAPSHOT).splitlines()
+    assert any("87.5% branch, 96.0% line (CI `abcdef0`)" in line for line in lines)
+    assert any("50 tests, 0 failed (CI `abcdef0`)" in line for line in lines)
+    assert any("84.43% killed (weekly run `1234567`)" in line for line in lines)

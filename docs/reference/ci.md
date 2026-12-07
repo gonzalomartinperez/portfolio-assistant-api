@@ -26,7 +26,7 @@ GitHub-managed and are recorded by Actions.
 | database / Database tests | Real PostgreSQL/Neo4j migrations, snapshot indexing, integration and bilingual fixture evaluation | classify, static |
 | container / Container verification | Own isolated databases/corpus, hadolint on both Dockerfiles, explicit api and worker builds (`VERSION`, `REVISION`, `CREATED` build args), container-structure-test and Dockle on both images, size ratchet (`infra/docker/app/image.json`), full Trivy scans of api, worker and PostgreSQL, non-root streaming/SIGTERM/proxy and tested image identity | classify, static |
 | ci-gate / ci-gate | Always-evaluated fail-closed aggregate: every job classify selected must succeed; unselected jobs may be skipped | Every other job |
-| checks / Required checks | Transitional alias that passes only when `ci-gate` succeeds | ci-gate |
+| checks / Required checks | Transitional alias that passes only when `ci-gate` succeeds. Nothing requires it any more (the `standard-develop` ruleset requires `ci-gate`, read 2026-12-06), so the job can be deleted, but deleting it also needs `scripts/ci_profile.py` (the `"checks": "Required checks"` entry at line 29), its negative fixtures, the stale comment above the job in `ci.yml`, and the `implement-task` and `verify-release` skills under `.agents/skills/` updated together | ci-gate |
 
 The workflow invariants are enforced by scripts/ci_profile.py and its negative
 fixtures. Pushes to develop/main, merge-group, manual and reusable events always run
@@ -53,9 +53,9 @@ runs (no PR event), run every job. A broken profile map fails `classify`, so the
 `scripts/ci_profile.py` and `tests/harness/test_ci_profile.py` require every tracked file to match a profile.
 
 `ci-gate` is the single required check going forward. It needs every other job, requires every
-selected job to succeed, and tolerates a skip only for unselected jobs. Until the owner switches
-branch protection from `Required checks` to `ci-gate`, the transitional `checks` job mirrors the
-`ci-gate` result; remove it after the switch (see reference/repo-settings.md).
+selected job to succeed, and tolerates a skip only for unselected jobs. The
+`standard-develop` ruleset already requires `ci-gate` (strict), so the transitional `checks` job that
+mirrors its result is no longer required by anything and can be removed (see reference/repo-settings.md).
 
 Static checks compile the authored bilingual question bank and reject generated
 drift. The real-service job exercises ten development cases spanning all topics and
@@ -74,6 +74,7 @@ Test modules are grouped by purpose. Run individual lanes with these commands:
 | Architecture | `tests/architecture/` | `uv run pytest -q tests/architecture` |
 | Contract | `tests/contract/` | `uv run pytest -q tests/contract` |
 | End to end | `tests/e2e/` (marker `e2e`; one visitor journey over the composed API with fakes) | `uv run pytest -q tests/e2e` |
+| Container end to end | `tests/e2e/test_container_journey.py` (marker `container_e2e`; 12 black-box cases against the built image with the fixture provider and the job's PostgreSQL and Neo4j) | container job, `E2E_IMAGE=portfolio-assistant-api:ci uv run pytest -q -m container_e2e tests/e2e/test_container_journey.py`; skipped without `E2E_IMAGE` (or `E2E_BASE_URL` for a running API) |
 | Evals | `tests/evals/` | `uv run pytest -q tests/evals` |
 | Tooling | `tests/tooling/` | `uv run pytest -q tests/tooling` |
 | Harness | `tests/harness/` | `uv run pytest -q tests/harness` |

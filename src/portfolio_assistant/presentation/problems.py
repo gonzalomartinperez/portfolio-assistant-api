@@ -6,6 +6,7 @@ added. Codes form a closed vocabulary: anything outside the catalog is reported 
 no framework or provider text can reach a response body.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
@@ -270,16 +271,46 @@ STREAM_ONLY: dict[str, Problem] = {
 }
 
 
+_STREAM_LOOKUP: dict[str, Problem] = {key: value for key, value in CATALOG.items()}  # noqa: C416
+_STREAM_LOOKUP.update(STREAM_ONLY)
+
+
+def _stream_entry(code: str) -> tuple[str, Problem, bool]:
+    """Resolve a `run.failed` code to `(catalog key, entry, listed)`; unlisted maps to the generic entry."""
+    problem = _STREAM_LOOKUP.get(code)
+    if problem is None:
+        return "generation_failed", STREAM_ONLY["generation_failed"], False
+    return code, problem, True
+
+
 def stream_failure(code: str) -> dict[str, object]:
     """`retryable` and EN and ES `messages` for a `run.failed` code (contract v1.1, ADR 030).
 
     `retryable` invites an explicit visitor retry; clients never resubmit a run automatically.
+    An unlisted code gets the generic text and no retry invitation (the safe default).
     """
-    problem = STREAM_ONLY.get(code) or CATALOG.get(code)  # type: ignore[call-overload]
-    if problem is None:  # unlisted: generic text, and no retry invitation (the safe default)
-        fallback = STREAM_ONLY["generation_failed"]
-        return {"retryable": False, "messages": {"en": fallback.en, "es": fallback.es}}
-    return {"retryable": problem.retryable, "messages": {"en": problem.en, "es": problem.es}}
+    _, problem, listed = _stream_entry(code)
+    return {
+        "retryable": problem.retryable and listed,
+        "messages": {"en": problem.en, "es": problem.es},
+    }
+
+
+def stream_problem(code: str, run_id: object) -> dict[str, object]:
+    """RFC 9457 members for a `run.failed` payload (additive contract v1.2, ADR 030 amendment).
+
+    `type` stays in the closed vocabulary: an unlisted code reports `generation_failed`, as the
+    messages do. `status` is nominal, not an HTTP status. `instance` identifies the run, since a
+    stream failure has no HTTP request.
+    """
+    key, problem, _ = _stream_entry(code)
+    return {
+        "type": TYPE_PREFIX + key,
+        "title": problem.title,
+        "status": problem.status,
+        "detail": problem.en,
+        "instance": f"urn:run:{run_id}",
+    }
 
 
 FALLBACK_BY_STATUS: dict[int, ErrorCode] = {
@@ -361,9 +392,63 @@ def headers(code: ErrorCode) -> dict[str, str]:
     return {"Retry-After": str(after)} if after is not None else {}
 
 
+LEGACY_MEDIA_TYPE = "application/json"
+
+
+_WEIGHT = re.compile(r"0(\.[0-9]{0,3})?|1(\.0{0,3})?")  # RFC 9110 qvalue; rejects +, e, > 3 digits
+
+
+def _accept_ranges(accept: str) -> list[tuple[str, str, float]]:
+    """Parse an `Accept` header into `(type, subtype, q)`; malformed ranges are ignored."""
+    ranges: list[tuple[str, str, float]] = []
+    for item in accept.split(","):
+        head, *params = (part.strip() for part in item.split(";"))
+        main, slash, sub = head.lower().partition("/")
+        if not slash or not main or not sub or "/" in sub:
+            continue
+        weight = 1.0
+        for param in params:
+            name, _, value = param.partition("=")
+            if name.strip().lower() == "q":
+                value = value.strip()
+                weight = float(value) if _WEIGHT.fullmatch(value) else -1.0
+                break
+        if 0.0 <= weight <= 1.0:  # NaN and out-of-range weights fail this test
+            ranges.append((main, sub, weight))
+    return ranges
+
+
+def _quality(ranges: list[tuple[str, str, float]], media: str) -> tuple[float, int]:
+    """Weight and specificity (2 exact, 1 `type/*`, 0 `*/*`) of the best-matching range."""
+    main, _, sub = media.partition("/")
+    best, specificity = 0.0, -1
+    for range_main, range_sub, weight in ranges:
+        if range_main == main and range_sub == sub:
+            level = 2
+        elif range_main == main and range_sub == "*":
+            level = 1
+        elif range_main == "*" and range_sub == "*":
+            level = 0
+        else:
+            continue
+        if level > specificity:
+            best, specificity = weight, level
+    return best, specificity
+
+
 def media_type(accept: str) -> str:
-    """`application/problem+json` when the client asks for it; v1 clients keep `application/json`."""
-    return PROBLEM_MEDIA_TYPE if PROBLEM_MEDIA_TYPE in accept.lower() else "application/json"
+    """Negotiate `application/problem+json` against the v1 `application/json` (RFC 9110).
+
+    The problem type wins only when the client weights it above `application/json`, or equally
+    when it names it explicitly; wildcards, a missing or malformed header and `q=0` keep the v1
+    `application/json` default, so v1 clients are unaffected.
+    """
+    ranges = _accept_ranges(accept)
+    problem, problem_level = _quality(ranges, PROBLEM_MEDIA_TYPE)
+    legacy, _ = _quality(ranges, LEGACY_MEDIA_TYPE)
+    if problem > legacy or (problem > 0 and problem == legacy and problem_level == 2):
+        return PROBLEM_MEDIA_TYPE
+    return LEGACY_MEDIA_TYPE
 
 
 def response(code: str, status: int, request_id: str, accept: str = "") -> JSONResponse:
