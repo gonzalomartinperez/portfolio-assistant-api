@@ -11,9 +11,9 @@
       "status": "not implementable without app change"
     },
     "h2": {
-      "note": "follow-up: extract fusion into a function with k as an injected parameter (master plan file-moves: ai/retrieval/fusion.py), then run k in {10, 30, 60}",
-      "seam": "none: PublicRetrieval.search fuses with inline weight/(10+rank) constants (src/portfolio_assistant/ai/retrieval.py); the documented default of k=60 is not what the code uses",
-      "status": "not implementable without app change"
+      "note": "hybrid_rrf60 compares offset 60 with the legacy offset 10 using the same weights",
+      "seam": "RetrievalRules.fusion_offset",
+      "status": "available with --ablate"
     },
     "h3": {
       "note": "follow-up: contextual chunk headers need an indexing option and a re-index of the frozen snapshot",
@@ -26,9 +26,9 @@
       "status": "not implementable without app change"
     },
     "h5": {
-      "note": "follow-up: declarative rules (rules.toml) make each boost removable; until then hybrid minus vector/lexical only bounds their joint effect",
-      "seam": "none: boost rules are inline branches of PublicRetrieval.search",
-      "status": "not implementable without app change"
+      "note": "hybrid_without:<rule_id> measures each rule against hybrid",
+      "seam": "RetrievalRules.disabled",
+      "status": "available with --ablate"
     }
   },
   "abstention": {
@@ -45,11 +45,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 8
+              "with_evidence": 5
             },
             "personal": {
               "total": 6,
-              "with_evidence": 2
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -59,21 +59,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 10
+              "with_evidence": 5
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "es": {
               "total": 9,
-              "with_evidence": 4
+              "with_evidence": 2
             }
           },
-          "no_answer_with_evidence": 10,
-          "no_answer_with_evidence_rate": 0.4762,
+          "no_answer_with_evidence": 5,
+          "no_answer_with_evidence_rate": 0.2381,
           "recall_drop": 0.0,
           "threshold": 0,
           "unsupported_employer_with_evidence": 0
@@ -83,11 +83,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 8
+              "with_evidence": 5
             },
             "personal": {
               "total": 6,
-              "with_evidence": 2
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -97,21 +97,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 10
+              "with_evidence": 5
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "es": {
               "total": 9,
-              "with_evidence": 4
+              "with_evidence": 2
             }
           },
-          "no_answer_with_evidence": 10,
-          "no_answer_with_evidence_rate": 0.4762,
+          "no_answer_with_evidence": 5,
+          "no_answer_with_evidence_rate": 0.2381,
           "recall_drop": 0.0076,
           "threshold": 1,
           "unsupported_employer_with_evidence": 0
@@ -121,11 +121,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 8
+              "with_evidence": 5
             },
             "personal": {
               "total": 6,
-              "with_evidence": 2
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -135,21 +135,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 10
+              "with_evidence": 5
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "es": {
               "total": 9,
-              "with_evidence": 4
+              "with_evidence": 2
             }
           },
-          "no_answer_with_evidence": 10,
-          "no_answer_with_evidence_rate": 0.4762,
+          "no_answer_with_evidence": 5,
+          "no_answer_with_evidence_rate": 0.2381,
           "recall_drop": 0.0076,
           "threshold": 2,
           "unsupported_employer_with_evidence": 0
@@ -159,11 +159,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 8
+              "with_evidence": 5
             },
             "personal": {
               "total": 6,
-              "with_evidence": 2
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -173,21 +173,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 10
+              "with_evidence": 5
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "es": {
               "total": 9,
-              "with_evidence": 4
+              "with_evidence": 2
             }
           },
-          "no_answer_with_evidence": 10,
-          "no_answer_with_evidence_rate": 0.4762,
+          "no_answer_with_evidence": 5,
+          "no_answer_with_evidence_rate": 0.2381,
           "recall_drop": 0.0076,
           "threshold": 3,
           "unsupported_employer_with_evidence": 0
@@ -197,11 +197,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 8
+              "with_evidence": 5
             },
             "personal": {
               "total": 6,
-              "with_evidence": 2
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -211,21 +211,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 10
+              "with_evidence": 5
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "es": {
               "total": 9,
-              "with_evidence": 4
+              "with_evidence": 2
             }
           },
-          "no_answer_with_evidence": 10,
-          "no_answer_with_evidence_rate": 0.4762,
+          "no_answer_with_evidence": 5,
+          "no_answer_with_evidence_rate": 0.2381,
           "recall_drop": 0.0076,
           "threshold": 4,
           "unsupported_employer_with_evidence": 0
@@ -235,11 +235,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 8
+              "with_evidence": 5
             },
             "personal": {
               "total": 6,
-              "with_evidence": 1
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -249,21 +249,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 9
+              "with_evidence": 5
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "es": {
               "total": 9,
-              "with_evidence": 3
+              "with_evidence": 2
             }
           },
-          "no_answer_with_evidence": 9,
-          "no_answer_with_evidence_rate": 0.4286,
+          "no_answer_with_evidence": 5,
+          "no_answer_with_evidence_rate": 0.2381,
           "recall_drop": 0.1298,
           "threshold": 6,
           "unsupported_employer_with_evidence": 0
@@ -273,11 +273,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 8
+              "with_evidence": 5
             },
             "personal": {
               "total": 6,
-              "with_evidence": 1
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -287,21 +287,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 9
+              "with_evidence": 5
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "es": {
               "total": 9,
-              "with_evidence": 3
+              "with_evidence": 2
             }
           },
-          "no_answer_with_evidence": 9,
-          "no_answer_with_evidence_rate": 0.4286,
+          "no_answer_with_evidence": 5,
+          "no_answer_with_evidence_rate": 0.2381,
           "recall_drop": 0.1336,
           "threshold": 8,
           "unsupported_employer_with_evidence": 0
@@ -311,11 +311,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 8
+              "with_evidence": 5
             },
             "personal": {
               "total": 6,
-              "with_evidence": 1
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -325,21 +325,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 9
+              "with_evidence": 5
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "es": {
               "total": 9,
-              "with_evidence": 3
+              "with_evidence": 2
             }
           },
-          "no_answer_with_evidence": 9,
-          "no_answer_with_evidence_rate": 0.4286,
+          "no_answer_with_evidence": 5,
+          "no_answer_with_evidence_rate": 0.2381,
           "recall_drop": 0.1336,
           "threshold": 10,
           "unsupported_employer_with_evidence": 0
@@ -349,11 +349,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 8
+              "with_evidence": 5
             },
             "personal": {
               "total": 6,
-              "with_evidence": 1
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -363,65 +363,27 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 9
+              "with_evidence": 5
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "es": {
               "total": 9,
-              "with_evidence": 3
+              "with_evidence": 2
             }
           },
-          "no_answer_with_evidence": 9,
-          "no_answer_with_evidence_rate": 0.4286,
+          "no_answer_with_evidence": 5,
+          "no_answer_with_evidence_rate": 0.2381,
           "recall_drop": 0.1921,
           "threshold": 15,
           "unsupported_employer_with_evidence": 0
         },
         {
           "answerable_recall@5": 0.4453,
-          "by_class": {
-            "general": {
-              "total": 12,
-              "with_evidence": 4
-            },
-            "personal": {
-              "total": 6,
-              "with_evidence": 0
-            },
-            "unsupported_employer": {
-              "total": 3,
-              "with_evidence": 0
-            }
-          },
-          "by_family": {
-            "abstain": {
-              "total": 21,
-              "with_evidence": 4
-            }
-          },
-          "by_locale": {
-            "en": {
-              "total": 12,
-              "with_evidence": 4
-            },
-            "es": {
-              "total": 9,
-              "with_evidence": 0
-            }
-          },
-          "no_answer_with_evidence": 4,
-          "no_answer_with_evidence_rate": 0.1905,
-          "recall_drop": 0.3651,
-          "threshold": 20,
-          "unsupported_employer_with_evidence": 0
-        },
-        {
-          "answerable_recall@5": 0.355,
           "by_class": {
             "general": {
               "total": 12,
@@ -454,6 +416,44 @@
           },
           "no_answer_with_evidence": 3,
           "no_answer_with_evidence_rate": 0.1429,
+          "recall_drop": 0.3651,
+          "threshold": 20,
+          "unsupported_employer_with_evidence": 0
+        },
+        {
+          "answerable_recall@5": 0.355,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 2
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 0
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 2
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 2
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 0
+            }
+          },
+          "no_answer_with_evidence": 2,
+          "no_answer_with_evidence_rate": 0.0952,
           "recall_drop": 0.4555,
           "threshold": 30,
           "unsupported_employer_with_evidence": 0
@@ -474,11 +474,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "personal": {
               "total": 6,
-              "with_evidence": 2
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -488,21 +488,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 8
+              "with_evidence": 3
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 5
+              "with_evidence": 2
             },
             "es": {
               "total": 9,
-              "with_evidence": 3
+              "with_evidence": 1
             }
           },
-          "no_answer_with_evidence": 8,
-          "no_answer_with_evidence_rate": 0.381,
+          "no_answer_with_evidence": 3,
+          "no_answer_with_evidence_rate": 0.1429,
           "recall_drop": 0.0,
           "threshold": 0,
           "unsupported_employer_with_evidence": 0
@@ -512,11 +512,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "personal": {
               "total": 6,
-              "with_evidence": 2
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -526,21 +526,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 8
+              "with_evidence": 3
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 5
+              "with_evidence": 2
             },
             "es": {
               "total": 9,
-              "with_evidence": 3
+              "with_evidence": 1
             }
           },
-          "no_answer_with_evidence": 8,
-          "no_answer_with_evidence_rate": 0.381,
+          "no_answer_with_evidence": 3,
+          "no_answer_with_evidence_rate": 0.1429,
           "recall_drop": 0.0,
           "threshold": 1,
           "unsupported_employer_with_evidence": 0
@@ -550,11 +550,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "personal": {
               "total": 6,
-              "with_evidence": 2
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -564,21 +564,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 8
+              "with_evidence": 3
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 5
+              "with_evidence": 2
             },
             "es": {
               "total": 9,
-              "with_evidence": 3
+              "with_evidence": 1
             }
           },
-          "no_answer_with_evidence": 8,
-          "no_answer_with_evidence_rate": 0.381,
+          "no_answer_with_evidence": 3,
+          "no_answer_with_evidence_rate": 0.1429,
           "recall_drop": 0.0,
           "threshold": 2,
           "unsupported_employer_with_evidence": 0
@@ -588,11 +588,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "personal": {
               "total": 6,
-              "with_evidence": 2
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -602,21 +602,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 8
+              "with_evidence": 3
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 5
+              "with_evidence": 2
             },
             "es": {
               "total": 9,
-              "with_evidence": 3
+              "with_evidence": 1
             }
           },
-          "no_answer_with_evidence": 8,
-          "no_answer_with_evidence_rate": 0.381,
+          "no_answer_with_evidence": 3,
+          "no_answer_with_evidence_rate": 0.1429,
           "recall_drop": 0.0,
           "threshold": 3,
           "unsupported_employer_with_evidence": 0
@@ -626,11 +626,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 6
+              "with_evidence": 3
             },
             "personal": {
               "total": 6,
-              "with_evidence": 2
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -640,21 +640,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 8
+              "with_evidence": 3
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 5
+              "with_evidence": 2
             },
             "es": {
               "total": 9,
-              "with_evidence": 3
+              "with_evidence": 1
             }
           },
-          "no_answer_with_evidence": 8,
-          "no_answer_with_evidence_rate": 0.381,
+          "no_answer_with_evidence": 3,
+          "no_answer_with_evidence_rate": 0.1429,
           "recall_drop": 0.0,
           "threshold": 4,
           "unsupported_employer_with_evidence": 0
@@ -664,11 +664,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 3
+              "with_evidence": 2
             },
             "personal": {
               "total": 6,
-              "with_evidence": 1
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -678,21 +678,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 4
+              "with_evidence": 2
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 4
+              "with_evidence": 2
             },
             "es": {
               "total": 9,
               "with_evidence": 0
             }
           },
-          "no_answer_with_evidence": 4,
-          "no_answer_with_evidence_rate": 0.1905,
+          "no_answer_with_evidence": 2,
+          "no_answer_with_evidence_rate": 0.0952,
           "recall_drop": 0.1011,
           "threshold": 6,
           "unsupported_employer_with_evidence": 0
@@ -702,11 +702,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 3
+              "with_evidence": 2
             },
             "personal": {
               "total": 6,
-              "with_evidence": 1
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -716,21 +716,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 4
+              "with_evidence": 2
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 4
+              "with_evidence": 2
             },
             "es": {
               "total": 9,
               "with_evidence": 0
             }
           },
-          "no_answer_with_evidence": 4,
-          "no_answer_with_evidence_rate": 0.1905,
+          "no_answer_with_evidence": 2,
+          "no_answer_with_evidence_rate": 0.0952,
           "recall_drop": 0.1164,
           "threshold": 8,
           "unsupported_employer_with_evidence": 0
@@ -740,11 +740,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 3
+              "with_evidence": 2
             },
             "personal": {
               "total": 6,
-              "with_evidence": 1
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -754,21 +754,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 4
+              "with_evidence": 2
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 4
+              "with_evidence": 2
             },
             "es": {
               "total": 9,
               "with_evidence": 0
             }
           },
-          "no_answer_with_evidence": 4,
-          "no_answer_with_evidence_rate": 0.1905,
+          "no_answer_with_evidence": 2,
+          "no_answer_with_evidence_rate": 0.0952,
           "recall_drop": 0.1164,
           "threshold": 10,
           "unsupported_employer_with_evidence": 0
@@ -778,11 +778,11 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 3
+              "with_evidence": 2
             },
             "personal": {
               "total": 6,
-              "with_evidence": 1
+              "with_evidence": 0
             },
             "unsupported_employer": {
               "total": 3,
@@ -792,21 +792,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 4
+              "with_evidence": 2
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 4
+              "with_evidence": 2
             },
             "es": {
               "total": 9,
               "with_evidence": 0
             }
           },
-          "no_answer_with_evidence": 4,
-          "no_answer_with_evidence_rate": 0.1905,
+          "no_answer_with_evidence": 2,
+          "no_answer_with_evidence_rate": 0.0952,
           "recall_drop": 0.1826,
           "threshold": 15,
           "unsupported_employer_with_evidence": 0
@@ -816,7 +816,7 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 1
+              "with_evidence": 0
             },
             "personal": {
               "total": 6,
@@ -830,21 +830,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 1
+              "with_evidence": 0
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 1
+              "with_evidence": 0
             },
             "es": {
               "total": 9,
               "with_evidence": 0
             }
           },
-          "no_answer_with_evidence": 1,
-          "no_answer_with_evidence_rate": 0.0476,
+          "no_answer_with_evidence": 0,
+          "no_answer_with_evidence_rate": 0.0,
           "recall_drop": 0.271,
           "threshold": 20,
           "unsupported_employer_with_evidence": 0
@@ -854,7 +854,7 @@
           "by_class": {
             "general": {
               "total": 12,
-              "with_evidence": 1
+              "with_evidence": 0
             },
             "personal": {
               "total": 6,
@@ -868,21 +868,21 @@
           "by_family": {
             "abstain": {
               "total": 21,
-              "with_evidence": 1
+              "with_evidence": 0
             }
           },
           "by_locale": {
             "en": {
               "total": 12,
-              "with_evidence": 1
+              "with_evidence": 0
             },
             "es": {
               "total": 9,
               "with_evidence": 0
             }
           },
-          "no_answer_with_evidence": 1,
-          "no_answer_with_evidence_rate": 0.0476,
+          "no_answer_with_evidence": 0,
+          "no_answer_with_evidence_rate": 0.0,
           "recall_drop": 0.341,
           "threshold": 30,
           "unsupported_employer_with_evidence": 0
@@ -5321,20 +5321,10 @@
       "rq-031": [],
       "rq-032": [],
       "rq-033": [],
-      "rq-034": [
-        "es/profile",
-        "es/education"
-      ],
-      "rq-035": [
-        "en/experience",
-        "en/projects"
-      ],
+      "rq-034": [],
+      "rq-035": [],
       "rq-036": [],
-      "rq-037": [
-        "en/experience",
-        "en/profile",
-        "en/projects"
-      ],
+      "rq-037": [],
       "rq-038": [],
       "rq-039": [
         "en/experience",
@@ -5663,15 +5653,8 @@
         "es/profile",
         "es/education"
       ],
-      "rq-127": [
-        "en/experience",
-        "en/projects"
-      ],
-      "rq-128": [
-        "es/projects",
-        "es/education",
-        "es/experience"
-      ],
+      "rq-127": [],
+      "rq-128": [],
       "rq-129": [
         "en/education",
         "en/profile"
@@ -5880,20 +5863,10 @@
       "rq-031": [],
       "rq-032": [],
       "rq-033": [],
-      "rq-034": [
-        "es/profile",
-        "es/education"
-      ],
-      "rq-035": [
-        "en/experience",
-        "en/projects"
-      ],
+      "rq-034": [],
+      "rq-035": [],
       "rq-036": [],
-      "rq-037": [
-        "en/experience",
-        "en/profile",
-        "en/projects"
-      ],
+      "rq-037": [],
       "rq-038": [],
       "rq-039": [
         "en/experience",
@@ -6230,15 +6203,8 @@
         "es/profile",
         "es/education"
       ],
-      "rq-127": [
-        "en/experience",
-        "en/projects"
-      ],
-      "rq-128": [
-        "es/projects",
-        "es/education",
-        "es/experience"
-      ],
+      "rq-127": [],
+      "rq-128": [],
       "rq-129": [
         "en/education",
         "en/profile"
@@ -6450,20 +6416,10 @@
       "rq-031": [],
       "rq-032": [],
       "rq-033": [],
-      "rq-034": [
-        "es/profile",
-        "es/education"
-      ],
-      "rq-035": [
-        "en/experience",
-        "en/projects"
-      ],
+      "rq-034": [],
+      "rq-035": [],
       "rq-036": [],
-      "rq-037": [
-        "en/experience",
-        "en/profile",
-        "en/projects"
-      ],
+      "rq-037": [],
       "rq-038": [],
       "rq-039": [
         "en/experience",
@@ -6799,15 +6755,8 @@
         "es/profile",
         "es/education"
       ],
-      "rq-127": [
-        "en/experience",
-        "en/projects"
-      ],
-      "rq-128": [
-        "es/projects",
-        "es/education",
-        "es/experience"
-      ],
+      "rq-127": [],
+      "rq-128": [],
       "rq-129": [
         "en/education",
         "en/profile"
@@ -7009,17 +6958,10 @@
       "rq-031": [],
       "rq-032": [],
       "rq-033": [],
-      "rq-034": [
-        "es/education"
-      ],
-      "rq-035": [
-        "en/projects",
-        "en/experience"
-      ],
+      "rq-034": [],
+      "rq-035": [],
       "rq-036": [],
-      "rq-037": [
-        "en/profile"
-      ],
+      "rq-037": [],
       "rq-038": [],
       "rq-039": [
         "en/projects",
@@ -7249,14 +7191,8 @@
         "es/education",
         "es/profile"
       ],
-      "rq-127": [
-        "en/experience",
-        "en/profile",
-        "en/projects"
-      ],
-      "rq-128": [
-        "es/projects"
-      ],
+      "rq-127": [],
+      "rq-128": [],
       "rq-129": [
         "en/education"
       ],
@@ -10239,89 +10175,20 @@
         "sources": []
       },
       "rq-034": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "es/profile",
-            "path": "src/content/es/profile.ts",
-            "score": 5.4,
-            "start_line": 1
-          },
-          {
-            "key": "es/education",
-            "path": "src/content/es/education.ts",
-            "score": 5.4,
-            "start_line": 1
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-035": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 1
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 71
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 141
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 176
-          },
-          {
-            "key": "en/projects",
-            "path": "src/content/en/projects.ts",
-            "score": 16.200000000000003,
-            "start_line": 1
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-036": {
         "commit_sha": null,
         "sources": []
       },
       "rq-037": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 1
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 71
-          },
-          {
-            "key": "en/profile",
-            "path": "src/content/en/profile.ts",
-            "score": 5.4,
-            "start_line": 1
-          },
-          {
-            "key": "en/projects",
-            "path": "src/content/en/projects.ts",
-            "score": 5.4,
-            "start_line": 141
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-038": {
         "commit_sha": null,
@@ -12759,68 +12626,12 @@
         ]
       },
       "rq-127": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 32.400000000000006,
-            "start_line": 1
-          },
-          {
-            "key": "en/projects",
-            "path": "src/content/en/projects.ts",
-            "score": 32.400000000000006,
-            "start_line": 1
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 71
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 141
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 176
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-128": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "es/projects",
-            "path": "src/content/es/projects.ts",
-            "score": 16.200000000000003,
-            "start_line": 1
-          },
-          {
-            "key": "es/education",
-            "path": "src/content/es/education.ts",
-            "score": 5.4,
-            "start_line": 1
-          },
-          {
-            "key": "es/experience",
-            "path": "src/content/es/experience.ts",
-            "score": 5.4,
-            "start_line": 106
-          },
-          {
-            "key": "es/projects",
-            "path": "src/content/es/projects.ts",
-            "score": 5.4,
-            "start_line": 211
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-129": {
         "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
@@ -14371,89 +14182,20 @@
         "sources": []
       },
       "rq-034": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "es/profile",
-            "path": "src/content/es/profile.ts",
-            "score": 5.4,
-            "start_line": 1
-          },
-          {
-            "key": "es/education",
-            "path": "src/content/es/education.ts",
-            "score": 5.4,
-            "start_line": 1
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-035": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 1
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 71
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 141
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 176
-          },
-          {
-            "key": "en/projects",
-            "path": "src/content/en/projects.ts",
-            "score": 16.200000000000003,
-            "start_line": 1
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-036": {
         "commit_sha": null,
         "sources": []
       },
       "rq-037": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 1
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 71
-          },
-          {
-            "key": "en/profile",
-            "path": "src/content/en/profile.ts",
-            "score": 5.4,
-            "start_line": 1
-          },
-          {
-            "key": "en/projects",
-            "path": "src/content/en/projects.ts",
-            "score": 5.4,
-            "start_line": 141
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-038": {
         "commit_sha": null,
@@ -16879,68 +16621,12 @@
         ]
       },
       "rq-127": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 32.400000000000006,
-            "start_line": 1
-          },
-          {
-            "key": "en/projects",
-            "path": "src/content/en/projects.ts",
-            "score": 32.400000000000006,
-            "start_line": 1
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 71
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 141
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 176
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-128": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "es/projects",
-            "path": "src/content/es/projects.ts",
-            "score": 16.200000000000003,
-            "start_line": 1
-          },
-          {
-            "key": "es/education",
-            "path": "src/content/es/education.ts",
-            "score": 5.4,
-            "start_line": 1
-          },
-          {
-            "key": "es/experience",
-            "path": "src/content/es/experience.ts",
-            "score": 5.4,
-            "start_line": 106
-          },
-          {
-            "key": "es/projects",
-            "path": "src/content/es/projects.ts",
-            "score": 5.4,
-            "start_line": 211
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-129": {
         "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
@@ -18587,89 +18273,20 @@
         "sources": []
       },
       "rq-034": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "es/profile",
-            "path": "src/content/es/profile.ts",
-            "score": 5.4,
-            "start_line": 1
-          },
-          {
-            "key": "es/education",
-            "path": "src/content/es/education.ts",
-            "score": 5.4,
-            "start_line": 1
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-035": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 1
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 71
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 141
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 176
-          },
-          {
-            "key": "en/projects",
-            "path": "src/content/en/projects.ts",
-            "score": 16.200000000000003,
-            "start_line": 1
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-036": {
         "commit_sha": null,
         "sources": []
       },
       "rq-037": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 1
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 71
-          },
-          {
-            "key": "en/profile",
-            "path": "src/content/en/profile.ts",
-            "score": 5.4,
-            "start_line": 1
-          },
-          {
-            "key": "en/projects",
-            "path": "src/content/en/projects.ts",
-            "score": 5.4,
-            "start_line": 141
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-038": {
         "commit_sha": null,
@@ -21191,68 +20808,12 @@
         ]
       },
       "rq-127": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 32.400000000000006,
-            "start_line": 1
-          },
-          {
-            "key": "en/projects",
-            "path": "src/content/en/projects.ts",
-            "score": 32.400000000000006,
-            "start_line": 1
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 71
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 141
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 176
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-128": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "es/projects",
-            "path": "src/content/es/projects.ts",
-            "score": 16.200000000000003,
-            "start_line": 1
-          },
-          {
-            "key": "es/education",
-            "path": "src/content/es/education.ts",
-            "score": 5.4,
-            "start_line": 1
-          },
-          {
-            "key": "es/experience",
-            "path": "src/content/es/experience.ts",
-            "score": 5.4,
-            "start_line": 106
-          },
-          {
-            "key": "es/projects",
-            "path": "src/content/es/projects.ts",
-            "score": 5.4,
-            "start_line": 211
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-129": {
         "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
@@ -22632,53 +22193,20 @@
         "sources": []
       },
       "rq-034": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "es/education",
-            "path": "src/content/es/education.ts",
-            "score": 5.4,
-            "start_line": 1
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-035": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "en/projects",
-            "path": "src/content/en/projects.ts",
-            "score": 5.4,
-            "start_line": 106
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 141
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 176
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-036": {
         "commit_sha": null,
         "sources": []
       },
       "rq-037": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "en/profile",
-            "path": "src/content/en/profile.ts",
-            "score": 5.4,
-            "start_line": 1
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-038": {
         "commit_sha": null,
@@ -23960,44 +23488,12 @@
         ]
       },
       "rq-127": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 16.200000000000003,
-            "start_line": 71
-          },
-          {
-            "key": "en/profile",
-            "path": "src/content/en/profile.ts",
-            "score": 5.4,
-            "start_line": 1
-          },
-          {
-            "key": "en/projects",
-            "path": "src/content/en/projects.ts",
-            "score": 32.400000000000006,
-            "start_line": 1
-          },
-          {
-            "key": "en/experience",
-            "path": "src/content/en/experience.ts",
-            "score": 5.4,
-            "start_line": 106
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-128": {
-        "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
-        "sources": [
-          {
-            "key": "es/projects",
-            "path": "src/content/es/projects.ts",
-            "score": 5.4,
-            "start_line": 211
-          }
-        ]
+        "commit_sha": null,
+        "sources": []
       },
       "rq-129": {
         "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
