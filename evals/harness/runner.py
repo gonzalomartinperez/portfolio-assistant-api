@@ -1,7 +1,7 @@
 """Run scripted items through the real session, conversation and SSE endpoints.
 
 The provider is injected and required: any object satisfying
-``app.application.contracts.Provider`` (the fixture provider or a test double today; the
+``portfolio_assistant.application.contracts.Provider`` (the fixture provider or a test double today; the
 cassette replayer of M2-7 plugs into the same port). The wire exposes no abstention
 flag, so ``abstained`` means a completed run with no citations and the ``abstains``
 grader adds a text cue check. ``first_delta_ms`` is measured inside ``RecordingProvider``
@@ -12,25 +12,29 @@ therefore relative to the turn start but excludes transport delivery.
 import json
 import re
 import time
-from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
 from dataclasses import replace
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import httpx
 
-from app.application.contracts import Provider, Usage
-from app.application.conversation_context import Turn
-from app.application.presentation_context import PresentationContext
-from app.bootstrap.config import Settings
-from app.bootstrap.container import create_app
-from app.domain.portfolio_paths import canonical_key
 from evals.harness.graders import grade_item
 from evals.harness.isolation import require_isolated
-from evals.harness.items import Item
 from evals.harness.report import ItemOutcome
 from evals.harness.result import CitedSource, GradingContext, RunResult
+from portfolio_assistant.application.contracts import Provider, Usage
+from portfolio_assistant.bootstrap.container import create_app
+from portfolio_assistant.domain.portfolio_paths import canonical_key
 from scripts.evaluation_isolation import EvaluationContainer, inspect_containers
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator, Callable
+
+    from evals.harness.items import Item
+    from portfolio_assistant.application.conversation_context import Turn
+    from portfolio_assistant.application.presentation_context import PresentationContext
+    from portfolio_assistant.bootstrap.config import Settings
 
 _CANONICAL_URL = re.compile(r"canonical_url=(\S+?):?(?=\s|$)")
 _SOURCE = re.compile(r"^PUBLIC SOURCE \[\d+\] (\S+) lines \d+-\d+", re.MULTILINE)
@@ -40,6 +44,7 @@ class RecordingProvider:
     """Wrap a provider and record the evidence it was given, usage and call count."""
 
     def __init__(self, inner: Provider) -> None:
+        """Wrap a provider to capture its evidence, usage and first-text times."""
         self.inner = inner
         self.evidence: list[str] = []
         self.usage: list[Usage] = []
@@ -53,6 +58,7 @@ class RecordingProvider:
         history: tuple[Turn, ...] = (),
         context: PresentationContext | None = None,
     ) -> AsyncGenerator[str | Usage]:
+        """Record the call, then forward the inner provider's stream."""
         self.evidence.append(evidence)
         self.first_text_at.append(None)
         call = len(self.first_text_at) - 1

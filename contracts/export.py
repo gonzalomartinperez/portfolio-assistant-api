@@ -4,18 +4,20 @@ import hashlib
 import json
 from pathlib import Path
 
-from app.adapters.portfolio.projection import PublicProjection
-from app.main import app
-from app.presentation.analytics import ProductEventBody, ProductSnapshot
-from app.presentation.analytics_report_models import ProductReportSnapshot
-from app.presentation.events import events
-from app.presentation.feedback import FeedbackView
-from app.presentation.interaction_models import ProductInteractionBody
-from app.presentation.operations import OperationalSnapshot
 from contracts.site_experience import PortfolioExperience, SiteExperience
+from portfolio_assistant.adapters.portfolio.projection import PublicProjection
+from portfolio_assistant.main import app
+from portfolio_assistant.presentation.analytics import ProductEventBody, ProductSnapshot
+from portfolio_assistant.presentation.analytics_report_models import ProductReportSnapshot
+from portfolio_assistant.presentation.events import events
+from portfolio_assistant.presentation.feedback import FeedbackView
+from portfolio_assistant.presentation.interaction_models import ProductInteractionBody
+from portfolio_assistant.presentation.operations import OperationalSnapshot
+from portfolio_assistant.presentation.problems import CATALOG, document
 
 
-def artifacts():
+def artifacts() -> dict[str, object]:
+    """Return the contract artifacts keyed by file name."""
     return {
         "openapi.json": app.openapi(),
         "feedback.schema.json": FeedbackView.model_json_schema(),
@@ -39,6 +41,8 @@ def artifacts():
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             **PublicProjection.model_json_schema(),
         },
+        # One executable problem document per closed error code (fixed request id, deterministic).
+        "problem.examples.json": [document(code, "0" * 32) for code in CATALOG],
         "sse.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "title": "Portfolio assistant SSE v1",
@@ -47,7 +51,8 @@ def artifacts():
     }
 
 
-def main():
+def main() -> None:
+    """Write the contract artifacts and their checksum manifest next to this module."""
     schemas = artifacts()
     schemas["manifest.json"] = {
         "contract_version": "1",

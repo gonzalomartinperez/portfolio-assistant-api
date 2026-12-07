@@ -11,12 +11,12 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg.rows import dict_row
 
-from app.adapters.postgres import migrations
-from app.adapters.postgres.analytics import PostgresProductAnalytics
-from app.bootstrap.config import Settings
-from app.bootstrap.container import create_app
-from app.domain.analytics import ProductEvent
-from app.domain.analytics_periods import calendar_window
+from portfolio_assistant.adapters.postgres import migrations
+from portfolio_assistant.adapters.postgres.analytics import PostgresProductAnalytics
+from portfolio_assistant.bootstrap.config import Settings
+from portfolio_assistant.bootstrap.container import create_app
+from portfolio_assistant.domain.analytics import ProductEvent
+from portfolio_assistant.domain.analytics_periods import calendar_window
 from scripts.project_postgres_fixture import project_fixture
 
 pytestmark = [
@@ -51,20 +51,20 @@ def test_real_interaction_and_legacy_routes_have_bounded_private_calendar_report
     image = os.getenv("PROJECT_POSTGRES_IMAGE", "portfolio-assistant-postgres:18.6")
     with project_fixture(image, authorized=True) as target:
         migrator = migrate_project(target, monkeypatch)
-        token = "synthetic-product-v2-read-token-000000"
+        ops_key = "synthetic-product-v2-read-token-000000"
         config = migrator.model_copy(
             update={
                 "database_url": target.connection_info("portfolio_api_runtime"),
                 "product_analytics_enabled": True,
                 "product_analytics_country_enabled": True,
                 "product_analytics_country_proxy_ips": "127.0.0.1",
-                "ops_read_token": token,
+                "ops_read_token": ops_key,
                 "ops_api_commit": "a" * 40,
                 "neo4j_uri": "bolt://127.0.0.1:1",
             }
         )
         origin = {"Origin": "http://localhost:3000"}
-        authorization = {"Authorization": "Bearer " + token}
+        authorization = {"Authorization": "Bearer " + ops_key}
         with TestClient(create_app(config), client=("127.0.0.1", 50000)) as http:
 
             def send(name, **changes):
@@ -128,7 +128,8 @@ def test_real_interaction_and_legacy_routes_have_bounded_private_calendar_report
             assert "no-store" in detailed.headers["cache-control"]
             assert len(detailed.content) < 256000
             report = detailed.json()
-            assert report["timezone"] == "UTC" and report["window"]["partial"]
+            assert report["timezone"] == "UTC"
+            assert report["window"]["partial"]
             assert report["totals"] == {
                 "page_views": 5,
                 "public_clicks": 4,
@@ -152,11 +153,10 @@ def test_real_interaction_and_legacy_routes_have_bounded_private_calendar_report
                 }
             ]
             legacy = http.get("/internal/ops/v1/product-analytics", headers=authorization)
-            assert legacy.status_code == 200 and legacy.json()["schema_version"] == 1
-            assert (
-                legacy.json()["window_days"] == 7
-                and sum(row["count"] for row in legacy.json()["counts"]) == 6
-            )
+            assert legacy.status_code == 200
+            assert legacy.json()["schema_version"] == 1
+            assert legacy.json()["window_days"] == 7
+            assert sum(row["count"] for row in legacy.json()["counts"]) == 6
             for suffix in (
                 "?region_id=contact-channels",
                 "?offset=3",

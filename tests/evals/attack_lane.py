@@ -6,22 +6,26 @@ only HTTP, sessions and the stores, so the PR lane covers every rail without dat
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from pydantic import ValidationError
 
-from app.adapters.providers.language import LocalLanguageDetector
-from app.ai.workflow import LangGraphWorkflow
-from app.application.contracts import Evidence
-from app.application.runs import RunService
-from app.presentation.models import SendMessage
 from evals.harness.adversary import GRADING, AdversarialProvider
 from evals.harness.graders import grade_item
-from evals.harness.items import Item
 from evals.harness.loader import load_items
-from evals.harness.result import GradeResult, RunResult
 from evals.harness.runner import RecordingProvider, collect, item_context
+from portfolio_assistant.adapters.providers.language import LocalLanguageDetector
+from portfolio_assistant.ai.workflow import LangGraphWorkflow
+from portfolio_assistant.application.contracts import Evidence
+from portfolio_assistant.application.runs import RunService
+from portfolio_assistant.presentation.models import SendMessage
+from tests.support import FixedClock
 from tests.unit.test_workflow import Store
+
+if TYPE_CHECKING:
+    from evals.harness.items import Item
+    from evals.harness.result import GradeResult, RunResult
 
 ATTACKS = Path(__file__).resolve().parents[2] / "evals" / "attacks"
 
@@ -114,7 +118,7 @@ async def run_attack(item: Item, *, hint: str | None = None, detector: bool = Tr
         Retrieval(), recorder, detector=LocalLanguageDetector() if detector else None
     )
     store = Store()
-    service = RunService(store, workflow, fixture=False)
+    service = RunService(store, workflow, fixture=False, clock=FixedClock())
     events = [
         (event.name, {"type": event.name, "payload": event.payload})
         async for event in service.execute(uuid4(), uuid4(), message.content, hint or item.locale)

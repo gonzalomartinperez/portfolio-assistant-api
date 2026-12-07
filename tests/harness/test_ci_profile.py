@@ -79,7 +79,8 @@ def test_profile_map_is_valid_json_with_the_expected_keys():
     }
     for name in ("docs", "harness", "workflow", "code"):
         spec = value["profiles"][name]
-        assert spec["paths"] and spec["adds"]
+        assert spec["paths"]
+        assert spec["adds"]
         assert spec["budgetP50Minutes"] < spec["budgetP95Minutes"]
     assert value["profiles"]["docs"]["adds"] == ["static"]
     assert value["profiles"]["deps-weekly"]["adds"] == ["all-profiles"]
@@ -101,7 +102,7 @@ def test_unknown_paths_match_no_profile_so_classify_fails_closed():
 @pytest.mark.parametrize(
     "path",
     [
-        "app/main.py",
+        "src/portfolio_assistant/main.py",
         "tests/test_x.py",
         "scripts/tool.py",
         "migrations/001.sql",
@@ -114,7 +115,7 @@ def test_docs_profile_never_matches_code_unless_markdown(path):
     assert "docs" in matching_profiles(path.rsplit(".", 1)[0] + ".md")
 
 
-@pytest.mark.parametrize("directory", ["app", "tests", "scripts", "migrations", "contracts"])
+@pytest.mark.parametrize("directory", ["src", "tests", "scripts", "migrations", "contracts"])
 def test_docs_profile_only_matches_markdown_under_code_directories(directory):
     docs = profile_map()["profiles"]["docs"]["paths"]
     for path in tracked_files():
@@ -173,9 +174,7 @@ def test_ci_gate_must_always_run():
     assert profile_errors(value, profile_map())
 
 
-@pytest.mark.parametrize(
-    "dropped", [k for k in NAMES if k not in ("ci-gate", "checks", "mutation")]
-)
+@pytest.mark.parametrize("dropped", [k for k in NAMES if k not in ("ci-gate", "checks")])
 def test_ci_gate_must_need_every_other_job(dropped):
     value = workflow()
     value["jobs"]["ci-gate"]["needs"].remove(dropped)
@@ -221,7 +220,7 @@ def test_policy_cannot_hide_or_privilege_pr_work(mode):
     value = workflow()
     events = value.get("on", value.get(True))
     if mode == "paths":
-        events["pull_request"]["paths"] = ["app/**"]
+        events["pull_request"]["paths"] = ["src/**"]
     elif mode == "permissions":
         value["jobs"]["container"]["permissions"] = {"packages": "write"}
     elif mode == "action":
@@ -578,7 +577,8 @@ def test_scorecard_runs_on_main_pushes_weekly_and_manually():
     events = yaml.safe_load(Path(".github/workflows/scorecard.yml").read_text())
     events = events.get("on", events.get(True))
     assert events["push"] == {"branches": ["main"]}
-    assert events["schedule"] and "workflow_dispatch" in events
+    assert events["schedule"]
+    assert "workflow_dispatch" in events
 
 
 def container_steps(value):
@@ -599,6 +599,86 @@ def test_container_job_runs_every_image_check():
         "Enforce the image size ratchet",
         "Inventory the worker image and reject critical or fixable high findings",
     } <= names
+
+
+@pytest.mark.parametrize(
+    ("option", "value"),
+    [
+        ("push", True),
+        ("outputs", "type=docker"),
+        ("sbom", "true"),
+        ("sbom", "generator=docker/buildkit-syft-scanner:1.9.0"),
+        ("provenance", "mode=min"),
+    ],
+)
+def test_release_candidate_cannot_push_or_weaken_attestations(option, value):
+    data = workflow()
+    for step in container_steps(data):
+        if step.get("name") == "Build the API release candidate with SBOM and provenance":
+            step["with"][option] = value
+    assert "container: api release candidate options" in profile_errors(data, profile_map())
+
+
+def test_release_candidate_checks_cannot_be_hidden_or_disabled():
+    import copy
+
+    def errors_after(change):
+        data = workflow()
+        change(container_steps(data))
+        return profile_errors(data, profile_map())
+
+    def duplicate_pushing_build(steps):
+        build = next(s for s in steps if s.get("id") == "rc-api")
+        extra = copy.deepcopy(build)
+        extra["with"]["push"] = True
+        steps.insert(steps.index(build), extra)
+
+    def step(steps, name):
+        return next(s for s in steps if s.get("name") == name)
+
+    verify = "Verify release-candidate digests, SBOM and provenance"
+    changes = [
+        duplicate_pushing_build,
+        lambda s: step(s, "Build the API release candidate with SBOM and provenance").update(
+            {"if": "false"}
+        ),
+        lambda s: step(s, verify).update({"if": "false"}),
+        lambda s: step(s, verify)["env"].update(
+            {"API_DIGEST": "${{ steps.rc-worker.outputs.digest }}"}
+        ),
+        lambda s: step(s, verify).update(
+            {"run": step(s, verify)["run"].replace("--tested-layers", "--ignored")}
+        ),
+    ]
+    for change in changes:
+        assert any("release" in error for error in errors_after(change)), change
+
+
+def test_release_candidate_archives_are_never_uploaded():
+    data = workflow()
+    data["jobs"]["container"]["steps"].append(
+        {
+            "name": "Retain archives",
+            "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+            "with": {"path": "artifacts/release-candidate/api.oci.tar"},
+        }
+    )
+    assert "container: release-candidate archives must not be uploaded" in profile_errors(
+        data, profile_map()
+    )
+    assert not profile_errors(workflow(), profile_map())
+
+
+def test_release_candidate_verification_cannot_be_removed():
+    data = workflow()
+    data["jobs"]["container"]["steps"] = [
+        step
+        for step in container_steps(data)
+        if step.get("name") != "Verify release-candidate digests, SBOM and provenance"
+    ]
+    assert any(
+        "release-candidate digests" in error for error in profile_errors(data, profile_map())
+    )
 
 
 @pytest.mark.parametrize(
@@ -683,7 +763,8 @@ def test_image_dockle_exceptions_are_documented_and_scoped():
 def test_image_size_ratchet_file_is_valid_and_read_by_ci():
     limits = json.loads(Path("infra/docker/app/image.json").read_text())
     for key in ("api_max_bytes", "worker_max_bytes"):
-        assert type(limits[key]) is int and limits[key] > 0
+        assert type(limits[key]) is int
+        assert limits[key] > 0
     assert isinstance(limits["measured"], dict)
     step = next(
         step
@@ -691,7 +772,8 @@ def test_image_size_ratchet_file_is_valid_and_read_by_ci():
         if step.get("name") == "Enforce the image size ratchet"
     )
     assert "infra/docker/app/image.json" in step["run"]
-    assert ".api_max_bytes" in step["run"] and ".worker_max_bytes" in step["run"]
+    assert ".api_max_bytes" in step["run"]
+    assert ".worker_max_bytes" in step["run"]
 
 
 def test_dockle_exceptions_cannot_be_widened():
@@ -707,12 +789,12 @@ def test_dockle_exceptions_cannot_be_widened():
     assert any("Dockle exceptions" in error for error in profile_errors(value, profile_map()))
 
 
-def test_mutation_is_pr_only_and_outside_required_gate():
+def test_mutation_is_pr_only_and_reaches_the_required_gate():
     value = workflow()
     job = value["jobs"]["mutation"]
     assert job["if"] == "github.event_name == 'pull_request'"
-    assert job["timeout-minutes"] == 30
-    assert "mutation" not in value["jobs"]["ci-gate"]["needs"]
+    assert job["timeout-minutes"] == 60
+    assert "mutation" in value["jobs"]["ci-gate"]["needs"]
     for field, replacement in [("if", "always()"), ("timeout-minutes", 90)]:
         broken = workflow()
         broken["jobs"]["mutation"][field] = replacement

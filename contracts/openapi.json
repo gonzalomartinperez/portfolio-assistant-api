@@ -2,6 +2,18 @@
   "components": {
     "schemas": {
       "Citation": {
+        "examples": [
+          {
+            "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
+            "end_line": 12,
+            "id": "3f2a000000000000000000000000000000000000000000000000000000000000",
+            "label": "src/content/en/projects.ts",
+            "path": "src/content/en/projects.ts",
+            "source_type": "code",
+            "start_line": 1,
+            "url": "https://github.com/gonzalomartinperez/portfolio/blob/1acbe54906c88398652aebb8eae0c217fd0d8821/src/content/en/projects.ts#L1-L12"
+          }
+        ],
         "properties": {
           "commit_sha": {
             "anyOf": [
@@ -78,6 +90,12 @@
         "type": "object"
       },
       "ConversationCreate": {
+        "examples": [
+          {
+            "title": "New conversation"
+          },
+          {}
+        ],
         "properties": {
           "title": {
             "default": "New conversation",
@@ -90,6 +108,11 @@
         "type": "object"
       },
       "ConversationUpdate": {
+        "examples": [
+          {
+            "title": "Filomena questions"
+          }
+        ],
         "properties": {
           "title": {
             "maxLength": 80,
@@ -105,6 +128,14 @@
         "type": "object"
       },
       "ConversationView": {
+        "examples": [
+          {
+            "created_at": "2026-11-22T12:00:00Z",
+            "id": "00000000-0000-0000-0000-000000000002",
+            "title": "New conversation",
+            "updated_at": "2026-11-22T12:00:05Z"
+          }
+        ],
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -136,29 +167,151 @@
         "type": "object"
       },
       "ErrorBody": {
+        "description": "RFC 9457 problem details plus the v1 error members (`code`, `message`, `request_id`).\n\nThe component keeps its v1 name so generated consumer types stay stable.",
+        "examples": [
+          {
+            "code": "busy",
+            "detail": "The assistant is answering other questions. Try again in a few seconds.",
+            "instance": "urn:request:00000000000000000000000000000000",
+            "message": "The assistant is answering other questions. Try again in a few seconds.",
+            "messages": {
+              "en": "The assistant is answering other questions. Try again in a few seconds.",
+              "es": "El asistente est\u00e1 respondiendo otras preguntas. Int\u00e9ntalo de nuevo en unos segundos."
+            },
+            "request_id": "00000000000000000000000000000000",
+            "retry_after_s": 5,
+            "retryable": true,
+            "status": 429,
+            "title": "Assistant busy",
+            "type": "urn:portfolio-assistant:error:busy"
+          },
+          {
+            "code": "knowledge_updating",
+            "detail": "The portfolio knowledge is being updated. Try again shortly.",
+            "instance": "urn:request:00000000000000000000000000000000",
+            "message": "The portfolio knowledge is being updated. Try again shortly.",
+            "messages": {
+              "en": "The portfolio knowledge is being updated. Try again shortly.",
+              "es": "El conocimiento del portafolio se est\u00e1 actualizando. Int\u00e9ntalo de nuevo en breve."
+            },
+            "request_id": "00000000000000000000000000000000",
+            "retry_after_s": 30,
+            "retryable": true,
+            "status": 503,
+            "title": "Knowledge updating",
+            "type": "urn:portfolio-assistant:error:knowledge_updating"
+          }
+        ],
         "properties": {
           "code": {
+            "enum": [
+              "invalid_request",
+              "malformed_body",
+              "invalid_limit",
+              "invalid_content_type",
+              "invalid_analytics_selection",
+              "analytics_credentials_forbidden",
+              "request_timeout",
+              "session_required",
+              "operations_unauthorized",
+              "csrf_denied",
+              "origin_denied",
+              "bootstrap_denied",
+              "not_found",
+              "analytics_disabled",
+              "feedback_overview_disabled",
+              "method_not_allowed",
+              "run_already_exists",
+              "idempotency_conflict",
+              "run_in_progress",
+              "rate_limited",
+              "analytics_rate_limited",
+              "conversation_limit",
+              "history_limit",
+              "busy",
+              "knowledge_updating",
+              "dependency_unavailable",
+              "operations_unconfigured",
+              "operations_unavailable"
+            ],
             "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "pattern": "^urn:request:[0-9a-f]{32}$",
+            "title": "Instance",
             "type": "string"
           },
           "message": {
             "title": "Message",
             "type": "string"
           },
+          "messages": {
+            "$ref": "#/components/schemas/ProblemMessages"
+          },
           "request_id": {
+            "pattern": "^[0-9a-f]{32}$",
             "title": "Request Id",
+            "type": "string"
+          },
+          "retry_after_s": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After S"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "status": {
+            "maximum": 599.0,
+            "minimum": 400.0,
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "pattern": "^urn:portfolio-assistant:error:[a-z_]+$",
+            "title": "Type",
             "type": "string"
           }
         },
         "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
           "code",
           "message",
-          "request_id"
+          "request_id",
+          "retryable",
+          "retry_after_s",
+          "messages"
         ],
         "title": "ErrorBody",
         "type": "object"
       },
       "FeedbackCreate": {
+        "examples": [
+          {
+            "rating": "up"
+          }
+        ],
         "properties": {
           "rating": {
             "enum": [
@@ -175,20 +328,13 @@
         "title": "FeedbackCreate",
         "type": "object"
       },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "title": "Detail",
-            "type": "array"
-          }
-        },
-        "title": "HTTPValidationError",
-        "type": "object"
-      },
       "HealthView": {
+        "examples": [
+          {
+            "status": "ok",
+            "version": "0123456789abcdef0123456789abcdef01234567"
+          }
+        ],
         "properties": {
           "status": {
             "const": "ok",
@@ -209,6 +355,14 @@
       },
       "MessageContext": {
         "additionalProperties": false,
+        "examples": [
+          {
+            "current_path": "/about",
+            "opened_path": "/work",
+            "presentation": "compact",
+            "theme": "dark"
+          }
+        ],
         "properties": {
           "current_path": {
             "enum": [
@@ -286,6 +440,31 @@
         "type": "object"
       },
       "MessagePage": {
+        "examples": [
+          {
+            "items": [
+              {
+                "citations": [
+                  {
+                    "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
+                    "end_line": 12,
+                    "id": "3f2a000000000000000000000000000000000000000000000000000000000000",
+                    "label": "src/content/en/projects.ts",
+                    "path": "src/content/en/projects.ts",
+                    "source_type": "code",
+                    "start_line": 1,
+                    "url": "https://github.com/gonzalomartinperez/portfolio/blob/1acbe54906c88398652aebb8eae0c217fd0d8821/src/content/en/projects.ts#L1-L12"
+                  }
+                ],
+                "content": "Filomena is one of the projects described in the portfolio [1].",
+                "created_at": "2026-11-22T12:00:05Z",
+                "id": "00000000-0000-0000-0000-000000000003",
+                "role": "assistant"
+              }
+            ],
+            "next_cursor": "2026-11-22T12:00:05+00:00"
+          }
+        ],
         "properties": {
           "items": {
             "items": {
@@ -313,6 +492,26 @@
         "type": "object"
       },
       "MessageView": {
+        "examples": [
+          {
+            "citations": [
+              {
+                "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
+                "end_line": 12,
+                "id": "3f2a000000000000000000000000000000000000000000000000000000000000",
+                "label": "src/content/en/projects.ts",
+                "path": "src/content/en/projects.ts",
+                "source_type": "code",
+                "start_line": 1,
+                "url": "https://github.com/gonzalomartinperez/portfolio/blob/1acbe54906c88398652aebb8eae0c217fd0d8821/src/content/en/projects.ts#L1-L12"
+              }
+            ],
+            "content": "Filomena is one of the projects described in the portfolio [1].",
+            "created_at": "2026-11-22T12:00:05Z",
+            "id": "00000000-0000-0000-0000-000000000003",
+            "role": "assistant"
+          }
+        ],
         "properties": {
           "citations": {
             "default": [],
@@ -355,6 +554,18 @@
         "type": "object"
       },
       "Page": {
+        "examples": [
+          {
+            "items": [
+              {
+                "created_at": "2026-11-22T12:00:00Z",
+                "id": "00000000-0000-0000-0000-000000000002",
+                "title": "New conversation",
+                "updated_at": "2026-11-22T12:00:05Z"
+              }
+            ]
+          }
+        ],
         "properties": {
           "items": {
             "items": {
@@ -379,6 +590,27 @@
           "items"
         ],
         "title": "Page",
+        "type": "object"
+      },
+      "ProblemMessages": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          },
+          "es": {
+            "minLength": 1,
+            "title": "Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en",
+          "es"
+        ],
+        "title": "ProblemMessages",
         "type": "object"
       },
       "ProductEventBody": {
@@ -619,6 +851,13 @@
         "type": "object"
       },
       "ReadinessView": {
+        "examples": [
+          {
+            "schema_version": "009",
+            "status": "ok",
+            "version": "0123456789abcdef0123456789abcdef01234567"
+          }
+        ],
         "properties": {
           "schema_version": {
             "anyOf": [
@@ -650,6 +889,16 @@
         "type": "object"
       },
       "RunView": {
+        "examples": [
+          {
+            "conversation_id": "00000000-0000-0000-0000-000000000002",
+            "created_at": "2026-11-22T12:00:00Z",
+            "id": "00000000-0000-0000-0000-000000000001",
+            "message_id": "00000000-0000-0000-0000-000000000003",
+            "state": "completed",
+            "updated_at": "2026-11-22T12:00:05Z"
+          }
+        ],
         "properties": {
           "conversation_id": {
             "format": "uuid",
@@ -718,6 +967,16 @@
         "type": "object"
       },
       "SendMessage": {
+        "examples": [
+          {
+            "content": "What is Filomena?",
+            "locale": "en"
+          },
+          {
+            "content": "\u00bfQu\u00e9 experiencia tiene Gonzalo?",
+            "locale": "es"
+          }
+        ],
         "properties": {
           "content": {
             "maxLength": 4000,
@@ -752,6 +1011,13 @@
         "type": "object"
       },
       "SessionView": {
+        "examples": [
+          {
+            "csrf_token": "opaque-csrf-token",
+            "expires_at": "2026-11-29T12:00:00Z",
+            "retention_days": 7
+          }
+        ],
         "properties": {
           "csrf_token": {
             "title": "Csrf Token",
@@ -776,6 +1042,13 @@
         "type": "object"
       },
       "StarterPrompt": {
+        "examples": [
+          {
+            "id": "projects",
+            "question": "Which projects best illustrate Gonzalo\u2019s work?",
+            "topic": "projects"
+          }
+        ],
         "properties": {
           "id": {
             "pattern": "^[a-z0-9-]{1,80}$",
@@ -809,6 +1082,19 @@
         "type": "object"
       },
       "SuggestionsView": {
+        "examples": [
+          {
+            "corpus_version": "corpus-a4e4aa84b466",
+            "items": [
+              {
+                "id": "projects",
+                "question": "Which projects best illustrate Gonzalo\u2019s work?",
+                "topic": "projects"
+              }
+            ],
+            "source_commit": "1acbe54906c88398652aebb8eae0c217fd0d8821"
+          }
+        ],
         "properties": {
           "corpus_version": {
             "maxLength": 100,
@@ -837,57 +1123,18 @@
         ],
         "title": "SuggestionsView",
         "type": "object"
-      },
-      "ValidationError": {
-        "properties": {
-          "ctx": {
-            "title": "Context",
-            "type": "object"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "title": "Location",
-            "type": "array"
-          },
-          "msg": {
-            "title": "Message",
-            "type": "string"
-          },
-          "type": {
-            "title": "Error Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError",
-        "type": "object"
       }
     }
   },
   "info": {
     "title": "Portfolio Assistant API",
-    "version": "1.0.0"
+    "version": "1.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
     "/api/v1/analytics/events": {
       "post": {
+        "description": "Record one anonymous product event from the site. Disabled unless product analytics is on; send without credentials.",
         "operationId": "recordProductEvent",
         "requestBody": {
           "content": {
@@ -911,15 +1158,110 @@
           "204": {
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
           }
         },
         "summary": "Record"
@@ -927,6 +1269,7 @@
     },
     "/api/v1/conversations": {
       "get": {
+        "description": "List owned conversations, most recently updated first. Pass `next_cursor` back, URL-encoded, as `cursor`.",
         "operationId": "listConversations",
         "parameters": [
           {
@@ -974,6 +1317,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -981,6 +1329,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -994,6 +1347,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -1004,13 +1362,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1024,6 +1407,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -1031,6 +1419,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1044,6 +1437,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -1052,6 +1450,7 @@
         "summary": "List Conversations"
       },
       "post": {
+        "description": "Create an owned conversation (at most 100 per session).",
         "operationId": "createConversation",
         "requestBody": {
           "content": {
@@ -1080,6 +1479,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -1087,6 +1491,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1100,6 +1509,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -1110,13 +1524,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1130,6 +1569,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -1137,6 +1581,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1150,6 +1599,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -1160,6 +1614,7 @@
     },
     "/api/v1/conversations/{conversation_id}": {
       "delete": {
+        "description": "Delete an owned conversation with its messages and runs.",
         "operationId": "deleteConversation",
         "parameters": [
           {
@@ -1183,6 +1638,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -1190,6 +1650,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1203,6 +1668,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -1213,13 +1683,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1233,6 +1728,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -1240,6 +1740,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1253,6 +1758,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -1261,6 +1771,7 @@
         "summary": "Delete Conversation"
       },
       "patch": {
+        "description": "Rename an owned conversation. Foreign conversations answer 404.",
         "operationId": "renameConversation",
         "parameters": [
           {
@@ -1301,6 +1812,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -1308,6 +1824,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1321,6 +1842,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -1331,13 +1857,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1351,6 +1902,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -1358,6 +1914,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1371,6 +1932,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -1381,6 +1947,7 @@
     },
     "/api/v1/conversations/{conversation_id}/messages": {
       "get": {
+        "description": "List messages newest first, with citations on assistant messages. Pass `next_cursor` back, URL-encoded, as `cursor`.",
         "operationId": "listMessages",
         "parameters": [
           {
@@ -1438,6 +2005,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -1445,6 +2017,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1458,6 +2035,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -1468,13 +2050,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1488,6 +2095,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -1495,6 +2107,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1508,6 +2125,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -1518,6 +2140,7 @@
     },
     "/api/v1/conversations/{conversation_id}/messages/stream": {
       "post": {
+        "description": "Ask a question and stream the answer as Server-Sent Events (`contracts/sse.schema.json`). Requires an `Idempotency-Key`; a repeated key returns 409 and is never replayed. Keep `X-Run-ID` to read or cancel the run. Send `X-Assistant-Progress: 1` for opt-in `run.progress` events.",
         "operationId": "streamMessage",
         "parameters": [
           {
@@ -1539,6 +2162,24 @@
               "minLength": 8,
               "title": "Idempotency-Key",
               "type": "string"
+            }
+          },
+          {
+            "description": "`1` opts in to `run.progress` events (contract v1.1, ADR 020); any other value is ignored.",
+            "in": "header",
+            "name": "x-assistant-progress",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`1` opts in to `run.progress` events (contract v1.1, ADR 020); any other value is ignored.",
+              "title": "X-Assistant-Progress"
             }
           }
         ],
@@ -1572,6 +2213,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -1579,6 +2225,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1592,6 +2243,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -1602,13 +2258,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1622,6 +2303,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -1629,6 +2315,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1642,6 +2333,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -1652,6 +2348,7 @@
     },
     "/api/v1/knowledge/suggestions": {
       "get": {
+        "description": "Starter questions from the active public corpus for the requested locale (up to five).",
         "operationId": "getKnowledgeSuggestions",
         "parameters": [
           {
@@ -1686,6 +2383,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -1693,6 +2395,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1706,6 +2413,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -1716,13 +2428,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1736,6 +2473,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -1743,6 +2485,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1756,6 +2503,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -1766,6 +2518,7 @@
     },
     "/api/v1/messages/{message_id}/feedback": {
       "post": {
+        "description": "Record up or down feedback on an owned assistant message.",
         "operationId": "recordFeedback",
         "parameters": [
           {
@@ -1799,6 +2552,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -1806,6 +2564,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1819,6 +2582,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -1829,13 +2597,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1849,6 +2642,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -1856,6 +2654,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1869,6 +2672,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -1879,6 +2687,7 @@
     },
     "/api/v1/runs/{run_id}": {
       "get": {
+        "description": "Read the state of an owned run, for example after a disconnect.",
         "operationId": "getRun",
         "parameters": [
           {
@@ -1909,6 +2718,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -1916,6 +2730,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1929,6 +2748,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -1939,13 +2763,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1959,6 +2808,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -1966,6 +2820,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -1979,6 +2838,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -1989,6 +2853,7 @@
     },
     "/api/v1/runs/{run_id}/cancel": {
       "post": {
+        "description": "Cancel a live owned run; idempotent, and a finished run is returned unchanged.",
         "operationId": "cancelRun",
         "parameters": [
           {
@@ -2019,6 +2884,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -2026,6 +2896,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2039,6 +2914,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -2049,13 +2929,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2069,6 +2974,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -2079,6 +2989,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Too Many Requests"
@@ -2086,6 +3001,11 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2099,6 +3019,7 @@
     },
     "/api/v1/session": {
       "delete": {
+        "description": "Delete the session with its conversations, messages and runs, and clear the cookie.",
         "operationId": "deleteSession",
         "responses": {
           "204": {
@@ -2107,6 +3028,11 @@
           "400": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2120,6 +3046,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unauthorized"
@@ -2127,6 +3058,11 @@
           "403": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2140,13 +3076,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2160,6 +3121,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -2167,6 +3133,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2180,6 +3151,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -2188,6 +3164,7 @@
         "summary": "Delete Session"
       },
       "get": {
+        "description": "Restore the CSRF token and expiry of the current cookie session after a reload.",
         "operationId": "getSession",
         "responses": {
           "200": {
@@ -2206,6 +3183,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -2213,6 +3195,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2226,6 +3213,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -2236,13 +3228,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2256,6 +3273,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -2263,6 +3285,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2276,6 +3303,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -2284,6 +3316,7 @@
         "summary": "Get Session"
       },
       "post": {
+        "description": "Bootstrap an anonymous session. Requires `Content-Type: application/json` (send `{}`), a trusted `Origin` and `X-Session-Bootstrap: 1`; sets the HttpOnly session cookie and returns the CSRF token for later mutations.",
         "operationId": "createSession",
         "parameters": [
           {
@@ -2320,6 +3353,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -2327,6 +3365,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2340,6 +3383,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -2350,13 +3398,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2370,6 +3443,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -2377,6 +3455,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2390,6 +3473,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -2400,6 +3488,7 @@
     },
     "/health/live": {
       "get": {
+        "description": "Liveness probe kept from v1; it performs no dependency I/O. Prefer `/healthz`.",
         "operationId": "healthLive",
         "responses": {
           "200": {
@@ -2416,6 +3505,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -2423,6 +3517,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2436,6 +3535,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -2446,13 +3550,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2466,6 +3595,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -2473,6 +3607,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2486,6 +3625,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -2496,6 +3640,7 @@
     },
     "/health/ready": {
       "get": {
+        "description": "Readiness probe kept from v1: database schema, active corpus and graph. Prefer `/readyz`.",
         "operationId": "healthReady",
         "responses": {
           "200": {
@@ -2512,6 +3657,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -2519,6 +3669,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2532,6 +3687,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -2542,13 +3702,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2562,6 +3747,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -2569,6 +3759,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2582,6 +3777,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -2592,6 +3792,7 @@
     },
     "/healthz": {
       "get": {
+        "description": "Liveness: the process answers, with the deployed source revision.",
         "operationId": "healthz",
         "responses": {
           "200": {
@@ -2610,6 +3811,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -2617,6 +3823,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2630,6 +3841,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -2640,13 +3856,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2660,6 +3901,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -2667,6 +3913,11 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2680,6 +3931,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Service Unavailable"
@@ -2690,6 +3946,7 @@
     },
     "/readyz": {
       "get": {
+        "description": "Readiness: dependencies answer; `schema_version` is the newest applied migration prefix.",
         "operationId": "readyz",
         "responses": {
           "200": {
@@ -2708,6 +3965,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Bad Request"
@@ -2715,6 +3977,11 @@
           "401": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2728,6 +3995,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -2738,13 +4010,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Not Found"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "409": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2758,6 +4055,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Unprocessable Content"
@@ -2768,6 +4070,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
             "description": "Too Many Requests"
@@ -2775,6 +4082,11 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }

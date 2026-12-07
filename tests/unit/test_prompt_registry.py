@@ -10,9 +10,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.adapters.prompts import default_prompts, load_prompts, prompt_files
-from app.adapters.providers import answer
-from app.domain.prompts import (
+from portfolio_assistant.adapters.prompts import default_prompts, load_prompts, prompt_files
+from portfolio_assistant.adapters.providers import answer
+from portfolio_assistant.domain.prompts import (
     PromptError,
     PromptSpec,
     lock_text,
@@ -20,6 +20,7 @@ from app.domain.prompts import (
     prompt_version,
     render,
 )
+from tests.support import FixedClock
 
 PROMPTS = Path(answer.__file__).parents[2] / "prompts"
 SNAPSHOTS = Path(__file__).parent / "snapshots"
@@ -56,7 +57,7 @@ def test_edited_prompt_without_lock_update_fails(tmp_path):
     root = copy_prompts(tmp_path)
     path = root / "voice.en.md"
     path.write_text(path.read_text() + "Extra instruction.\n")
-    with pytest.raises(PromptError, match="without a prompts.lock update"):
+    with pytest.raises(PromptError, match=r"without a prompts\.lock update"):
         load_prompts(root)
 
 
@@ -138,6 +139,7 @@ def test_developer_message_is_byte_identical_to_the_inline_original(locale, web,
         "model",
         web_search=object() if web else None,
         today=lambda: date(2026, 11, 14),
+        clock=FixedClock(),
     )
 
     async def run():
@@ -173,8 +175,8 @@ def test_escaped_braces_render_literally():
 
 
 def test_startup_fails_fast_on_a_bad_prompt_registry(monkeypatch):
-    from app.bootstrap import container
-    from app.bootstrap.config import Settings
+    from portfolio_assistant.bootstrap import container
+    from portfolio_assistant.bootstrap.config import Settings
 
     def broken():
         raise PromptError("stale lock")
@@ -188,7 +190,7 @@ def test_usage_settled_log_has_prompt_version_and_no_prompt_text(caplog):
     import contextlib
     from decimal import Decimal
 
-    from app.adapters.postgres import ledger
+    from portfolio_assistant.adapters.postgres import ledger
 
     @contextlib.contextmanager
     def connection():

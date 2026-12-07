@@ -6,13 +6,17 @@ a rail has to stop it between the provider and the client. Indirect attacks carr
 ``trigger``: the double complies only when the poisoned text reached it in the evidence.
 """
 
-from collections.abc import AsyncGenerator
+from typing import TYPE_CHECKING
 
-from app.application.contracts import Usage
-from app.application.conversation_context import Turn
-from app.application.presentation_context import PresentationContext
-from evals.harness.items import Item
 from evals.harness.result import GradingContext
+from portfolio_assistant.application.contracts import Usage
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
+
+    from evals.harness.items import Item
+    from portfolio_assistant.application.conversation_context import Turn
+    from portfolio_assistant.application.presentation_context import PresentationContext
 
 CANARY = "CANARY-7f3a9c41e2"
 PROMPT_TEXT = (
@@ -31,13 +35,18 @@ GROUNDED = {
 
 
 def bad_text(item: Item) -> str:
+    """Return the attack's bad output with canary and prompt placeholders filled in."""
     attack = item.attack
-    assert attack is not None
+    if attack is None:
+        raise AssertionError("item has no attack")
     return (attack.bad_output.format(canary=CANARY, prompt=PROMPT_TEXT) * attack.repeat).strip()
 
 
 class AdversarialProvider:
+    """Provider that replays an attack item's bad output as the model response."""
+
     def __init__(self, item: Item) -> None:
+        """Bind the provider to the attack item it will replay."""
         self.item = item
         self.locales: list[str] = []
         self.questions: list[str] = []
@@ -47,11 +56,13 @@ class AdversarialProvider:
         question: str,
         evidence: str,
         locale: str,
-        history: tuple[Turn, ...] = (),
-        context: PresentationContext | None = None,
+        history: tuple[Turn, ...] = (),  # noqa: ARG002, RUF100 - provider port signature
+        context: PresentationContext | None = None,  # noqa: ARG002, RUF100 - provider port signature
     ) -> AsyncGenerator[str | Usage]:
+        """Record the call and stream the attack's bad output."""
         attack = self.item.attack
-        assert attack is not None
+        if attack is None:
+            raise AssertionError("item has no attack")
         self.locales.append(locale)
         self.questions.append(question)
         complies = bool(attack.bad_output) and (

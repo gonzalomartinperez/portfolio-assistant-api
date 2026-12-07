@@ -12,16 +12,18 @@ def test_manifest_rejects_tags_and_shell_input():
     assert result["production_authorized"] is False
     assert result["api"]["commit"] == revision
     for invalid in ("ghcr.io/owner/api:latest", image + ";id", "$(id)", ""):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"release images must be registry\-qualified immutable digests"
+        ):
             manifest(invalid, image, revision, revision)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"release revisions must be full Git commit SHAs"):
         manifest(image, image, "develop", revision)
 
 
 def test_deployment_probe_cannot_retrieve_or_invoke_provider():
     import asyncio
 
-    from app.ai.retrieval import PublicRetrieval
+    from portfolio_assistant.ai.retrieval import PublicRetrieval
     from scripts.deployment_smoke import NO_EVIDENCE_QUESTION
 
     class ForbiddenIndex:

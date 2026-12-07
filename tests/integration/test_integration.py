@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
@@ -9,13 +10,13 @@ import pytest
 from fastapi.testclient import TestClient
 from neo4j import GraphDatabase
 
-from app.adapters.providers.embedding import embed
-from app.bootstrap.config import settings
-from app.bootstrap.maintenance import connect, reserve, settle
-from app.domain.errors import BudgetExhaustedError
-from app.domain.messages import insufficient_message
-from app.main import app
-from app.migrate import main as migrate
+from portfolio_assistant.adapters.providers.embedding import embed
+from portfolio_assistant.bootstrap.config import settings
+from portfolio_assistant.bootstrap.entrypoints.migrate import main as migrate
+from portfolio_assistant.bootstrap.maintenance import connect, reserve, settle
+from portfolio_assistant.domain.errors import BudgetExhaustedError
+from portfolio_assistant.domain.messages import insufficient_message
+from portfolio_assistant.main import app
 from tests.support import retrieve
 
 pytestmark = [
@@ -42,8 +43,8 @@ def bootstrap(client: TestClient, origin: str):
 
 
 def test_same_origin_embed_contract_needs_no_parent_api_permission(client_factory):
-    from app.bootstrap.config import Settings
-    from app.bootstrap.container import create_app
+    from portfolio_assistant.bootstrap.config import Settings
+    from portfolio_assistant.bootstrap.container import create_app
 
     origin = "https://assistant.gonzalomartinperez.com"
     parent = "https://gonzalomartinperez.com"
@@ -57,8 +58,11 @@ def test_same_origin_embed_contract_needs_no_parent_api_permission(client_factor
     assert response.status_code == 200
     cookie = response.headers["set-cookie"]
     assert cookie.startswith("__Host-assistant_session=")
-    assert "Secure" in cookie and "HttpOnly" in cookie and "SameSite=lax" in cookie
-    assert "Domain=" not in cookie and "Path=/" in cookie
+    assert "Secure" in cookie
+    assert "HttpOnly" in cookie
+    assert "SameSite=lax" in cookie
+    assert "Domain=" not in cookie
+    assert "Path=/" in cookie
     csrf = response.json()["csrf_token"]
     assert (
         client.post("/api/v1/conversations", headers={"Origin": origin}, json={}).status_code == 403
@@ -106,6 +110,7 @@ def test_sessions_stream_idempotency_and_ownership(client_factory):
     assert sent.status_code == 200
     assert "event: run.completed" in sent.text
     assert "event: message.completed" in sent.text
+    assert "run.progress" not in sent.text  # v1 clients never see the opt-in event (ADR 020)
     duplicate = first.post(
         f"/api/v1/conversations/{cid}/messages/stream",
         headers={**headers("http://localhost:3000", a), "Idempotency-Key": key},
@@ -113,6 +118,35 @@ def test_sessions_stream_idempotency_and_ownership(client_factory):
     )
     assert duplicate.status_code == 409
     assert second.get(f"/api/v1/runs/{sent.headers['x-run-id']}").status_code == 404
+    # A separate conversation, so the history assertions below still see one exchange.
+    progress_cid = first.post(
+        "/api/v1/conversations", headers=headers("http://localhost:3000", a), json={}
+    ).json()["id"]
+    opted_in = first.post(
+        f"/api/v1/conversations/{progress_cid}/messages/stream",
+        headers={
+            **headers("http://localhost:3000", a),
+            "Idempotency-Key": str(uuid4()),
+            "X-Assistant-Progress": "1",
+        },
+        json=payload,
+    )
+    assert opted_in.status_code == 200
+    phases = [
+        json.loads(line[6:])["payload"]["phase"]
+        for line in opted_in.text.splitlines()
+        if line.startswith("data: ") and '"run.progress"' in line
+    ]
+    assert phases == ["retrieving", "reading", "writing"]
+    progress_preflight = first.options(
+        "/api/v1/conversations/x/messages/stream",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "x-assistant-progress,idempotency-key",
+        },
+    )
+    assert progress_preflight.status_code == 200
     allowed_preflight = first.options(
         "/api/v1/conversations",
         headers={
@@ -138,7 +172,8 @@ def test_sessions_stream_idempotency_and_ownership(client_factory):
             "SELECT input_tokens,output_tokens,actual_usd FROM spend_ledger WHERE run_id=%s",
             (sent.headers["x-run-id"],),
         ).fetchone()
-    assert usage["input_tokens"] == 1000 and usage["output_tokens"] == 500
+    assert usage["input_tokens"] == 1000
+    assert usage["output_tokens"] == 500
     assert usage["actual_usd"] == Decimal("0.000350")
     with pytest.raises(BudgetExhaustedError):
         reserve(str(uuid4()), Decimal("10.01"))
@@ -199,7 +234,8 @@ def test_real_vector_and_graph():
         ).fetchone()["n"]
     assert count > 0
     rows, commits = retrieve("What is Filomena?")
-    assert len(rows) > 0 and len(commits[0]) == 40
+    assert len(rows) > 0
+    assert len(commits[0]) == 40
     unsupported, _ = retrieve("quasar xylophone")
     assert unsupported == []
     driver = GraphDatabase.driver(
@@ -219,7 +255,7 @@ def test_real_vector_and_graph():
 def test_incremental_sync_and_failed_projection_keep_previous_version(tmp_path, monkeypatch):
     import subprocess
 
-    from app.knowledge_sync import sync
+    from portfolio_assistant.bootstrap.indexing import sync
 
     repo = tmp_path / "portfolio"
     repo.mkdir()
@@ -276,7 +312,7 @@ def test_incremental_sync_and_failed_projection_keep_previous_version(tmp_path, 
                 == second["knowledge_version"]
             )
         monkeypatch.setattr(
-            "app.adapters.portfolio.indexing.GraphDatabase.driver",
+            "portfolio_assistant.adapters.portfolio.indexing.GraphDatabase.driver",
             lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("graph unavailable")),
         )
         with pytest.raises(RuntimeError, match="graph unavailable"):
@@ -296,7 +332,7 @@ def test_incremental_sync_and_failed_projection_keep_previous_version(tmp_path, 
 def test_expired_session_prunes_history_and_checkpoints(client_factory):
     from langgraph.checkpoint.postgres import PostgresSaver
 
-    from app.retention import prune
+    from portfolio_assistant.bootstrap.maintenance import prune
 
     client = client_factory(app, client=(str(uuid4()), 50000))
     csrf = bootstrap(client, "http://localhost:3000")
@@ -352,9 +388,10 @@ def test_concurrent_reservations_respect_one_remaining_budget_slot():
         barrier.wait()
         try:
             reserve(str(run_id), Decimal("0.05"), cutoff=spent + Decimal("0.05"))
-            return "allowed"
         except BudgetExhaustedError:
             return "blocked"
+        else:
+            return "allowed"
 
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -385,9 +422,9 @@ def test_canonical_citations_match_stream_final_and_persisted_history(client_fac
     import json
     from dataclasses import replace
 
-    from app.application.contracts import WorkflowEvent
-    from app.bootstrap.config import Settings
-    from app.bootstrap.container import create_app
+    from portfolio_assistant.application.contracts import WorkflowEvent
+    from portfolio_assistant.bootstrap.config import Settings
+    from portfolio_assistant.bootstrap.container import create_app
     from tests.unit.test_workflow import SOURCE
 
     sources = tuple(replace(SOURCE, id=str(index)) for index in range(1, 6))
@@ -429,7 +466,7 @@ def test_canonical_citations_match_stream_final_and_persisted_history(client_fac
 def test_every_owned_mutation_and_stream_wire_contract(client_factory):
     import json
 
-    from app.presentation.events import events
+    from portfolio_assistant.presentation.events import events
 
     first, second = (
         client_factory(app, client=(str(uuid4()), 50000)),
@@ -493,7 +530,7 @@ def test_every_owned_mutation_and_stream_wire_contract(client_factory):
 
 
 def test_checkpoint_cleanup_survives_failure(client_factory, monkeypatch):
-    from app.bootstrap.maintenance import drain_cleanup
+    from portfolio_assistant.bootstrap.maintenance import drain_cleanup
 
     client = client_factory(app, client=(str(uuid4()), 50000))
     csrf = bootstrap(client, "http://localhost:3000")
@@ -510,7 +547,7 @@ def test_checkpoint_cleanup_survives_failure(client_factory, monkeypatch):
         def fail(*args):
             raise RuntimeError("simulated checkpoint outage")
 
-        patch.setattr("app.adapters.postgres.checkpoints.delete_checkpoint", fail)
+        patch.setattr("portfolio_assistant.adapters.postgres.checkpoints.delete_checkpoint", fail)
         assert client.delete("/api/v1/session", headers=auth).status_code == 204
     with connect() as conn:
         assert conn.execute(
@@ -531,9 +568,9 @@ def test_checkpoint_cleanup_survives_failure(client_factory, monkeypatch):
 
 
 def test_atomic_run_slot_and_abuse_limits(client_factory):
-    from app.adapters.postgres.conversations import PostgresConversations
-    from app.application.conversations import digest
-    from app.domain.errors import RejectedError
+    from portfolio_assistant.adapters.postgres.conversations import PostgresConversations
+    from portfolio_assistant.application.conversations import digest
+    from portfolio_assistant.domain.errors import RejectedError
 
     client = client_factory(app, client=(str(uuid4()), 50000))
     csrf = bootstrap(client, "http://localhost:3000")
@@ -576,7 +613,8 @@ def test_atomic_run_slot_and_abuse_limits(client_factory):
         headers={**auth, "Idempotency-Key": str(uuid4())},
         json={"content": "test"},
     )
-    assert limited.status_code == 429 and limited.json()["code"] == "history_limit"
+    assert limited.status_code == 429
+    assert limited.json()["code"] == "history_limit"
     other = client.post("/api/v1/conversations", headers=auth, json={}).json()["id"]
     with connect() as conn:
         conn.execute(
@@ -588,7 +626,8 @@ def test_atomic_run_slot_and_abuse_limits(client_factory):
         headers={**auth, "Idempotency-Key": str(uuid4())},
         json={"content": "test"},
     )
-    assert limited.status_code == 429 and limited.json()["code"] == "rate_limited"
+    assert limited.status_code == 429
+    assert limited.json()["code"] == "rate_limited"
     assert client.delete("/api/v1/session", headers=auth).status_code == 204
 
 
@@ -602,7 +641,7 @@ def test_restricted_runtime_role_serves_grounded_stream_without_corpus_write(
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
 
-    from app.bootstrap.container import create_app
+    from portfolio_assistant.bootstrap.container import create_app
     from scripts.evaluation_isolation import validate_targets
 
     validate_targets(settings())
@@ -664,7 +703,7 @@ def test_restricted_runtime_role_serves_grounded_stream_without_corpus_write(
 
 
 def test_generation_receives_only_its_owned_prior_turns(client_factory):
-    from app.bootstrap.container import create_app
+    from portfolio_assistant.bootstrap.container import create_app
 
     class CaptureProvider:
         def __init__(self):
@@ -714,7 +753,7 @@ def test_generation_receives_only_its_owned_prior_turns(client_factory):
 def test_embedding_ledger_shares_atomic_monthly_limit():
     from concurrent.futures import ThreadPoolExecutor
 
-    from app.adapters.postgres.ledger import EmbeddingAccounting
+    from portfolio_assistant.adapters.postgres.ledger import EmbeddingAccounting
 
     with connect() as conn:
         spent = conn.execute(
@@ -743,17 +782,19 @@ def test_embedding_ledger_shares_atomic_monthly_limit():
                 "SELECT kind,actual_usd,run_id,input_tokens,output_tokens FROM spend_ledger WHERE id=%s",
                 (identifiers[0],),
             ).fetchone()
-        assert row["kind"] == "embedding_index" and row["run_id"] is None
+        assert row["kind"] == "embedding_index"
+        assert row["run_id"] is None
         assert row["actual_usd"] == Decimal("0.000002")
-        assert row["input_tokens"] == 100 and row["output_tokens"] == 0
+        assert row["input_tokens"] == 100
+        assert row["output_tokens"] == 0
     finally:
         with connect() as conn:
             conn.execute("DELETE FROM spend_ledger WHERE id=ANY(%s)", (identifiers,))
 
 
 def test_freshness_blocks_known_update_and_expired_check_without_embedding_io():
-    from app.adapters.retrieval import KnowledgeIndex
-    from app.domain.errors import RejectedError
+    from portfolio_assistant.adapters.retrieval import KnowledgeIndex
+    from portfolio_assistant.domain.errors import RejectedError
 
     class ForbiddenEmbeddings:
         provider = "fixture"
@@ -794,7 +835,7 @@ def test_successful_embeddings_survive_failed_candidate_without_duplicate_calls(
     import subprocess
     from types import SimpleNamespace
 
-    from app.adapters.portfolio import indexing
+    from portfolio_assistant.adapters.portfolio import indexing
 
     repo = tmp_path / "public-fixture"
     repo.mkdir()
@@ -888,8 +929,8 @@ def test_successful_embeddings_survive_failed_candidate_without_duplicate_calls(
 
 
 def test_optional_presentation_context_survives_http_graph_and_provider(client_factory):
-    from app.application.presentation_context import PresentationContext
-    from app.bootstrap.container import create_app
+    from portfolio_assistant.application.presentation_context import PresentationContext
+    from portfolio_assistant.bootstrap.container import create_app
 
     class CaptureProvider:
         def __init__(self):
@@ -951,13 +992,13 @@ def test_optional_presentation_context_survives_http_graph_and_provider(client_f
 def test_private_operations_persist_survive_deletion_and_match_contract(client_factory):
     import time
 
-    from app.bootstrap.config import Settings
-    from app.bootstrap.container import create_app
-    from app.presentation.operations import OperationalSnapshot
+    from portfolio_assistant.bootstrap.config import Settings
+    from portfolio_assistant.bootstrap.container import create_app
+    from portfolio_assistant.presentation.operations import OperationalSnapshot
 
-    token = "isolated-fixture-operations-token-0000"
+    ops_key = "isolated-fixture-operations-token-0000"
     application = create_app(
-        Settings(ops_read_token=token, ops_api_commit="a" * 40, ops_trace_sample_ratio=1)
+        Settings(ops_read_token=ops_key, ops_api_commit="a" * 40, ops_trace_sample_ratio=1)
     )
     client = client_factory(application, client=(str(uuid4()), 50000))
     csrf = bootstrap(client, "http://localhost:3000")
@@ -970,7 +1011,7 @@ def test_private_operations_persist_survive_deletion_and_match_contract(client_f
     )
     assert "event: run.completed" in response.text
     deadline = time.monotonic() + 3
-    ops_headers = {"Authorization": "Bearer " + token}
+    ops_headers = {"Authorization": "Bearer " + ops_key}
     while True:
         snapshot = client.get("/internal/ops/v1/status", headers=ops_headers)
         assert snapshot.status_code == 200, snapshot.text
@@ -980,13 +1021,14 @@ def test_private_operations_persist_survive_deletion_and_match_contract(client_f
         assert time.monotonic() < deadline
         time.sleep(0.02)
     trace = data.traces[0]
-    assert trace.outcome == "completed" and trace.duration_ms > 0
+    assert trace.outcome == "completed"
+    assert trace.duration_ms > 0
     assert data.executions.completed >= 1
     assert data.executions.first_token_p50_ms is not None
     assert any(stage.name == "generation" for stage in trace.stages)
     assert "no-store" in snapshot.headers["cache-control"]
     encoded = snapshot.text
-    for secret in (cid, response.headers["x-run-id"], "What is Filomena?", token):
+    for secret in (cid, response.headers["x-run-id"], "What is Filomena?", ops_key):
         assert secret not in encoded
     assert client.delete(f"/api/v1/conversations/{cid}", headers=owner_headers).status_code == 204
     retained = client.get("/internal/ops/v1/status", headers=ops_headers).json()
@@ -1005,8 +1047,9 @@ def test_private_operations_persist_survive_deletion_and_match_contract(client_f
 def test_operational_usage_month_is_utc_even_with_non_utc_connection():
     from contextlib import contextmanager
 
-    from app.adapters.postgres.operations import PostgresOperations
-    from app.bootstrap.config import Settings
+    from portfolio_assistant.adapters.clock import SystemClock
+    from portfolio_assistant.adapters.postgres.operations import PostgresOperations
+    from portfolio_assistant.bootstrap.config import Settings
 
     identifier = uuid4()
     with connect() as conn:
@@ -1029,8 +1072,10 @@ def test_operational_usage_month_is_utc_even_with_non_utc_connection():
         ops_read_token="isolated-fixture-operations-token-0000", ops_api_commit="a" * 40
     )
     try:
-        utc = PostgresOperations(connect, config).snapshot()["usage"]
-        tokyo = PostgresOperations(tokyo_connection, config).snapshot()["usage"]
+        utc = PostgresOperations(connect, config, clock=SystemClock()).snapshot()["usage"]
+        tokyo = PostgresOperations(tokyo_connection, config, clock=SystemClock()).snapshot()[
+            "usage"
+        ]
         assert utc == tokyo
     finally:
         with connect() as conn:
@@ -1038,15 +1083,15 @@ def test_operational_usage_month_is_utc_even_with_non_utc_connection():
 
 
 def test_feedback_summary_tracks_rating_replacement_and_owned_deletion(client_factory):
-    from app.bootstrap.config import Settings
-    from app.bootstrap.container import create_app
+    from portfolio_assistant.bootstrap.config import Settings
+    from portfolio_assistant.bootstrap.container import create_app
 
-    token = "synthetic-private-feedback-token-0000"
+    ops_key = "synthetic-private-feedback-token-0000"
     client = client_factory(
         create_app(
             Settings(
                 _env_file=None,
-                ops_read_token=token,
+                ops_read_token=ops_key,
                 ops_api_commit="a" * 40,
                 feedback_overview_enabled=True,
             )
@@ -1055,7 +1100,7 @@ def test_feedback_summary_tracks_rating_replacement_and_owned_deletion(client_fa
     )
     csrf = bootstrap(client, "http://localhost:3000")
     auth = headers("http://localhost:3000", csrf)
-    private = {"Authorization": "Bearer " + token}
+    private = {"Authorization": "Bearer " + ops_key}
     before = client.get("/internal/ops/v1/feedback", headers=private).json()
     cid = client.post("/api/v1/conversations", headers=auth, json={}).json()["id"]
     try:
@@ -1080,11 +1125,9 @@ def test_feedback_summary_tracks_rating_replacement_and_owned_deletion(client_fa
             current = response.json()
             assert current["up"] == before["up"] + int(rating == "up")
             assert current["down"] == before["down"] + int(rating == "down")
-            assert (
-                cid not in response.text
-                and mid not in response.text
-                and "Filomena" not in response.text
-            )
+            assert cid not in response.text
+            assert mid not in response.text
+            assert "Filomena" not in response.text
         assert client.delete(f"/api/v1/conversations/{cid}", headers=auth).status_code == 204
         after = client.get("/internal/ops/v1/feedback", headers=private).json()
         assert (after["up"], after["down"]) == (before["up"], before["down"])
@@ -1096,8 +1139,8 @@ def test_feedback_summary_tracks_rating_replacement_and_owned_deletion(client_fa
 def test_readiness_rejects_an_active_corpus_change_during_its_graph_probe(
     client_factory, monkeypatch, change
 ):
-    from app.bootstrap.container import create_app
-    from app.domain.portfolio_paths import corpus_version
+    from portfolio_assistant.bootstrap.container import create_app
+    from portfolio_assistant.domain.portfolio_paths import corpus_version
 
     application = create_app(settings())
     client = client_factory(application)

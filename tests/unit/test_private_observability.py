@@ -14,66 +14,26 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.adapters.observability.telemetry import (
+from portfolio_assistant.adapters.observability.telemetry import (
     PrivateSession,
     PrivateTelemetry,
     SafeTelemetryLog,
 )
-from app.adapters.postgres.operations import OperationalObserver
-from app.ai.workflow import LangGraphWorkflow
-from app.application.observability import Execution, Stage, measurements
-from app.application.runs import RunService
-from app.bootstrap.config import Settings
-from app.presentation.operations import OperationalSnapshot, router
+from portfolio_assistant.adapters.postgres.operations import OperationalObserver
+from portfolio_assistant.ai.workflow import LangGraphWorkflow
+from portfolio_assistant.application.observability import Execution, Stage, measurements
+from portfolio_assistant.application.runs import RunService
+from portfolio_assistant.bootstrap.config import Settings
+from portfolio_assistant.presentation.operations import OperationalSnapshot, router
+from tests.support import FixedClock
+from tests.support_operations import OPS_KEY, example
 from tests.unit.test_workflow import GatedProvider, Retrieval, Store
-
-TOKEN = "fixture-only-operational-token-0000"
-
-
-def example():
-    return {
-        "schema_version": 1,
-        "observed_at": "2026-10-12T12:00:00+00:00",
-        "api_commit": "a" * 40,
-        "availability": "ready",
-        "knowledge": {
-            "state": "fresh",
-            "source_commit": "b" * 40,
-            "corpus_version": "fixture-v1",
-            "indexed_at": "2026-10-12T11:00:00+00:00",
-        },
-        "executions": {
-            "total": 3,
-            "completed": 1,
-            "cancelled": 1,
-            "failed": 1,
-            "first_token_p50_ms": 100.0,
-            "first_token_p95_ms": 200.0,
-        },
-        "usage": {
-            "input_tokens": 100,
-            "output_tokens": 20,
-            "settled_usd": 0.01,
-            "reserved_usd": 0.05,
-            "budget_usd": 10.0,
-            "pricing_revision": "configured-fixture",
-        },
-        "traces": [
-            {
-                "id": "c" * 32,
-                "started_at": "2026-10-12T12:00:00+00:00",
-                "outcome": "completed",
-                "duration_ms": 200.0,
-                "stages": [{"name": "generation", "duration_ms": 150.0}],
-            }
-        ],
-    }
 
 
 def test_internal_status_auth_scope_and_safe_failure():
     app = FastAPI()
     app.include_router(router)
-    app.state.config = SimpleNamespace(ops_read_token=TOKEN)
+    app.state.config = SimpleNamespace(ops_read_token=OPS_KEY)
     app.state.operations = SimpleNamespace(snapshot=example)
     app.state.ready = lambda: None
     app.state.observer = SimpleNamespace(dropped=2)
@@ -85,12 +45,12 @@ def test_internal_status_auth_scope_and_safe_failure():
         ).status_code
         == 401
     )
-    headers = {"Authorization": "Bearer " + TOKEN}
+    headers = {"Authorization": "Bearer " + OPS_KEY}
     assert client.get("/internal/ops/v1/status", headers=headers).json() == example()
     metrics = client.get("/internal/ops/v1/metrics", headers=headers)
     assert 'assistant_executions_window{outcome="cancelled"} 1.0' in metrics.text
     assert "assistant_operational_observations_dropped 2.0" in metrics.text
-    assert TOKEN not in metrics.text
+    assert OPS_KEY not in metrics.text
     assert "/internal/ops/v1/status" not in app.openapi()["paths"]
     assert client.post("/internal/ops/v1/status", headers=headers).status_code == 405
 
@@ -140,10 +100,10 @@ def test_private_schema_rejects_untrusted_values(mutation):
     ],
 )
 def test_private_export_configuration_fails_closed(endpoint):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"validation error for Settings"):
         Settings(
             _env_file=None,
-            ops_read_token=TOKEN,
+            ops_read_token=OPS_KEY,
             ops_api_commit="a" * 40,
             otel_sdk_disabled=False,
             otel_private_endpoint=endpoint,
@@ -165,14 +125,17 @@ def test_observer_queue_is_bounded_and_export_failure_preserves_storage():
         value = Execution("d" * 32, datetime.now(UTC), "completed", 10, 2, (), None)
         for _ in range(130):
             observer.record(value)
-        assert observer.queue.qsize() == 128 and observer.dropped == 2
+        assert observer.queue.qsize() == 128
+        assert observer.dropped == 2
         observer.start()
         with pytest.raises(RuntimeError):
             observer.start()
         await observer.close()
-        assert len(stored) == 128 and observer.dropped == 130
+        assert len(stored) == 128
+        assert observer.dropped == 130
         observer.record(value)
-        assert observer.queue.empty() and observer.dropped == 131
+        assert observer.queue.empty()
+        assert observer.dropped == 131
         await observer.close()
 
     asyncio.run(run())
@@ -188,6 +151,7 @@ def test_observed_stream_closes_in_other_task_without_context_leaks(cause):
             LangGraphWorkflow(Retrieval(), provider),
             fixture=False,
             observer=SimpleNamespace(record=captured.append),
+            clock=FixedClock(),
         )
         stream = service.execute(uuid4(), uuid4(), "private-question-canary", "en")
         assert (await anext(stream)).name == "run.started"
@@ -320,10 +284,11 @@ def test_empty_optional_configuration_keeps_fixture_defaults():
     config = Settings(
         _env_file=None, ops_read_token="", ops_api_commit="", otel_private_endpoint=""
     )
-    assert config.ops_read_token is None and config.ops_api_commit is None
+    assert config.ops_read_token is None
+    assert config.ops_api_commit is None
     assert config.otel_sdk_disabled
-    assert TOKEN not in repr(
-        Settings(_env_file=None, ops_read_token=TOKEN, ops_api_commit="a" * 40)
+    assert OPS_KEY not in repr(
+        Settings(_env_file=None, ops_read_token=OPS_KEY, ops_api_commit="a" * 40)
     )
 
 
@@ -360,7 +325,7 @@ def test_framework_does_not_inherit_global_request_exporter(monkeypatch):
         InMemorySpanExporter,
     )
 
-    from app.bootstrap.container import create_app
+    from portfolio_assistant.bootstrap.container import create_app
 
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
@@ -411,11 +376,11 @@ def test_all_production_openai_clients_ignore_vendor_endpoint_override(monkeypat
     import ast
     from pathlib import Path
 
-    from app.adapters.providers.http import create_async_client, create_sync_client
+    from portfolio_assistant.adapters.providers.http import create_async_client, create_sync_client
 
     monkeypatch.setenv("OPENAI_BASE_URL", "https://untrusted.invalid/v1")
     calls = []
-    for file in Path("app").rglob("*.py"):
+    for file in Path("src/portfolio_assistant").rglob("*.py"):
         tree = ast.parse(file.read_text())
         calls.extend(
             (file, node)
@@ -426,7 +391,7 @@ def test_all_production_openai_clients_ignore_vendor_endpoint_override(monkeypat
         )
     assert len(calls) == 2
     for file, call in calls:
-        assert file == Path("app/adapters/providers/http.py")
+        assert file == Path("src/portfolio_assistant/adapters/providers/http.py")
         kwargs = {
             arg.arg: ast.literal_eval(arg.value)
             for arg in call.keywords
@@ -451,10 +416,10 @@ def test_real_sdk_http_stream_mapping_and_no_generation_retry(available):
     import httpx
     from openai import AsyncOpenAI
 
-    from app.adapters.providers.answer import ResponsesProvider
-    from app.application.contracts import Usage
-    from app.domain.budget import MAX_OUTPUT_TOKENS
-    from app.domain.errors import ProviderUnavailableError
+    from portfolio_assistant.adapters.providers.answer import ResponsesProvider
+    from portfolio_assistant.application.contracts import Usage
+    from portfolio_assistant.domain.budget import MAX_OUTPUT_TOKENS
+    from portfolio_assistant.domain.errors import ProviderUnavailableError
 
     requests = []
 
@@ -465,7 +430,8 @@ def test_real_sdk_http_stream_mapping_and_no_generation_retry(available):
         assert body["model"] == "gpt-6-luna"
         assert body["reasoning"] == {"effort": "medium"}
         assert body["max_output_tokens"] == MAX_OUTPUT_TOKENS
-        assert body["store"] is False and body["stream"] is True
+        assert body["store"] is False
+        assert body["stream"] is True
         if not available:
             return httpx.Response(
                 503,
@@ -510,7 +476,7 @@ def test_real_sdk_http_stream_mapping_and_no_generation_retry(available):
             max_retries=0,
             http_client=httpx.AsyncClient(transport=httpx.MockTransport(handle)),
         ) as client:
-            provider = ResponsesProvider(client, "gpt-6-luna")
+            provider = ResponsesProvider(client, "gpt-6-luna", clock=FixedClock())
             if available:
                 output = [
                     item

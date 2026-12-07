@@ -17,16 +17,17 @@ Publication is not yet authorized; plan private package visibility unless separa
 authorized and provision pull access through vps-ops. Consume
 tested prebuilt digests, not source builds on the VPS.
 
-The image runs as UID/GID 65532 in `/app`, binding `0.0.0.0:8000` internally:
+The image runs `assistant-api` as UID/GID 65532 in `/app` and binds
+`0.0.0.0:8000` internally. During the transition, vps-ops can still use:
 
 ```sh
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log --no-proxy-headers --timeout-graceful-shutdown 15
 ```
 
-Use the explicit `--no-proxy-headers` runtime option: application trust checks,
-not Uvicorn rewriting, own client-IP accounting. No public API host-port binding
-is needed. Only the vps-ops proxy exposes traffic. Startup opens bounded PostgreSQL
-and checkpoint pools; dependencies must already exist. It does not run migrations
+The console script applies the same options, including `--no-proxy-headers`, so
+application trust checks own client-IP accounting. Only the vps-ops proxy exposes
+traffic, so the API needs no public host-port binding. Startup opens bounded
+PostgreSQL and checkpoint pools. Dependencies must already exist. Startup does not run migrations
 or ingest a corpus. Shutdown closes provider, pools and graph clients. Allow at
 least 25 seconds before SIGKILL; active runs can be interrupted after 15 seconds.
 
@@ -81,6 +82,49 @@ values. Do not supply them as Docker build arguments or publish rendered configs
 Keep administration credentials out of the long-running API. Settings validation hides input values in rendered errors; nevertheless do not copy
 configuration objects or structured validation details into logs or CI artifacts. Public request errors are translated/redacted.
 
+### Secrets inventory (names only, MV-R)
+
+Values never enter git, images, CI logs or reports. vps-ops records where each one lives; the owner enters
+them on day one (OD-64).
+
+| Name | Consumer | Required in production | Notes |
+|---|---|---|---|
+| `DATABASE_URL` (runtime) | api, worker | yes | Runtime role password; never the default `assistant` |
+| `DATABASE_URL` (migration) | `assistant-migrate` only | yes | Schema-owner role, in the file named by `MIGRATION_ENV_FILE`; mounted only for operator migration commands, never in the API |
+| `POSTGRES_PASSWORD` | PostgreSQL container (first initialization) | yes | Or `POSTGRES_PASSWORD_FILE`, readable by UID 70 |
+| `NEO4J_PASSWORD` | api, worker, indexer | yes, until ADR 018 retires Neo4j | The Neo4j container receives the same value through `NEO4J_AUTH` |
+| `RATE_HASH_KEY` | api | yes | Random, at least 32 characters |
+| `OPS_READ_TOKEN` | api (internal operations API) | no | URL-safe, 32 to 256 characters; needs `OPS_API_COMMIT` |
+| `OPENAI_API_KEY` | api, worker | no | Only after the owner authorizes paid generation (`ALLOW_PAID_AI=true`) |
+| `EVALUATION_LANGSMITH_API_KEY` | manual evaluation export only | no | Never in API, worker or Coolify environments |
+
+## Release candidate (MV-R)
+
+Every run of the `container` CI job also builds the `api` and `worker` targets as OCI archives with an SPDX
+SBOM (BuildKit syft scanner, pinned by digest) and SLSA provenance (`mode=max`). Nothing is pushed to a
+registry before MV (DR-13). `scripts.release_candidate` then checks each archive:
+
+- the archive's `index.json` points at the digest BuildKit reported;
+- every blob hashes to its name, and every image layer is present;
+- the image config carries `org.opencontainers.image.revision` equal to the tested commit;
+- the attestation manifest names the `linux/amd64` image manifest in both the SBOM and the provenance.
+
+Artifacts per run: `release-candidate-identity` only (`release-candidate.json` with index, manifest and
+config digests, SBOM package counts and provenance type, plus `SHA256SUMS` of the archives; 90 days). The
+archives themselves are built and verified in the job but not uploaded: public-repository CI publishes no
+image archive ([CI privacy boundary](runtime-baseline.md#ci-privacy-boundary)). The archives are rebuilt from
+the same Dockerfile, commit, build arguments and BuildKit cache as the `:ci` images that the structure,
+Dockle, Trivy, size, streaming and proxy checks tested in that job, and the verifier fails unless each
+archive's layer list (`rootfs.diff_ids`) equals the tested image's layers: the filesystem that ships is the
+filesystem that was tested.
+
+Publication waits for MV (DR-13). On day one the owner authorizes the private publishing path once; that
+path runs this same job on the approved commit and pushes the verified archive with its digest preserved (for
+example `skopeo copy --all --preserve-digests oci-archive:api.oci.tar docker://...`, so the index and its
+attestations travel with the image), checks that the registry reports the index digest recorded in
+`release-candidate.json`, and vps-ops pins that digest in `releases/production.lock`. Until then the
+recorded identity is the evidence; no archive leaves the runner.
+
 ## Services and migrations
 
 Tested services: PostgreSQL 18.6 with pgvector 0.8.7; Neo4j5.26.32 Community Trixie retained baseline (current patch in the5.26 LTS line).
@@ -109,16 +153,17 @@ target (the `api` target has no Git). Run `python -m app.retention` every minute
 under appropriate private configuration; scheduling belongs to vps-ops.
 
 Console scripts are the canonical commands. Each is the `main()` of one module under
-`app/bootstrap/entrypoints/`:
-`assistant-api` (uvicorn on 0.0.0.0:8000, the image command; serves `app.main:app`),
+`src/portfolio_assistant/bootstrap/entrypoints/`:
+`assistant-api` (uvicorn on 0.0.0.0:8000, the image command; serves `portfolio_assistant.main:app`),
 `assistant-migrate`, `assistant-retention`, `assistant-knowledge-sync` and
 `assistant-knowledge-watch` (the worker image command). They exist wherever the project is
 installed: a checkout after `uv sync` and both image targets (the image installs the project
-editable, so `app` and `/app/migrations` resolve from `/app`). The `python -m app.migrate`,
-`app.retention`, `app.knowledge_sync` and `app.knowledge_watch` forms used above are
-deprecated compatibility shims with identical behaviour. They are removed in the contract
-phase, only after vps-ops schedules the console scripts (a `releases/production.lock` change
-owned and merged by vps-ops). Until then both forms are supported.
+editable, so both packages resolve from `/app/src`, and migrations remain in
+`/app/migrations`). The deprecated compatibility shims support `uvicorn app.main:app`
+and the `python -m` targets `app.migrate`, `app.retention`, `app.knowledge_sync` and
+`app.knowledge_watch`. Both forms are supported until vps-ops switches the API launch
+and worker and operator commands to the console scripts and confirms the
+`releases/production.lock` change. See [ADR028](../decisions/028-src-layout-package-rename.md).
 
 `/healthz` and `/readyz` are the canonical health names; `/health/live` and
 `/health/ready` remain until vps-ops confirms the switch (contract phase later,

@@ -4,39 +4,65 @@
   "break": 60,
   "groups": {
     "domain": {
-      "ratchet": 60.0,
+      "ratchet": 93.0,
       "target": 75
     },
     "application": {
-      "ratchet": null,
+      "ratchet": 82.0,
       "target": 75
     },
     "ai": {
-      "ratchet": null,
+      "ratchet": 81.0,
       "target": 75
     },
     "graders": {
-      "ratchet": null,
+      "ratchet": 98.0,
       "target": 85
     }
   },
   "measurement": {
-    "date": "2026-11-14",
+    "date": "2026-11-22",
     "python": "3.14.8",
     "mutmut": "3.8.1",
-    "scope": [
-      "app/domain/budget.py"
-    ],
-    "tests": "tests/unit/test_operations.py -k reservation_covers_bounded_request_and_cutoff",
-    "wall_seconds": 92.37,
-    "killed": 24,
-    "survived": 16,
-    "timeout": 0,
-    "total": 40,
-    "score": 60.0,
-    "note": "Domain ratchet seeded by the budget sample only; other groups await the full weekly run."
+    "scope": "pyproject.toml [tool.mutmut] paths_to_mutate (25 files: domain 6, application 4, ai 9, graders 6)",
+    "tests": "pyproject.toml [tool.mutmut] tests_dir (31 unit, property and eval test files)",
+    "wall_seconds": 1460,
+    "max_children": 3,
+    "groups": {
+      "domain": {
+        "killed": 856,
+        "survived": 57,
+        "total": 913,
+        "score": 93.76
+      },
+      "application": {
+        "killed": 573,
+        "survived": 118,
+        "timeout": 3,
+        "no tests": 1,
+        "total": 695,
+        "score": 82.45
+      },
+      "ai": {
+        "killed": 686,
+        "survived": 154,
+        "total": 840,
+        "score": 81.67
+      },
+      "graders": {
+        "killed": 746,
+        "survived": 12,
+        "total": 758,
+        "score": 98.42
+      }
+    },
+    "modules": {
+      "src/portfolio_assistant/domain/budget.py": 100.0
+    },
+    "note": "Full local campaign over develop plus the M6-1 test PRs (#229, #230) and this PR; ratchets are the measured scores truncated to whole points. Every scoped module is at or above the 60 break floor (lowest: domain/evidence.py 64.4).",
+    "domain_remeasured": "2026-12-05 local mutmut over the six domain files with tests/unit/test_evidence_keywords.py in tests_dir"
   },
   "module_targets": {
-    "app/domain/budget.py": 85
+    "src/portfolio_assistant/domain/budget.py": 85
   }
 }

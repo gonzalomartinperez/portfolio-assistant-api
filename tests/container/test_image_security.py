@@ -52,7 +52,7 @@ def test_all_findings_remain_visible(severity, fixed, critical, fixable, unresol
 
 @pytest.mark.parametrize("invalid", ["", "{}", "{", "[]"])
 def test_missing_or_malformed_report_fails(invalid):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"validation errors? for Report"):
         evaluate(invalid, IMAGE_ID)
 
 

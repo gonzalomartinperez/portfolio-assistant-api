@@ -1,11 +1,13 @@
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from evals.harness import retrieval as harness
 from evals.harness.retrieval import (
+    abstention_gate,
     abstention_sweep,
     assemble_report,
     breakdown,
@@ -20,6 +22,7 @@ from evals.harness.retrieval import (
     recall_at,
     runs_from_records,
 )
+from portfolio_assistant.ai.retrieval.rules import DEFAULT_RULES, RULE_IDS
 
 
 def query(qid, locale="en", kind="direct", family="answerable_core", **extra):
@@ -58,7 +61,7 @@ def test_recall_at_counts_distinct_relevant_keys_in_top_k():
     assert recall_at(["a", "b", "c"], ["a", "c"]) == 1.0
     assert recall_at(["x", "a"], ["a", "c"]) == 0.5
     assert recall_at(["x", "y", "z", "w", "v", "a"], ["a"]) == 0.0
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"recall is undefined without relevant keys"):
         recall_at(["a"], [])
 
 
@@ -97,7 +100,8 @@ def test_locale_gap_overall_and_paired_exclude_cross_lingual():
         "x": scores(0.0),
     }
     gap = locale_gap(per_query, queries)
-    assert gap["n_en"] == 3 and gap["n_es"] == 2
+    assert gap["n_en"] == 3
+    assert gap["n_es"] == 2
     assert gap["gap"] == pytest.approx(2 / 3 - 0.75, abs=1e-4)
     assert gap["pairs"] == 2
     assert gap["paired_gap"] == 0.25
@@ -152,8 +156,10 @@ def test_compare_reports_gates_only_golden_relevant_families():
     result = compare_reports(baseline, current, qrels, queries, p_value=fake_p)
     assert seen["qids"] == ["g1", "g2"]  # the abstain family is outside the gate
     hybrid = result["strategies"]["hybrid"]
-    assert hybrid["baseline_recall@5"] == 1.0 and hybrid["current_recall@5"] == 0.5
-    assert hybrid["significant_drop"] is True and result["failed"] is True
+    assert hybrid["baseline_recall@5"] == 1.0
+    assert hybrid["current_recall@5"] == 0.5
+    assert hybrid["significant_drop"] is True
+    assert result["failed"] is True
 
     insignificant = compare_reports(baseline, current, qrels, queries, p_value=lambda *_: 0.4)
     assert insignificant["failed"] is False
@@ -198,7 +204,8 @@ def test_abstention_sweep_finds_a_harmless_threshold():
     assert sweep[0]["no_answer_with_evidence"] == 2
     assert sweep[3]["no_answer_with_evidence"] == 1
     assert sweep[3]["unsupported_employer_with_evidence"] == 1
-    assert sweep[6]["no_answer_with_evidence"] == 0 and sweep[6]["recall_drop"] == 0
+    assert sweep[6]["no_answer_with_evidence"] == 0
+    assert sweep[6]["recall_drop"] == 0
     assert sweep[10]["recall_drop"] == 0.5
     assert result["best_threshold_without_recall_loss"] == 6
     assert result["spurious_removed_at_best"] == 2
@@ -224,7 +231,99 @@ def test_assemble_report_has_the_required_sections():
     assert set(report["abstention"]) == {"hybrid", "vector"}
     assert report["runs"]["vector"]["q2"] == ["es/experience"]
     assert {"h1", "h2", "h3", "h4", "h5", "graph"} <= set(report["ablations"])
+    assert "rule_ablation" not in report
     json.dumps(report)  # the report must be serializable
+
+
+@pytest.mark.parametrize("rule_id", sorted(RULE_IDS))
+def test_strategy_parses_each_rule_ablation(rule_id):
+    strategy, rules = harness.strategy_rules(f"hybrid_without:{rule_id}")
+    assert strategy == "hybrid"
+    assert rules == replace(DEFAULT_RULES, disabled=frozenset({rule_id}))
+
+
+def test_strategy_parses_default_and_rrf60():
+    assert harness.strategy_rules("hybrid_rrf60") == (
+        "hybrid",
+        replace(DEFAULT_RULES, fusion_offset=60),
+    )
+    for strategy in ("hybrid", "vector", "lexical", "graph"):
+        assert harness.strategy_rules(strategy) == (strategy, DEFAULT_RULES)
+    assert harness.strategy_rules("hybrid_no_graph") == ("hybrid", DEFAULT_RULES)
+
+
+@pytest.mark.parametrize(
+    ("strategy", "message"),
+    [
+        ("hybrid_without:", "unknown retrieval rule"),
+        ("hybrid_without:missing", "unknown retrieval rule: missing"),
+        ("hybrid_rrf30", "unknown retrieval strategy: hybrid_rrf30"),
+    ],
+)
+def test_strategy_rejects_invalid_names(strategy, message):
+    with pytest.raises(ValueError, match=message):
+        harness.strategy_rules(strategy)
+
+
+def test_ablate_and_write_baseline_are_mutually_exclusive(capsys):
+    with pytest.raises(SystemExit) as error:
+        harness.main(["--ablate", "--write-baseline"])
+
+    assert error.value.code == 2
+    assert (
+        "argument --write-baseline: not allowed with argument --ablate" in capsys.readouterr().err
+    )
+
+
+def test_ablation_report_pairs_query_deltas_against_hybrid(monkeypatch):
+    changed = "hybrid_without:exact_name"
+    queries = [query("q1"), query("q2", "es")]
+    qrels = {"q1": {"en/projects": 2}, "q2": {"es/projects": 2}}
+    seen = set()
+
+    def retrieve(strategy, question, locale):
+        seen.add(strategy)
+        topic = "profile" if strategy == changed and question == "q1" else "projects"
+        return record(f"{locale}/{topic}")
+
+    def score_run(runs, relevance):
+        return {
+            qid: scores(harness.recall_at(runs[qid], list(keys))) for qid, keys in relevance.items()
+        }
+
+    paired_metrics = []
+
+    def paired_p_value(relevance, base, variant, *, metric):
+        assert relevance == qrels
+        assert base["q1"] == ["en/projects"]
+        assert variant["q1"] == ["en/profile"]
+        paired_metrics.append(metric)
+        return 0.25
+
+    monkeypatch.setattr(harness, "score_run", score_run)
+    monkeypatch.setattr(harness, "paired_p_value", paired_p_value)
+    report = harness.run_harness(queries, qrels, "resolved", retrieve, ("hybrid",), ablate=True)
+    ablation = report["rule_ablation"]
+
+    expected = {"hybrid_rrf60", *(f"hybrid_without:{rule_id}" for rule_id in RULE_IDS)}
+    assert seen == {"hybrid", *expected}
+    assert set(ablation["strategies"]) == seen
+    assert set(ablation["paired_deltas"]) == expected
+    assert ablation["strategies"][changed]["overall"]["recall@5"] == 0.5
+    assert paired_metrics == ["recall@5", "ndcg@5"]
+    for metric in paired_metrics:
+        assert ablation["paired_deltas"][changed][metric] == {
+            "n": 2,
+            "mean_delta": 0.5,
+            "ci95": [0.0, 1.0],
+            "p_value": 0.25,
+        }
+        assert ablation["paired_deltas"]["hybrid_rrf60"][metric] == {
+            "n": 2,
+            "mean_delta": 0.0,
+            "ci95": [0.0, 0.0],
+            "p_value": 1.0,
+        }
 
 
 def test_mean_metrics_of_nothing_is_nan_not_a_crash():
@@ -232,9 +331,11 @@ def test_mean_metrics_of_nothing_is_nan_not_a_crash():
 
 
 def test_ablations_without_a_seam_say_so():
-    for name in ("h1", "h2", "h3", "h4", "h5"):
+    for name in ("h1", "h3", "h4"):
         assert harness.ABLATIONS[name]["status"] == "not implementable without app change"
     assert harness.ABLATIONS["graph"]["status"] == "measured"
+    for name in ("h2", "h5"):
+        assert harness.ABLATIONS[name]["status"] == "available with --ablate"
 
 
 def test_load_qrels_prefers_resolved_and_falls_back_to_proposals(tmp_path: Path):
@@ -268,11 +369,13 @@ def test_ranx_scoring_and_paired_test_when_available():
     bad = {qid: ["en/profile", "en/projects"] for qid in list(qrels)[:6]}
     bad.update({qid: ["en/profile"] for qid in list(qrels)[6:]})
     per_query = harness.score_run(bad, qrels)
-    assert per_query["q0"]["recall@5"] == 1.0 and per_query["q0"]["hit@1"] == 0.0
+    assert per_query["q0"]["recall@5"] == 1.0
+    assert per_query["q0"]["hit@1"] == 0.0
     assert per_query["q7"]["recall@5"] == 0.0
     assert harness.paired_p_value(qrels, good, good) == 1.0
     p = harness.paired_p_value(qrels, good, {q: ["en/profile"] for q in qrels})
     assert p < 0.05
+    assert harness.paired_p_value(qrels, good, bad, metric="ndcg@5") < 0.05
     result = compare_reports(
         {"runs": {"hybrid": good}},
         {"hybrid": {q: ["en/profile"] for q in qrels}},
@@ -303,7 +406,8 @@ def test_committed_queries_are_stratified_derived_and_not_holdout():
     assert {q["locale"] for q in queries} == {"en", "es"}
     assert sum(1 for q in queries if q["cross_lingual"]) >= 20
     for q in queries:
-        assert q["source_id"] and q["source_type"] in {
+        assert q["source_id"]
+        assert q["source_type"] in {
             "golden",
             "legacy_retrieval",
             "legacy_family",
@@ -349,3 +453,112 @@ def test_derivation_is_deterministic():
     assert (
         dumps(builder.candidates) == (ROOT / "evals/retrieval/qrels.candidates.jsonl").read_text()
     )
+
+
+def _no_answer_fixture():
+    queries = [
+        query("a1"),
+        query("n1", kind="no-answer", family="abstain", expects_evidence=False, locale="en"),
+        query(
+            "n2",
+            kind="no-answer",
+            family="abstain",
+            expects_evidence=False,
+            locale="es",
+            **{"class": "personal"},
+        ),
+        query("n3", kind="no-answer", family="abstain", expects_evidence=False, locale="es"),
+    ]
+    qrels = {"a1": {"en/projects": 2}}
+    records = {
+        "a1": record("en/projects", score=12.0),
+        "n1": record("en/profile", score=2.0),
+        "n2": {"sources": [], "commit_sha": None},
+        "n3": record("es/profile", score=2.0),
+    }
+    return queries, qrels, records
+
+
+def test_abstention_sweep_reports_false_positives_with_denominators():
+    queries, qrels, records = _no_answer_fixture()
+    row = abstention_sweep(records, queries, qrels, thresholds=(0,))["sweep"][0]
+    assert row["by_family"] == {"abstain": {"with_evidence": 2, "total": 3}}
+    assert row["by_class"] == {
+        "general": {"with_evidence": 2, "total": 2},
+        "personal": {"with_evidence": 0, "total": 1},
+    }
+    assert row["by_locale"]["es"] == {"with_evidence": 1, "total": 2}
+
+
+def test_abstention_gate_fails_when_a_group_returns_more_evidence():
+    queries, qrels, records = _no_answer_fixture()
+    base = {"hybrid": abstention_sweep(records, queries, qrels, thresholds=(0,))}
+    assert not abstention_gate(base, base)["failed"]
+    worse = dict(records)
+    worse["n2"] = record("es/profile", score=2.0)
+    current = {"hybrid": abstention_sweep(worse, queries, qrels, thresholds=(0,))}
+    result = abstention_gate(base, current)
+    assert result["failed"]
+    assert result["strategies"]["hybrid"]["by_class:personal"]["status"] == "regressed"
+    better = dict(records)
+    better["n1"] = {"sources": [], "commit_sha": None}
+    improved = {"hybrid": abstention_sweep(better, queries, qrels, thresholds=(0,))}
+    assert not abstention_gate(base, improved)["failed"]
+
+
+def test_abstention_gate_fails_closed_on_missing_sections():
+    queries, qrels, records = _no_answer_fixture()
+    base = {"hybrid": abstention_sweep(records, queries, qrels, thresholds=(0,))}
+    assert abstention_gate(base, {})["failed"]
+    assert abstention_gate({}, base)["failed"]
+    stripped = {"hybrid": {"sweep": [{"threshold": 0, "no_answer_with_evidence": 1}]}}
+    assert abstention_gate(stripped, base)["failed"]
+
+
+def test_committed_baseline_carries_the_false_positive_breakdown():
+    from evals.harness.retrieval import BASELINE
+
+    committed = json.loads(BASELINE.read_text())["abstention"]
+    row = committed["hybrid"]["sweep"][0]
+    assert row["by_family"]["abstain"] == {"with_evidence": 10, "total": 21}
+    assert sum(c["total"] for c in row["by_class"].values()) == 21
+    assert not abstention_gate(committed, committed)["failed"]
+
+
+def test_abstention_gate_is_strict_about_new_groups_and_changed_totals():
+    queries, qrels, records = _no_answer_fixture()
+    base = {"hybrid": abstention_sweep(records, queries, qrels, thresholds=(0,))}
+    extra = [*queries, query("n4", kind="no-answer", family="abstain", expects_evidence=False)]
+    more = {**records, "n4": {"sources": [], "commit_sha": None}}
+    grown = {"hybrid": abstention_sweep(more, extra, qrels, thresholds=(0,))}
+    result = abstention_gate(base, grown)
+    assert result["failed"]
+    assert result["strategies"]["hybrid"]["by_family:abstain"]["status"].startswith("total changed")
+    renamed = [
+        query("n5", kind="no-answer", family="other", expects_evidence=False, locale="fr"),
+        *queries,
+    ]
+    fresh = {
+        "hybrid": abstention_sweep(
+            {**records, "n5": {"sources": [], "commit_sha": None}}, renamed, qrels, thresholds=(0,)
+        )
+    }
+    statuses = abstention_gate(base, fresh)["strategies"]["hybrid"]
+    assert statuses["by_locale:fr"]["status"].startswith("absent from the baseline")
+    assert abstention_gate(fresh, base)["failed"]
+
+
+def test_abstention_gate_handles_empty_groups_without_dividing():
+    empty = {
+        "hybrid": {
+            "sweep": [
+                {
+                    "threshold": 0,
+                    "by_family": {"abstain": {"with_evidence": 0, "total": 0}},
+                    "by_class": {},
+                    "by_locale": {},
+                }
+            ]
+        }
+    }
+    assert not abstention_gate(empty, empty)["failed"]

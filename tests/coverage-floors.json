@@ -1,10 +1,10 @@
 {
-  "whole": 83,
-  "domain": 90,
-  "application": 87,
-  "ai": 84,
-  "adapters": 78,
-  "presentation": 90,
-  "bootstrap": 73,
+  "whole": 91.0,
+  "domain": 93.5,
+  "application": 94,
+  "ai": 94,
+  "adapters": 88.5,
+  "presentation": 92.5,
+  "bootstrap": 85,
   "entrypoints": 100
 }

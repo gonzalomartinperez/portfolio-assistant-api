@@ -7,7 +7,7 @@ that is provable: every changed Python file under the given paths existed at the
 renamed file, any non-Python file, or any other byte of difference makes it fail, so diff-cover
 runs as usual.
 
-Usage: python -m scripts.format_only_diff --base origin/develop app
+Usage: python -m scripts.format_only_diff --base origin/develop src
 Exit 0: format-only. Exit 1: not format-only (or nothing changed). Exit 2: git or ruff error.
 """
 
@@ -20,6 +20,7 @@ type Formatter = Callable[[str, bytes], bytes]
 
 
 def git(*args: str) -> bytes:
+    """Run git with the arguments and return its output."""
     return subprocess.run(["git", *args], check=True, capture_output=True).stdout
 
 
@@ -71,6 +72,7 @@ def format_only(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Check whether the changed paths differ only by formatting and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", required=True, help="base ref, for example origin/develop")
     parser.add_argument("paths", nargs="+")

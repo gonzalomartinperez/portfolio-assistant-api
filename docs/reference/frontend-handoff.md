@@ -1,12 +1,40 @@
 # Frontend integration handoff
 
-Current immutable API snapshot: **`61da393520014ed2c8b1f8a0635b3b4e615f9e53`**.
-Contract version **1**, API version **1.0.0**. Import from this committed revision:
+Current immutable API snapshot: **`5c6d711a293be5dd1e5d28ac75bdf3ce6e73ce98`** (contract v1.1, API version **1.1.0**; this line stays at 1.1.0 until the next snapshot is pinned, see the v1.2 note below,
+`develop` after PR #220). SHA-256 at that commit: `contracts/openapi.json`
+`2f6da0747bc88225a56a6a6d03954bd7fd6fa79877f61aeeeedb437ad386be8c`, `contracts/sse.schema.json`
+`efe2834031cdf3075536bebfa65c271602b9c4c274b337f4ea7c1194aa3b0f2e` (all artifacts in
+`contracts/manifest.json`). The previous snapshot was **`61da393520014ed2c8b1f8a0635b3b4e615f9e53`**
+(contract 1, API 1.0.0). Import from the committed revision:
 
-- `contracts/openapi.json` — compatible v1 HTTP surface plus the public starter catalog.
-- `contracts/sse.schema.json` — discriminated event payloads for the existing seven events.
-- `contracts/sse.examples.json` — success/abstention, failure and cancellation.
-- `contracts/manifest.json` — deterministic artifact hashes.
+- `contracts/openapi.json`: compatible v1 HTTP surface, operation descriptions, schema examples, the
+  public starter catalog and the RFC 9457 `ErrorBody`.
+- `contracts/sse.schema.json`: discriminated event payloads for the seven v1 events plus opt-in
+  `run.progress`.
+- `contracts/sse.examples.json`: success/abstention, failure, cancellation and `opt_in_progress`.
+- `contracts/problem.examples.json`: one problem document per error code.
+- `contracts/manifest.json`: deterministic artifact hashes.
+
+## Contract v1.1 increment · 2026-11-22
+
+Additive; nothing in v1 is removed or renamed, and a v1 client keeps working without a change.
+
+| Change | What a consumer may do | Reference |
+| --- | --- | --- |
+| Problem documents | Send `Accept: application/problem+json` (or keep `application/json`; same body). Switch on `code`, show `messages[locale]`, honour `retryable` and `retry_after_s` / `Retry-After`. `code` is a closed enum that now lists every code | [API contract, Errors](api-contract.md#errors-contract-v11-rfc-9457), ADR 030 |
+| Stream failures | `run.failed` also carries `retryable` and `messages` (`en`, `es`); show the message and offer an explicit retry only when `retryable` is true | [API contract, Stream order](api-contract.md#stream-order), ADR 030 amendment |
+| Stream failures, v1.2 | `run.failed` may also carry the RFC 9457 members `type`, `title`, `status`, `detail` and `instance` (`urn:run:<run_id>`). All are optional; `status` is nominal (never an HTTP status); `code`, `retryable` and `messages` are unchanged. The schema's `FailedPayload` is `additionalProperties: false`, so a parser that validates strictly against the v1.0 or v1.1 schema rejects the new members: ignore unknown members before pinning v1.2 | [API contract, Stream order](api-contract.md#stream-order), ADR 030 amendment 2026-12-06 |
+| Opt-in progress | First make the SSE parser accept `run.progress` (the site parser at `3785df8` rejects unknown event types), then send `X-Assistant-Progress: 1` and render the phase (`retrieving`, `reading`, `writing`) in an `aria-live="polite"` region with approved copy | [API contract, Opt-in progress](api-contract.md#opt-in-progress-contract-v11), ADR 020 |
+| Docs and examples | Generated types gain descriptions; examples can seed fixtures and mocks | `contracts/openapi.json` |
+
+Consumer steps (each repository's own lead opens the PR): refresh the snapshot and its revision and
+SHA-256, regenerate types, update error-shape mocks to the full `ErrorBody` (its new members are
+required), and run the consumer contract tests. The backoffice reads only the private operations,
+analytics and feedback schemas, which did not change in v1.1. This repository's conformance and
+integration tests guarantee that a stream without the header never carries `run.progress`. The
+nightly and manual cross-repo `site-stream` job (`cross-repo.yml`) also runs the pinned site's own
+parser on v1 and opted-in streams and searches the site source for the header; re-pin it when the site
+adopts the event.
 
 Earlier snapshot `5742961` remains historical compatibility evidence, not the
 snapshot for importing the new catalog. The 2026-10-04 audit observed frontend

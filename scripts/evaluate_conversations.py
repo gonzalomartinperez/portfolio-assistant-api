@@ -7,14 +7,18 @@ import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import httpx
 import uvicorn
 
-from app.bootstrap.config import Settings
-from app.bootstrap.container import create_app
+from portfolio_assistant.bootstrap.config import Settings
+from portfolio_assistant.bootstrap.container import create_app
 from scripts.evaluation_isolation import validate_targets
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 SCENARIOS = {
     "overview": ["Tell me about Gonzalo."],
@@ -66,10 +70,10 @@ CONTINUITY_SCENARIOS = {
 
 
 @contextmanager
-def fixture_server():
+def fixture_server() -> Iterator[str]:
     """Own the actual server/provider; a loopback URL alone cannot prevent paid calls."""
     config = Settings(
-        _env_file=None,
+        _env_file=None,  # type: ignore[call-arg]  # pydantic-settings runtime option
         ai_provider="fixture",
         embeddings_provider="fixture",
         allow_paid_ai=False,
@@ -95,7 +99,8 @@ def fixture_server():
                 raise RuntimeError("fixture server did not shut down")
 
 
-def main():
+def main() -> None:
+    """Run the conversation scenarios and write the results."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--suite", choices=("core", "continuity"), default="core")

@@ -7,7 +7,7 @@ import pytest
 import yaml
 from neo4j import GraphDatabase
 
-from app.bootstrap.config import settings
+from portfolio_assistant.bootstrap.config import settings
 
 
 @pytest.mark.parametrize("scope", ["local", "database", "container"])
@@ -43,4 +43,4 @@ def test_neo4j_effective_vendor_reporting_settings_are_disabled():
                 names=names,
             )
         }
-    assert values == {name: "false" for name in names}
+    assert values == dict.fromkeys(names, "false")

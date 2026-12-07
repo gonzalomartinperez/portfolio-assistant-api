@@ -8,14 +8,18 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import httpx
 import psycopg
 
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
 SLOW_APP = """import asyncio
-from app.bootstrap.container import create_app
-from app.adapters.providers.answer import FixtureProvider
+from portfolio_assistant.bootstrap.container import create_app
+from portfolio_assistant.adapters.providers.answer import FixtureProvider
 class SlowFixture(FixtureProvider):
     async def stream(self, question, evidence, locale, history=(), context=None):
         async for item in super().stream(question, evidence, locale, history, context):
@@ -25,11 +29,22 @@ app = create_app(provider_override=SlowFixture())
 """
 
 
-def docker(*args):
+def docker(*args: str) -> str:
+    """Run a docker command and return its stripped output."""
     return subprocess.check_output(["docker", *args], text=True).strip()
 
 
-def consume(client, cid, auth, run_ids, events, first_delta, slow, failures):
+def consume(
+    client: httpx.Client,
+    cid: str,
+    auth: Mapping[str, str],
+    run_ids: list[str],
+    events: list[str],
+    first_delta: threading.Event,
+    slow: bool,
+    failures: list[str],
+) -> None:
+    """Stream one assistant message and record its events, timing and failures."""
     try:
         with client.stream(
             "POST",
@@ -52,7 +67,8 @@ def consume(client, cid, auth, run_ids, events, first_delta, slow, failures):
         failures.append("HTTP transport failure")
 
 
-def main():
+def main() -> None:
+    """Run the assistant container smoke test."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--image", default="portfolio-assistant-api:fixture")
     parser.add_argument("--port", type=int, default=58080)
@@ -98,7 +114,9 @@ def main():
             command += [
                 args.image,
                 "uvicorn",
-                "smoke_app:app" if slow else "app.main:app",
+                "smoke_app:app"
+                if slow
+                else "app.main:app",  # deprecated, still launched by vps-ops
                 "--host",
                 "127.0.0.1",
                 "--port",
@@ -177,7 +195,9 @@ def main():
                     }
                     cid = client.post("/api/v1/conversations", headers=auth, json={}).json()["id"]
                     first_delta = threading.Event()
-                    events, run_ids, failures = [], [], []
+                    events: list[str] = []
+                    run_ids: list[str] = []
+                    failures: list[str] = []
                     worker = threading.Thread(
                         target=consume,
                         args=(
@@ -196,7 +216,8 @@ def main():
                     if slow:
                         docker("stop", "--time", "15", name)
                     worker.join(timeout=20)
-                    assert not worker.is_alive() and not failures
+                    if worker.is_alive() or failures:
+                        raise AssertionError("slow-client worker did not finish cleanly")
                     if not slow:
                         assert events[-2:] == ["message.completed", "run.completed"]
                         client.delete("/api/v1/session", headers=auth).raise_for_status()
@@ -204,9 +225,11 @@ def main():
                     assert docker("inspect", "--format", "{{.State.ExitCode}}", name) == "0"
                     if slow:
                         with psycopg.connect(database_url) as conn:
-                            state = conn.execute(
+                            row = conn.execute(
                                 "SELECT state FROM runs WHERE id=%s", (run_ids[0],)
-                            ).fetchone()[0]
+                            ).fetchone()
+                            assert row is not None
+                            state = row[0]
                             assert state == "interrupted", state
                             # The test owns this synthetic session and its cleanup record.
                             conn.execute(

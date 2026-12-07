@@ -14,13 +14,26 @@ uv run python -m scorecard check --current artifacts/scorecard.json --ratchets s
 uv run python -m scorecard tighten --current artifacts/scorecard.json --ratchets scorecard/ratchets
 ```
 
-Inputs in `artifacts/` (each optional): `ruff.json` (`ruff check --output-format json`), `mypy.txt`, `mypy-strict-app.txt` (`mypy --strict app`, the M3-5 typing ratchet), `ruff-backlog.json` (`python -m scripts.ruff_backlog`: findings of the full standards.md ruleset by family; each family ratchets down to zero and then moves into `extend-select`),
-`unit.xml` and `integration.xml` (junit), `coverage.xml`, `mutation.json` (`{"score": 0.0}` placeholder),
-`image-sizes.json` (`{"api_bytes": 0, "worker_bytes": 0}`), `golden.json` (`{"passed": 0, "total": 0}`).
+Inputs in `artifacts/` (each optional): `ruff.json` (`ruff check --output-format json`), `mypy.txt`, `mypy-strict-app.txt` (`mypy --strict src`, the M3-5 typing ratchet), `ruff-backlog.json` (`python -m scripts.ruff_backlog`: findings of the full standards.md ruleset by family; every family is at zero and the same ruleset is enforced by `extend-select`, so the backlog ceilings only guard against drift),
+`unit.xml` and `integration.xml` (junit), `coverage.xml`, `mutation.json` (`{"score": 84.43}`, the killed share of the last weekly campaign),
+`image-sizes.json` (`{"api_bytes": 0, "worker_bytes": 0}`), `golden.json` (`{"passed": 0, "total": 0}`), `receipts.json` (see below).
+`coverage.xml`, `integration.xml`, `image-sizes.json` and `mutation.json` are not produced by the nightly itself: `scripts/ci_receipts.py` downloads them from CI.
 Judged axes come from the latest `docs/evidence/scores/<date>.md`, else `not yet scored`.
 
 A missing input is recorded as `null` with status `missing`, and its criterion is `unmet`, never `pass`.
 Criteria without a collector yet (most of D1, D4, D5, D7, D8) are listed as `unmet`.
+
+## CI artifacts bound to a commit
+
+`python -m scripts.ci_receipts --repo OWNER/REPO --sha SHA --out artifacts [--wait-minutes N]` fetches, through `gh`,
+the `coverage-combined` (offline plus integration lanes), `coverage-integration` (carries `integration.xml`) and
+`image-sizes` artifacts of the successful `CI` run whose head commit is exactly `SHA`, and the `mutation-results`
+artifact of the latest successful `Weekly mutation tests` run. It writes the files above and `receipts.json`
+(`{input file: {sha, run, artifact}}`). A run of another commit, a failed run or a missing artifact leaves the input
+absent, so its metric stays `missing`; a number is never borrowed from a different commit. The weekly mutation run is
+the one exception by design: it keeps its own commit, and the metric records it. `scorecard collect --sha SHA` stores the
+commit under `sha` (omit it for a local collect, which then records none), each CI-backed metric carries `sha` and `run`, and the README rows show the short commit.
+When `receipts.json` exists, collect reads a CI input only if it has a receipt and, given `--sha`, only if the receipt names that commit; a stale file without one stays `missing`. `tests.integration_share` is computed whenever this run's `unit.xml` and a trusted `integration.xml` both exist and is reported for information. It has no ratchet: the old floor (0.0513, from 48/934) never ran because the nightly had no integration lane, and the share falls whenever unit tests are added (886 to 2952 unit tests against 48 to 54 integration), so it rewards fewer tests. The real floors are `tests.integration.total` (54) and `tests.unit.total` (2950). `ci_receipts` fetches each source on its own and always writes `receipts.json`. Lookups use `event=push` for the commit and `branch=develop&event=schedule` for the weekly run. `tests/tooling/test_ci_receipts.py` covers this on a fake `gh`, including a `scorecard check` that exits 0 on CI-fed inputs.
 
 ## README results table
 
@@ -49,7 +62,9 @@ needs a deliberate ratchet edit in the same PR. Loosening a ratchet needs an ADR
 ## Nightly
 
 `.github/workflows/nightly.yml` (cron `0 6 * * *`, 03:00 ART, plus manual dispatch) runs ruff, mypy and the
-offline suite, collects, uploads `scorecard.json` as the `scorecard` artifact (30 days; numbers only, in line
+offline suite, fetches the CI artifacts of the same commit (waiting up to 25 minutes for its `CI` run), collects, uploads `scorecard.json` and `receipts.json` as the `scorecard` artifact (30 days; numbers only, in line
 with the artifact privacy boundary in [ci.md](ci.md)) and fails the job on a regression.
 
-Follow-up: add `scorecard` to the global ruff paths and mypy files (justfile, `ci.yml`, AGENTS.md, README, CONTRIBUTING) in one consistent change.
+`scorecard` is part of the global ruff paths (justfile, `ci.yml`, AGENTS.md, CONTRIBUTING); it is also in the mypy `files` list, with a shrink-only offender list (`tests/tooling/test_mypy_ratchet.py`).
+
+The judged axes include the `Recruiter` lens (`judged.Recruiter`) next to D1 to D8 and P1 to P6.

@@ -1,19 +1,23 @@
 """Isolation guard (closes gap A1): evaluation touches only fixture or loopback stores."""
 
 import os
-from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from psycopg import ProgrammingError
 from psycopg.conninfo import conninfo_to_dict
 
-from app.bootstrap.config import Settings
 from scripts.evaluation_isolation import (
     LOOPBACK_HOSTS,
     EvaluationContainer,
     inspect_containers,
     validate_targets,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
+    from portfolio_assistant.bootstrap.config import Settings
 
 
 class IsolationError(ValueError):

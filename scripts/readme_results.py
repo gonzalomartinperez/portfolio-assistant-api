@@ -29,14 +29,15 @@ def latest_snapshot(root: Path) -> Path:
     return snapshots[-1]
 
 
-def read_json(path: Path):
+def read_json(path: Path) -> object:
+    """Return the parsed JSON file, or None when it is unreadable or invalid."""
     try:
         return json.loads(path.read_text())
     except OSError, ValueError:
         return None
 
 
-def measured(scorecard: dict, key: str):
+def measured(scorecard: dict, key: str) -> int | float | None:
     """Return a metric value, or None when the snapshot did not measure it."""
     entry = scorecard.get("metrics", {}).get(key)
     if not isinstance(entry, dict) or entry.get("status") != "ok":
@@ -44,11 +45,20 @@ def measured(scorecard: dict, key: str):
     return entry.get("value")
 
 
-def count(value) -> str:
+def bound(scorecard: dict, key: str, label: str) -> str:
+    """` (label `sha`)` when the metric came from a CI artifact bound to a commit, else empty."""
+    entry = scorecard.get("metrics", {}).get(key, {})
+    sha = entry.get("sha") if isinstance(entry, dict) else None
+    return f" ({label} `{str(sha)[:7]}`)" if sha else ""
+
+
+def count(value: float) -> str:
+    """Format a number with thousands separators."""
     return f"{int(value):,}"
 
 
 def tests_result(scorecard: dict) -> str | None:
+    """Summarize unit test totals, failures and skips, or None when unmeasured."""
     total = measured(scorecard, "tests.unit.total")
     failures = measured(scorecard, "tests.unit.failures")
     skipped = measured(scorecard, "tests.unit.skipped")
@@ -58,12 +68,42 @@ def tests_result(scorecard: dict) -> str | None:
     return result if skipped is None else f"{result}, {count(skipped)} skipped"
 
 
+def coverage_result(scorecard: dict) -> str | None:
+    """Branch and line coverage of the combined CI report, with the commit it measured."""
+    branch = measured(scorecard, "coverage.branch_rate")
+    line = measured(scorecard, "coverage.line_rate")
+    if branch is None:
+        return None
+    result = f"{branch:.1%} branch" + ("" if line is None else f", {line:.1%} line")
+    return result + bound(scorecard, "coverage.branch_rate", "CI")
+
+
+def integration_result(scorecard: dict) -> str | None:
+    """Real-service integration test totals, with the commit they ran on."""
+    total = measured(scorecard, "tests.integration.total")
+    failures = measured(scorecard, "tests.integration.failures")
+    if total is None or failures is None:
+        return None
+    result = f"{count(total)} tests, {count(failures)} failed"
+    return result + bound(scorecard, "tests.integration.total", "CI")
+
+
+def mutation_result(scorecard: dict) -> str | None:
+    """Share of mutants killed by the last weekly campaign, with the commit it mutated."""
+    score = measured(scorecard, "mutation.score")
+    if score is None:
+        return None
+    return f"{score:g}% killed" + bound(scorecard, "mutation.score", "weekly run")
+
+
 def image_result(scorecard: dict) -> str | None:
+    """Summarize image sizes in MiB, or None when unmeasured."""
     api = measured(scorecard, "image.api_bytes")
     worker = measured(scorecard, "image.worker_bytes")
     if api is None or worker is None:
         return None
-    return f"API {api / MIB:.0f} MiB, worker {worker / MIB:.0f} MiB"
+    result = f"API {api / MIB:.0f} MiB, worker {worker / MIB:.0f} MiB"
+    return result + bound(scorecard, "image.api_bytes", "CI")
 
 
 def metric_rows(scorecard: dict) -> list[tuple[str, str | None, str]]:
@@ -85,19 +125,19 @@ def metric_rows(scorecard: dict) -> list[tuple[str, str | None, str]]:
             "static.mypy_errors",
         ),
         (
-            "Types (mypy --strict app)",
+            "Types (mypy --strict src)",
             fmt("static.mypy_strict_app_errors", "{:g} errors"),
             "static.mypy_strict_app_errors",
         ),
         ("Offline tests", tests_result(scorecard), "tests.unit.total"),
         (
-            "Branch coverage (offline lane)",
-            fmt("coverage.branch_rate", "{:.1%}"),
+            "Coverage (offline and integration lanes combined)",
+            coverage_result(scorecard),
             "coverage.branch_rate",
         ),
         (
             "Integration tests",
-            fmt("tests.integration.total", "{:g} tests"),
+            integration_result(scorecard),
             "tests.integration.total",
         ),
         (
@@ -105,7 +145,7 @@ def metric_rows(scorecard: dict) -> list[tuple[str, str | None, str]]:
             fmt("eval.golden_pass_rate", "{:.1%}"),
             "eval.golden_pass_rate",
         ),
-        ("Mutation score", fmt("mutation.score", "{:g}"), "mutation.score"),
+        ("Mutation score (weekly run)", mutation_result(scorecard), "mutation.score"),
         ("Image size", image_result(scorecard), "image.api_bytes"),
     ]
 
@@ -127,6 +167,8 @@ def baseline_rows(root: Path) -> list[tuple[str, str, str]]:
     retrieval_path = "evals/baselines/retrieval.json"
     retrieval = read_json(root / retrieval_path)
     try:
+        if not isinstance(retrieval, dict):
+            raise TypeError("retrieval baseline is not an object")
         hybrid = retrieval["strategies"]["hybrid"]["overall"]["recall@5"]
         scored = retrieval["queries"]["scored"]
     except KeyError, TypeError:
@@ -158,6 +200,7 @@ def render_table(scorecard: dict, root: Path, snapshot: str) -> str:
 
 
 def replace_block(readme: str, table: str) -> str:
+    """Replace the generated block of the README with the table."""
     start, end = readme.find(START), readme.find(END)
     if start < 0 or end < start:
         raise ValueError(f"README must contain {START} before {END}")
@@ -165,11 +208,12 @@ def replace_block(readme: str, table: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Write or check the generated README results block and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true", help="update the README block")
     mode.add_argument("--check", action="store_true", help="exit 1 when the block drifted")
-    parser.add_argument("--root", type=Path, default=Path("."))
+    parser.add_argument("--root", type=Path, default=Path())
     parser.add_argument("--readme", type=Path, default=None)
     parser.add_argument("--scorecard", type=Path, default=None)
     args = parser.parse_args(argv)

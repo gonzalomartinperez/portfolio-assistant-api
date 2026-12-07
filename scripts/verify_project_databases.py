@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 from contextlib import ExitStack
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 import psycopg
@@ -24,9 +25,9 @@ from fastapi.testclient import TestClient
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
-from app.adapters.postgres import migrations
-from app.bootstrap.config import Settings
-from app.bootstrap.container import create_app
+from portfolio_assistant.adapters.postgres import migrations
+from portfolio_assistant.bootstrap.config import Settings
+from portfolio_assistant.bootstrap.container import create_app
 from scripts.project_postgres_fixture import (
     LABEL,
     ProjectPostgres,
@@ -35,18 +36,33 @@ from scripts.project_postgres_fixture import (
     remove_owned,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
 
 class ImageConfiguration(BaseModel):
+    """Image configuration reported by docker."""
+
     user: str = Field(alias="User")
     labels: dict[str, str] = Field(alias="Labels")
 
 
 class FixtureImage(BaseModel):
+    """Fixture image metadata reported by docker."""
+
     identity: str = Field(alias="Id", pattern=r"^sha256:[a-f0-9]{64}$")
     configuration: ImageConfiguration = Field(alias="Config")
 
 
+def user_count(connection: psycopg.Connection[Any]) -> int:
+    """Return the number of rows in the IAM user table."""
+    row = connection.execute('SELECT count(*) FROM "user"').fetchone()
+    assert row is not None
+    return int(row[0])
+
+
 def verify_image(target: ProjectPostgres, image: str) -> dict[str, object]:
+    """Verify the fixture image is the explicitly built local backoffice image."""
     if not re.fullmatch(r"portfolio-backoffice:[a-zA-Z0-9_.-]+", image):
         raise ValueError("expected an explicitly built local backoffice image")
     target.port()
@@ -154,9 +170,9 @@ def verify_image(target: ProjectPostgres, image: str) -> dict[str, object]:
                     assert response.status == 200
                     assert json.load(response) == {"status": "ready"}
                     cache_control = response.headers["Cache-Control"]
-                    assert cache_control and "no-store" in {
-                        value.strip().lower() for value in cache_control.split(",")
-                    }
+                    directives = {value.strip().lower() for value in cache_control.split(",")}
+                    if "no-store" not in directives:
+                        raise AssertionError("readiness response must be no-store")
                 break
             except OSError, urllib.error.URLError:
                 if time.monotonic() >= deadline:
@@ -170,6 +186,8 @@ def verify_image(target: ProjectPostgres, image: str) -> dict[str, object]:
 
 
 def revision(directory: Path) -> dict[str, str | bool]:
+    """Return the git revision of a directory."""
+
     def git(*arguments: str) -> str:
         return subprocess.run(
             ["git", "-C", str(directory), *arguments],
@@ -186,6 +204,7 @@ def revision(directory: Path) -> dict[str, str | bool]:
 
 
 def main() -> None:
+    """Verify the project databases on an authorized fixture and write the result."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backoffice-path", required=True, type=Path)
     parser.add_argument("--postgres-image", required=True)
@@ -215,7 +234,7 @@ def main() -> None:
         arguments.postgres_image, authorized=arguments.authorize_fixture
     ) as target:
         config = Settings(
-            _env_file=None,
+            _env_file=None,  # type: ignore[call-arg]  # pydantic-settings runtime option
             database_url=target.connection_info("portfolio_api_migrator"),
             ai_provider="fixture",
             embeddings_provider="fixture",
@@ -265,7 +284,8 @@ def main() -> None:
                 headers={**headers, "Idempotency-Key": str(uuid4())},
                 json={"content": "What information can you share?"},
             )
-            assert response.status_code == 200 and "event: run.completed" in response.text
+            if response.status_code != 200 or "event: run.completed" not in response.text:
+                raise AssertionError("smoke stream did not complete")
             assert (
                 len(client.get(f"/api/v1/conversations/{identity}/messages").json()["items"]) == 2
             )
@@ -299,7 +319,9 @@ def main() -> None:
             verify_image(target, arguments.backoffice_image) if arguments.backoffice_image else None
         )
 
-        def fingerprint(role, tables, database_target=target):
+        def fingerprint(
+            role: str, tables: Iterable[str], database_target: ProjectPostgres = target
+        ) -> dict[str, dict[str, object]]:
             from psycopg import sql
 
             values = {}
@@ -356,9 +378,9 @@ def main() -> None:
         with psycopg.connect(target.connection_info("portfolio_iam_migrator")) as connection:
             connection.execute((backoffice / "migrations/runtime-grants.sql").read_text())
         with psycopg.connect(target.connection_info("portfolio_iam_runtime")) as held_iam:
-            assert held_iam.execute('SELECT count(*) FROM "user"').fetchone()[0] > 0
+            assert user_count(held_iam) > 0
             target.restore("portfolio_assistant", api_dump)
-            assert held_iam.execute('SELECT count(*) FROM "user"').fetchone()[0] > 0
+            assert user_count(held_iam) > 0
         target.sql_as("portfolio_api_migrator", (root / "deploy/runtime-grants.sql").read_text())
         target.sql_as(
             "portfolio_api_migrator",
@@ -395,7 +417,7 @@ def main() -> None:
             with psycopg.connect(
                 replacement.connection_info("portfolio_iam_runtime")
             ) as restored_iam:
-                assert restored_iam.execute('SELECT count(*) FROM "user"').fetchone()[0] > 0
+                assert user_count(restored_iam) > 0
         receipt = {
             "platform_before_and_after_recovery": platform,
             "both_actual_migration_commands": True,

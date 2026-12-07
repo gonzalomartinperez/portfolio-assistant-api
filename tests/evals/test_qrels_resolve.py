@@ -1,5 +1,5 @@
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -10,6 +10,9 @@ from evals.harness.qrels_resolve import (
     read_labels,
     resolve,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def write(path: Path, rows: list[tuple[str, str, int]]) -> Path:
@@ -39,9 +42,9 @@ def test_kappa_known_value():
 
 
 def test_kappa_rejects_empty_or_mismatched():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"no labels to compare"):
         cohen_kappa([], [])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"label lists must have the same length"):
         cohen_kappa([0], [0, 1])
 
 
@@ -110,8 +113,18 @@ def test_cli_writes_qrels_and_stats(tmp_path):
     c = write(tmp_path / "c.jsonl", [("q1", "en/projects", 2)])
     out, stats = tmp_path / "qrels.jsonl", tmp_path / "stats.json"
     code = main(
-        ["--a", str(a), "--b", str(b), "--resolution", str(c), "--out", str(out)]
-        + ["--stats", str(stats)]
+        [
+            "--a",
+            str(a),
+            "--b",
+            str(b),
+            "--resolution",
+            str(c),
+            "--out",
+            str(out),
+            "--stats",
+            str(stats),
+        ]
     )
     assert code == 0
     rows = [json.loads(line) for line in out.read_text().splitlines()]

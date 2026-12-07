@@ -23,24 +23,28 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import ROUND_UP, Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from app.adapters.providers.answer import (
+from portfolio_assistant.adapters.providers.answer import (
     REASONING_EFFORT,
     ModelRequest,
     assemble_request,
     visitor_inputs,
 )
-from app.adapters.providers.fixture_answer import fixture_message
-from app.application.contracts import Provider, Usage
-from app.application.conversation_context import Turn
-from app.application.presentation_context import PresentationContext
-from app.domain.budget import MAX_OUTPUT_TOKENS
+from portfolio_assistant.adapters.providers.fixture_answer import fixture_message
+from portfolio_assistant.application.contracts import Provider, Usage
+from portfolio_assistant.domain.budget import MAX_OUTPUT_TOKENS
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator, Callable, Mapping
+
+    from portfolio_assistant.application.conversation_context import Turn
+    from portfolio_assistant.application.presentation_context import PresentationContext
 
 CASSETTE_ROOT = Path("evals/cassettes")
 LEDGER_PATH = CASSETTE_ROOT / "spend-ledger.json"
@@ -55,6 +59,7 @@ class CassetteMissingError(Exception):
     """Record mode ``none`` found no cassette for the request key."""
 
     def __init__(self, key: str) -> None:
+        """Store the missing cassette key in the error message."""
         super().__init__(f"{RE_RECORD_MESSAGE} (key {key})")
         self.key = key
 
@@ -73,6 +78,8 @@ class SpendCapError(Exception):
 
 @dataclass(frozen=True)
 class CassetteConfig:
+    """Settings that determine a cassette key: model, reasoning effort, output cap and date."""
+
     root: Path
     model: str
     reasoning_effort: str = REASONING_EFFORT
@@ -81,10 +88,12 @@ class CassetteConfig:
 
 
 def canonical_json(value: object) -> str:
+    """Serialize a value to deterministic compact JSON with sorted keys."""
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
 def cassette_key(request: ModelRequest, config: CassetteConfig) -> str:
+    """Return the SHA-256 key identifying a request under a cassette config."""
     payload = {
         "prompt_version": request.prompt_version,
         "model": config.model,
@@ -101,6 +110,7 @@ def prompt_slug(prompt_version: str) -> str:
 
 
 def cassette_path(root: Path, request: ModelRequest, key: str) -> Path:
+    """Return the cassette file path for a request key under the root."""
     return root / prompt_slug(request.prompt_version) / f"{key}.jsonl"
 
 
@@ -112,17 +122,21 @@ def build_request(
     context: PresentationContext | None,
     config: CassetteConfig,
 ) -> ModelRequest:
+    """Build the model request for a call, using the config's fixed date."""
     question, history = visitor_inputs(question, history)
     return assemble_request(question, evidence, locale, history, context, None, config.today)
 
 
 @dataclass(frozen=True)
 class Cassette:
+    """A recorded model stream: text deltas and the final usage, if any."""
+
     deltas: tuple[str, ...]
     usage: Usage | None
 
 
 def read_cassette(path: Path, key: str) -> Cassette:
+    """Read a cassette file, checking its metadata row against the key."""
     deltas: list[str] = []
     usage: Usage | None = None
     meta = False
@@ -153,7 +167,7 @@ def _atomic_write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.name}.tmp")
     temporary.write_text(text, encoding="utf-8")
-    os.replace(temporary, path)
+    temporary.replace(path)
 
 
 def write_cassette(
@@ -164,6 +178,7 @@ def write_cassette(
     deltas: list[str],
     usage: Usage | None,
 ) -> None:
+    """Write a cassette file atomically with its metadata, deltas and usage."""
     rows: list[dict[str, object]] = [
         {
             "type": "meta",
@@ -198,6 +213,7 @@ class ReplayProvider:
     """Record mode ``none``: serve recorded streams, fail on a missing key."""
 
     def __init__(self, config: CassetteConfig) -> None:
+        """Create the provider and start with no missing keys."""
         self.config = config
         self.missing: list[str] = []
 
@@ -209,6 +225,7 @@ class ReplayProvider:
         history: tuple[Turn, ...] = (),
         context: PresentationContext | None = None,
     ) -> AsyncGenerator[str | Usage]:
+        """Replay the recorded stream for the request, or raise if no cassette exists."""
         if not evidence:  # The real provider answers without a model call.
             yield fixture_message(question, evidence, locale)
             return
@@ -244,6 +261,7 @@ def recording_enabled(environ: Mapping[str, str] = os.environ) -> bool:
 
 def save_ledger(path: Path, ledger: dict[str, Decimal]) -> None:
     # Round charges up so the persisted total never understates the spend.
+    """Persist the monthly spend ledger atomically, rounding charges up."""
     body = {
         month: str(usd.quantize(Decimal("0.000001"), rounding=ROUND_UP))
         for month, usd in sorted(ledger.items())
@@ -266,6 +284,7 @@ class RecordingCassetteProvider:
         ledger_path: Path = LEDGER_PATH,
         clock: Callable[[], date] = lambda: datetime.now(UTC).date(),
     ) -> None:
+        """Validate the recording guards and set up the budget and ledger state."""
         if not recording_enabled():
             raise RecordingRefusedError(
                 "recording requires EVAL_RECORDING=1 and EVAL_ENVIRONMENT=eval-live"
@@ -305,6 +324,7 @@ class RecordingCassetteProvider:
         self.recorded: list[str] = []
 
     def cost(self, input_tokens: int, output_tokens: int) -> Decimal:
+        """Return the USD cost of the given token counts at the configured prices."""
         return (
             Decimal(input_tokens) * self.input_price + Decimal(output_tokens) * self.output_price
         ) / 1_000_000
@@ -341,6 +361,7 @@ class RecordingCassetteProvider:
         history: tuple[Turn, ...] = (),
         context: PresentationContext | None = None,
     ) -> AsyncGenerator[str | Usage]:
+        """Serve the cassette if present, else call the real provider and record the stream."""
         if not evidence:
             yield fixture_message(question, evidence, locale)
             return

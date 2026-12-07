@@ -79,7 +79,10 @@ def test_missing_java_os_scanner_or_wrong_image_cannot_produce_release_receipt()
             identifier = "sha256:" + "c" * 64
         if mode == "scanner":
             scanner = {}
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Java inventory is required|bounded Jackson package inventory required|Scanner report omits the operating system|Scanner report does not match the tested image|missing scanner provenance",
+        ):
             receipt(json.dumps(value), identifier, REFERENCE, scanner, EXPECTED)
 
 
@@ -169,7 +172,10 @@ def test_other_artifact_or_relabelled_report_cannot_match_reviewed_descriptor():
             value["Metadata"]["ImageID"] = identifier
         if mode == "reference":
             reference = "neo4j:5.26.32-community-trixie@sha256:" + "c" * 64
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"vendor image provenance mismatch|vendor manifest chain mismatch|unexpected vendor reference",
+        ):
             receipt(json.dumps(value), identifier, reference, SCANNER, EXPECTED)
 
 
@@ -193,7 +199,7 @@ def test_optional_database_dates_are_bounded_and_timezone_aware():
         for key in ("UpdatedAt", "NextUpdate", "DownloadedAt"):
             if timestamp is None and key != "UpdatedAt":
                 continue
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match=r"invalid database timestamp"):
                 database_metadata(
                     {"Version": 1, "UpdatedAt": "2026-10-17T01:00:00Z", key: timestamp}
                 )
@@ -227,7 +233,9 @@ def test_registry_chain_checks_actual_content_and_amd64_configuration():
         (index, manifest + b" ", expected),
         (index, manifest, {**expected, "config_digest": "sha256:" + "c" * 64}),
     ]:
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"vendor manifest checksum mismatch|vendor config chain mismatch"
+        ):
             verify_manifest_chain(first, second, descriptor)
 
 
@@ -256,12 +264,14 @@ def test_vendor_assessment_is_explicit_and_cannot_be_softened():
     workflow = yaml.safe_load(Path(".github/workflows/ci.yml").read_text())
     triggers = workflow.get("on", workflow.get(True))
     option = triggers["workflow_dispatch"]["inputs"]["verify_vendor_image"]
-    assert option["type"] == "boolean" and option["default"] is False
+    assert option["type"] == "boolean"
+    assert option["default"] is False
     steps = workflow["jobs"]["container"]["steps"]
     deep = next(step for step in steps if "Deep-scan" in step.get("name", ""))
     assert deep["if"] == "github.event_name == 'workflow_dispatch' && inputs.verify_vendor_image"
     assert not deep.get("continue-on-error", False)
-    assert "--ignorefile" in deep["run"] and "--list-all-pkgs" in deep["run"]
+    assert "--ignorefile" in deep["run"]
+    assert "--list-all-pkgs" in deep["run"]
     assert "scripts.database_security_receipt" in deep["run"]
     selected = json.loads(Path("deploy/neo4j-image.json").read_text())
     compose = yaml.safe_load(Path("infra/compose/local.yaml").read_text())

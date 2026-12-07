@@ -50,6 +50,18 @@
       "type": "object"
     },
     "Citation": {
+      "examples": [
+        {
+          "commit_sha": "1acbe54906c88398652aebb8eae0c217fd0d8821",
+          "end_line": 12,
+          "id": "3f2a000000000000000000000000000000000000000000000000000000000000",
+          "label": "src/content/en/projects.ts",
+          "path": "src/content/en/projects.ts",
+          "source_type": "code",
+          "start_line": 1,
+          "url": "https://github.com/gonzalomartinperez/portfolio/blob/1acbe54906c88398652aebb8eae0c217fd0d8821/src/content/en/projects.ts#L1-L12"
+        }
+      ],
       "properties": {
         "commit_sha": {
           "anyOf": [
@@ -311,6 +323,93 @@
         "code": {
           "title": "Code",
           "type": "string"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "instance": {
+          "anyOf": [
+            {
+              "pattern": "^urn:run:[0-9a-f-]{36}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Instance"
+        },
+        "messages": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProblemMessages"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "retryable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retryable"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "maximum": 599,
+              "minimum": 400,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "pattern": "^urn:portfolio-assistant:error:[a-z_]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Type"
         }
       },
       "required": [
@@ -400,6 +499,96 @@
       "additionalProperties": false,
       "properties": {},
       "title": "Payload",
+      "type": "object"
+    },
+    "ProblemMessages": {
+      "additionalProperties": false,
+      "properties": {
+        "en": {
+          "minLength": 1,
+          "title": "En",
+          "type": "string"
+        },
+        "es": {
+          "minLength": 1,
+          "title": "Es",
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "es"
+      ],
+      "title": "ProblemMessages",
+      "type": "object"
+    },
+    "Progress": {
+      "additionalProperties": false,
+      "description": "Opt-in (`X-Assistant-Progress: 1`); never sent to v1 clients (ADR 020).",
+      "properties": {
+        "conversation_id": {
+          "format": "uuid",
+          "title": "Conversation Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ProgressPayload"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "type": {
+          "const": "run.progress",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "conversation_id",
+        "sequence",
+        "timestamp",
+        "type",
+        "payload"
+      ],
+      "title": "Progress",
+      "type": "object"
+    },
+    "ProgressPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "phase": {
+          "enum": [
+            "retrieving",
+            "reading",
+            "writing"
+          ],
+          "title": "Phase",
+          "type": "string"
+        }
+      },
+      "required": [
+        "phase"
+      ],
+      "title": "ProgressPayload",
       "type": "object"
     },
     "Started": {
@@ -546,6 +735,7 @@
       "run.cancelled": "#/$defs/Cancelled",
       "run.completed": "#/$defs/Completed",
       "run.failed": "#/$defs/Failed",
+      "run.progress": "#/$defs/Progress",
       "run.started": "#/$defs/Started",
       "run.status": "#/$defs/Status"
     },
@@ -557,6 +747,9 @@
     },
     {
       "$ref": "#/$defs/Status"
+    },
+    {
+      "$ref": "#/$defs/Progress"
     },
     {
       "$ref": "#/$defs/Delta"

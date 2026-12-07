@@ -1,15 +1,21 @@
-"""SSE load: an httpx streaming client reporting time to first event, gaps and failures.
+"""SSE load: an httpx streaming client reporting time to first delta, gaps and failures.
 
-Locust rows: `ttfe` (time to first event), `gap` (time between consecutive events) and
+Locust rows: `ttfe` (time to the first `message.delta`, not the first event), `gap` (time between consecutive events) and
 `stream` (whole stream; fails on a bad status, an error terminal or a premature close) and
 `setup` (session or conversation creation; only failures are reported).
 """
 
+import sys
 import time
 import uuid
+from pathlib import Path
 
 import httpx
 from locust import User, constant, events, task
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root, whatever the cwd
+
+from tests.load.sse_timing import timing_rows
 
 ORIGIN = "http://localhost:3000"
 TERMINAL = {"run.completed", "run.failed", "run.cancelled"}
@@ -32,7 +38,7 @@ class StreamingUser(User):
             session.raise_for_status()
             self.client.headers["X-CSRF-Token"] = session.json()["csrf_token"]
             self.ready = True
-        except Exception as exc:  # noqa: BLE001 - every setup failure is a Locust failure
+        except Exception as exc:  # noqa: BLE001, RUF100 - every setup failure is a Locust failure
             self.report("setup", time.perf_counter() - started, exc)
 
     def on_stop(self):
@@ -53,16 +59,16 @@ class StreamingUser(User):
         if not self.ready:
             self.login()
             return
-        started = last = time.perf_counter()
+        started = time.perf_counter()
         try:
             created = self.client.post("/api/v1/conversations", json={})
             created.raise_for_status()
             conversation = created.json()["id"]
-        except Exception as exc:  # noqa: BLE001 - counted as a failure, never a crash
+        except Exception as exc:  # noqa: BLE001, RUF100 - counted as a failure, never a crash
             self.report("setup", time.perf_counter() - started, exc)
             return
-        started = last = time.perf_counter()
-        seen, first, error = [], True, None
+        started = time.perf_counter()
+        seen, error = [], None
         try:
             with self.client.stream(
                 "POST",
@@ -76,14 +82,13 @@ class StreamingUser(User):
                 for line in response.iter_lines() if not error else ():
                     if not line.startswith("event:"):
                         continue
-                    now = time.perf_counter()
-                    self.report("ttfe" if first else "gap", now - (started if first else last))
-                    first, last = False, now
-                    seen.append(line[6:].strip())
+                    seen.append((line[6:].strip(), time.perf_counter()))
         except httpx.HTTPError as exc:
             error = exc
-        if not error and (not seen or seen[-1] not in TERMINAL):
+        for name, elapsed in timing_rows(seen, started):
+            self.report(name, elapsed)
+        if not error and (not seen or seen[-1][0] not in TERMINAL):
             error = RuntimeError("premature close")
-        if not error and seen[-1] == "run.failed":
+        if not error and seen[-1][0] == "run.failed":
             error = RuntimeError("run failed")
         self.report("stream", time.perf_counter() - started, error)

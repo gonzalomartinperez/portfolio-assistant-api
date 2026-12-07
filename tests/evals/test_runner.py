@@ -9,16 +9,14 @@ import json
 import os
 import time
 from dataclasses import replace
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import httpx
 import pytest
 
-from app.application.contracts import Usage
-from app.bootstrap.config import Settings
 from evals.harness.graders.citations import citation_urls_allowlisted
 from evals.harness.isolation import IsolationError
-from evals.harness.items import Item
 from evals.harness.result import GradingContext, RunResult
 from evals.harness.runner import (
     RecordingProvider,
@@ -28,7 +26,12 @@ from evals.harness.runner import (
     run_item,
     run_items,
 )
+from portfolio_assistant.application.contracts import Usage
+from portfolio_assistant.bootstrap.config import Settings
 from tests.evals.support import PINNED, make_item
+
+if TYPE_CHECKING:
+    from evals.harness.items import Item
 
 EVIDENCE = (
     "PUBLIC SOURCE [1] src/content/en/education.ts lines 1-5:\nUniversidad Nacional del Sur\n"
@@ -106,7 +109,8 @@ def test_collect_without_provider_observation_or_message():
     )
     assert result.answer == ""
     assert result.terminal == "run.failed"
-    assert result.retrieved_keys is None and result.evidence_text is None
+    assert result.retrieved_keys is None
+    assert result.evidence_text is None
     assert result.input_tokens is None
     assert not result.abstained
 
@@ -164,7 +168,8 @@ def test_run_item_replays_every_turn_and_returns_the_last():
     result = asyncio.run(go())
     assert result.answer == "Second [1]."
     assert result.llm_calls == 1  # per-turn slice, not cumulative
-    assert result.first_delta_ms is not None and result.total_ms is not None
+    assert result.first_delta_ms is not None
+    assert result.total_ms is not None
     assert [path for _, path in calls].count("/api/v1/conversations") == 1
     assert calls[-1] == ("DELETE", "/api/v1/session")
 
@@ -205,8 +210,9 @@ def test_first_delta_is_taken_from_the_provider_not_the_buffered_body():
 
     async def go():
         started = time.perf_counter()
-        async for _ in recorder.stream("q", "ev", "en"):
-            stamps.append(time.perf_counter() - started)
+        stamps.extend(
+            [time.perf_counter() - started async for _ in recorder.stream("q", "ev", "en")]
+        )
         return recorder.first_text_at[0] - started
 
     first = asyncio.run(go())
@@ -236,7 +242,8 @@ def test_item_context_approves_allowlisted_hosts_and_canonical_urls():
     flag = make_item(tools={"host_allowed": True})
     assert item_context(flag, only_docs).approved_urls == frozenset({PINNED})
     base = GradingContext(approved_urls=frozenset({"https://x.example"}))
-    assert "https://x.example" in item_context(plain, only_docs, base).approved_urls
+    # A set comparison, not a substring check (CodeQL py/incomplete-url-substring-sanitization).
+    assert item_context(plain, only_docs, base).approved_urls >= {"https://x.example"}
 
 
 def test_recording_provider_passes_text_and_usage_through():
@@ -270,7 +277,7 @@ def test_run_items_refuses_remote_targets_before_building_the_app():
 @pytest.mark.integration
 @pytest.mark.skipif(os.getenv("TEST_INTEGRATION") != "1", reason="isolated stores required")
 def test_real_app_run_through_the_sse_path():
-    from app.bootstrap.config import settings
+    from portfolio_assistant.bootstrap.config import settings
 
     class Provider:
         async def stream(self, question, evidence, locale, history=(), context=None):
@@ -286,13 +293,11 @@ def test_real_app_run_through_the_sse_path():
 
 
 def test_visitor_addresses_are_distinct_and_stay_in_the_benchmark_range():
-    import pytest as _pytest
-
     from evals.harness.runner import visitor_address
 
     addresses = {visitor_address(i) for i in range(0, 70_000, 7)}
     assert len(addresses) == len(range(0, 70_000, 7))
     assert visitor_address(0) == "198.18.0.1"
     assert all(a.startswith(("198.18.", "198.19.")) for a in addresses)
-    with _pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"visitor index out of the 198\.18\.0\.0/15 range"):
         visitor_address(128_000)

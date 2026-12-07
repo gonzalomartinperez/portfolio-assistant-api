@@ -9,18 +9,18 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.adapters.portfolio.projection import PublicProjection, graph_facts
-from app.adapters.providers.embedding import OpenAIEmbeddings
-from app.adapters.providers.language import LocalLanguageDetector
-from app.application.conversation_context import Turn
-from app.application.knowledge_watch import watch
-from app.application.language import select_locale
-from app.application.runs import citations
-from app.bootstrap.config import Settings
-from app.bootstrap.container import create_app
-from app.domain.errors import DependencyUnavailableError
-from app.domain.knowledge import suggestions
-from app.presentation.middleware import BodyLimit
+from portfolio_assistant.adapters.portfolio.projection import PublicProjection, graph_facts
+from portfolio_assistant.adapters.providers.embedding import OpenAIEmbeddings
+from portfolio_assistant.adapters.providers.language import LocalLanguageDetector
+from portfolio_assistant.application.conversation_context import Turn
+from portfolio_assistant.application.knowledge_watch import watch
+from portfolio_assistant.application.language import select_locale
+from portfolio_assistant.application.runs import citations
+from portfolio_assistant.bootstrap.config import Settings
+from portfolio_assistant.bootstrap.container import create_app
+from portfolio_assistant.domain.errors import DependencyUnavailableError
+from portfolio_assistant.domain.knowledge import suggestions
+from portfolio_assistant.presentation.middleware import BodyLimit
 from tests.unit.test_workflow import SOURCE
 
 
@@ -41,7 +41,7 @@ from tests.unit.test_workflow import SOURCE
     ],
 )
 def test_invalid_provider_or_tracing_configuration_fails_closed(values):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"validation error for Settings"):
         Settings(_env_file=None, **values)
 
 
@@ -82,9 +82,11 @@ def test_private_errors_and_suggestions_are_not_cacheable():
     assert response.json()["source_commit"] == "a" * 40
     assert "no-store" in response.headers["cache-control"]
     invalid = client.get("/api/v1/knowledge/suggestions?locale=fr")
-    assert invalid.status_code == 422 and "no-store" in invalid.headers["cache-control"]
+    assert invalid.status_code == 422
+    assert "no-store" in invalid.headers["cache-control"]
     error = client.post("/api/v1/session", headers={"Origin": "https://evil.example"})
-    assert error.status_code == 403 and "no-store" in error.headers["cache-control"]
+    assert error.status_code == 403
+    assert "no-store" in error.headers["cache-control"]
 
 
 def test_starters_disappear_when_their_source_is_removed():
@@ -121,7 +123,7 @@ def test_live_citations_only_include_references_actually_used():
         "second"
     ]
     assert citations((SOURCE,), "No claim about Gonzalo.", None) == []
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"invalid source reference"):
         citations((SOURCE,), "Unsupported source [9].", None)
 
 
@@ -152,9 +154,9 @@ def test_public_projection_is_strict_and_preserves_graph_provenance():
     assert all(
         edge.start_line == 1 and edge.end_line == 2 for edge in edges["src/content/en/projects.ts"]
     )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"public fact must reference a committed approved span"):
         graph_facts(value, {})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"public fact must reference a committed approved span"):
         graph_facts(value, {"src/content/en/projects.ts": "one line"})
     invalid = {**projection(), "private_notes": "not permitted"}
     with pytest.raises(ValidationError):
@@ -196,13 +198,13 @@ def test_openai_embedding_reserves_before_io_and_validates_response(invalid):
 
     adapter = OpenAIEmbeddings(SimpleNamespace(embeddings=Client()), Accounting())
     if invalid:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"invalid embedding response"):
             adapter.encode("public text", "index")
         assert len(calls) == 2
     else:
         assert len(adapter.encode("public text", "index")) == 1536
         assert calls[-1] == ("settle", "operation", 3)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"embedding input must contain at most 8000 bytes"):
         adapter.encode("x" * 16001, "query")
 
 
@@ -238,7 +240,8 @@ def test_watcher_coalesces_changes_and_never_marks_failed_checks_fresh():
 
         await asyncio.wait_for(watch(Source(), Publisher(), stop, 0.005, statuses.append), 2)
         assert started == ["a" * 40, "c" * 40]
-        assert "source_unavailable" in statuses and "superseded" in statuses
+        assert "source_unavailable" in statuses
+        assert "superseded" in statuses
         assert observations == ["a" * 40, "c" * 40, "c" * 40]
 
     asyncio.run(run())
@@ -247,8 +250,8 @@ def test_watcher_coalesces_changes_and_never_marks_failed_checks_fresh():
 def test_semantic_neighbors_are_not_discarded_for_lack_of_shared_words():
     import hashlib
 
-    from app.ai.retrieval import PublicRetrieval
-    from app.application.knowledge import Chunk, Corpus
+    from portfolio_assistant.ai.retrieval import PublicRetrieval
+    from portfolio_assistant.application.knowledge import Chunk, Corpus
 
     content = "Reduced processing latency through service optimization."
     path = "src/content/en/experience.ts"
@@ -280,7 +283,8 @@ def test_semantic_neighbors_are_not_discarded_for_lack_of_shared_words():
             return ()
 
     sources = asyncio.run(PublicRetrieval(Index()).search("snappier pages", "en"))
-    assert sources and sources[0].id == "semantic"
+    assert sources
+    assert sources[0].id == "semantic"
 
 
 def test_query_embedding_cancellation_preserves_unknown_reservation():
@@ -313,13 +317,14 @@ def test_query_embedding_cancellation_preserves_unknown_reservation():
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
-        assert closed.is_set() and not accounting.settled
+        assert closed.is_set()
+        assert not accounting.settled
 
     asyncio.run(run())
 
 
 def test_context_preserves_complete_qualifiers_without_truncating_a_span():
-    from app.application.answer import bounded_sources, context
+    from portfolio_assistant.application.answer import bounded_sources, context
 
     long = replace(SOURCE, content="evidence " * 1500 + "Estimated; original baseline retained.")
     second = replace(SOURCE, id="other", content="more evidence " * 1500)
@@ -332,7 +337,8 @@ def test_evaluation_bank_is_bilingual_and_holdout_is_separate():
     from pathlib import Path
 
     bank = json.loads(Path("evals/assistant.json").read_text())["cases"]
-    assert len(bank) == 1000 and len({case["id"] for case in bank}) == 1000
+    assert len(bank) == 1000
+    assert len({case["id"] for case in bank}) == 1000
     assert sum(case["locale"] == "en" for case in bank) == 500
     assert sum(case["locale"] == "es" for case in bank) == 500
     assert sum(case["split"] == "holdout" for case in bank) == 330
@@ -397,7 +403,7 @@ def test_achievement_starter_requires_public_support_and_uses_supported_locale()
 def test_graph_driver_outage_is_recoverable_for_knowledge_worker(monkeypatch, tmp_path):
     from neo4j.exceptions import ServiceUnavailable
 
-    from app.adapters.portfolio import watch as knowledge_watch
+    from portfolio_assistant.adapters.portfolio import watch as knowledge_watch
 
     def unavailable(*args, **kwargs):
         raise ServiceUnavailable("synthetic unavailable graph")
@@ -452,7 +458,7 @@ def test_small_evaluation_sample_spans_topics_and_locale_hints_without_replaceme
 
 
 @pytest.mark.parametrize(
-    "question,expected",
+    ("question", "expected"),
     [
         ("What spoken languages does Gonzalo list?", True),
         ("¿Qué idiomas publica Gonzalo?", True),
@@ -467,22 +473,25 @@ def test_small_evaluation_sample_spans_topics_and_locale_hints_without_replaceme
 def test_spoken_language_queries_do_not_capture_programming_or_response_preferences(
     question, expected
 ):
-    from app.domain.evidence import asks_spoken_languages, tokens
+    from portfolio_assistant.domain.evidence import asks_spoken_languages, tokens
 
     assert asks_spoken_languages(tokens(question)) is expected
 
 
 @pytest.mark.parametrize(
-    "locale,question",
+    ("locale", "question"),
     [("en", "What spoken languages?"), ("es", "¿Qué idiomas? Responde breve.")],
 )
 def test_language_retrieval_and_fixture_preserve_the_source_levels(locale, question):
     import hashlib
 
-    from app.adapters.providers.fixture_answer import fixture_message, fixture_supports
-    from app.ai.retrieval import PublicRetrieval
-    from app.application.answer import context
-    from app.application.knowledge import Chunk, Corpus
+    from portfolio_assistant.adapters.providers.fixture_answer import (
+        fixture_message,
+        fixture_supports,
+    )
+    from portfolio_assistant.ai.retrieval import PublicRetrieval
+    from portfolio_assistant.application.answer import context
+    from portfolio_assistant.application.knowledge import Chunk, Corpus
 
     content = 'languages: [{ language: "English", level: "B2" }, { language: "Spanish", level: "Native" }],'
     path = f"src/content/{locale}/profile.ts"
@@ -507,12 +516,15 @@ def test_language_retrieval_and_fixture_preserve_the_source_levels(locale, quest
             return ()
 
     sources = asyncio.run(PublicRetrieval(Index()).search(question, locale))
-    assert sources and sources[0].id == "languages"
+    assert sources
+    assert sources[0].id == "languages"
     evidence = (
         context(sources)
         + '\nPUBLIC SOURCE [2] src/content/en/experience.ts lines 1-1:\nsummary: "Unrelated software delivery context should not answer a spoken-language question."'
     )
     answer = fixture_message(question, evidence, locale)
-    assert "English: B2" in answer and "Spanish: Native" in answer
-    assert "C2" not in answer and "Unrelated software" not in answer
+    assert "English: B2" in answer
+    assert "Spanish: Native" in answer
+    assert "C2" not in answer
+    assert "Unrelated software" not in answer
     assert fixture_supports(content, answer, path)

@@ -10,10 +10,11 @@ SCHEMATHESIS_EXAMPLES=500.
 Known gaps (tracked by name, narrow on purpose; every other check still runs):
 - `recordProductEvent` enforces cross-field rules that OpenAPI cannot express, so schema-valid bodies
   can get 422; only positive-data acceptance is skipped there.
+- Calls send `Accept: application/problem+json` (contract v1.1, ADR 030). The legacy
+  `application/json` and `application/problem+json` 422 entries of `recordProductEvent` both document
+  `ErrorBody` (the stale FastAPI `HTTPValidationError` was removed); test_problem_documents.py pins the body.
 - Starlette answers an unsupported method with a partial `Allow` header on paths that declare several
   routes, so the `allow_header_conformance` check is skipped everywhere.
-- Malformed JSON bodies are answered by the framework parser with `400 {"detail": ...}`, which the
-  contract does not document; that single known response is accepted (see MALFORMED_BODY).
 """
 
 import json
@@ -26,15 +27,14 @@ import schemathesis
 from hypothesis import HealthCheck, settings
 from schemathesis.checks import allow_header_conformance, positive_data_acceptance
 
-from app.bootstrap.config import Settings
-from app.bootstrap.container import create_app
-from app.domain.errors import RejectedError
+from portfolio_assistant.bootstrap.config import Settings
+from portfolio_assistant.bootstrap.container import create_app
+from portfolio_assistant.domain.errors import RejectedError
 from tests.support import ROOT
 
 pytestmark = pytest.mark.contract
 
 ORIGIN = "http://localhost:3000"
-MALFORMED_BODY = {"detail": "There was an error parsing the body"}
 EXAMPLES = int(os.environ.get("SCHEMATHESIS_EXAMPLES", "50"))
 
 
@@ -89,7 +89,5 @@ def test_operations_conform_to_the_committed_contract(case):
     excluded = [allow_header_conformance]
     if case.operation.path == "/api/v1/analytics/events":
         excluded.append(positive_data_acceptance)
-    response = case.call(headers={"Origin": ORIGIN})
-    if response.status_code == 400 and response.json() == MALFORMED_BODY:
-        return
+    response = case.call(headers={"Origin": ORIGIN, "Accept": "application/problem+json"})
     case.validate_response(response, excluded_checks=excluded)

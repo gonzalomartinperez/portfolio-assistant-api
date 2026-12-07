@@ -3,7 +3,6 @@
   <h1>Portfolio Assistant API</h1>
   <p>Bilingual, evidence-grounded RAG assistant API with citations, a spend cap and a streaming contract.</p>
   <a href="https://github.com/gonzalomartinperez/portfolio-assistant-api/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gonzalomartinperez/portfolio-assistant-api/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/gonzalomartinperez/portfolio-assistant-api/releases"><img alt="Release" src="https://img.shields.io/github/v/release/gonzalomartinperez/portfolio-assistant-api"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/gonzalomartinperez/portfolio-assistant-api"></a>
 </div>
 
@@ -24,10 +23,11 @@ default mode is deterministic fixtures with no paid calls.
 ## Highlights
 
 - Grounded answers: citations are checked against retrieved public sources; unknown facts stay uncertain ([architecture](docs/explanation/architecture.md)).
-- Hybrid retrieval over a versioned public corpus: vector, lexical and a Neo4j evidence graph ([graph retrieval](docs/explanation/graph-retrieval.md)).
-- A pinned v1 wire contract (OpenAPI plus an SSE schema), drift-checked in CI ([API contract](docs/reference/api-contract.md)).
+- Hybrid retrieval over a versioned public corpus: vector, lexical and a Neo4j evidence graph lane, with per-rule ablation; the measured graph marginal is not positive (multi-hop Recall@5 0.938 with graph, 0.979 without), so ADR 018 retires Neo4j after one confirmation run with real embeddings ([retrieval](docs/explanation/retrieval.md), [ADR 018](docs/decisions/018-neo4j-graph-lane-spike.md)).
+- A versioned wire contract (an OpenAPI 3.1.0 document at API version 1.2.0 plus an SSE schema): RFC 9457 problem documents with English and Spanish messages and retry advice, opt-in progress events, drift-checked in CI ([API contract](docs/reference/api-contract.md)).
 - Atomic spend reservations in PostgreSQL and private, bounded operational measurements with no transcripts ([observability](docs/explanation/private-observability.md)).
-- Offline quality lanes: an 80-item bilingual golden set with a cassette replay lane, a retrieval harness and a 60-item attack pack ([evals](docs/reference/evals.md)).
+- Offline quality lanes: an 80-item bilingual golden set (its cassette replay lane is planned and needs recorded cassettes), a 384-item development set, a retrieval harness and a 60-item attack pack ([evals](docs/reference/evals.md)).
+- Release candidates built in CI with an SPDX SBOM, SLSA provenance and a verified digest, bound to the tested image layers; they are CI artifacts, not published, and there is no GitHub Release yet ([deployment contract](docs/reference/deployment-contract.md#release-candidate-mv-r)).
 - Measured results come from a scorecard snapshot, see [Quality](#quality).
 
 ## Architecture
@@ -72,9 +72,9 @@ C4Container
   Rel(worker, neo, "Projects the graph")
 ```
 
-Dependencies point inward: `app/domain` is pure standard library, `app/application` owns use cases and
-ports, and `app/ai`, adapters and presentation depend on it, never the reverse; tests enforce the direction.
-Details are in [architecture](docs/explanation/architecture.md) and the [decision records](docs/decisions/README.md).
+Dependencies point inward: `src/portfolio_assistant/domain` is pure standard library, `src/portfolio_assistant/application` owns use cases and
+ports, and `src/portfolio_assistant/ai`, adapters and presentation depend on it, never the reverse; tests enforce the direction.
+Details are in [architecture](docs/explanation/architecture.md) and the [decision records](docs/decisions/README.md). [ADR 028](docs/decisions/028-src-layout-package-rename.md) records the package layout and transition.
 
 ## Quickstart
 
@@ -102,38 +102,38 @@ curl -N -b jar -H "$H" -H "$J" -H "X-CSRF-Token: $CSRF" -H "Idempotency-Key: $(u
 
 The stream emits `run.started`, `message.delta`, `message.completed` and a terminal `run.completed`,
 `run.failed` or `run.cancelled`; a broken connection is not completion. See the
-[API contract](docs/reference/api-contract.md) and [contracts/openapi.json](contracts/openapi.json); the assistant UI is in the [light and dark gallery](docs/explanation/gallery.md).
+[API reference](docs/reference/api-reference.md), [API contract](docs/reference/api-contract.md), and [contracts/openapi.json](contracts/openapi.json). See the assistant UI in the [light and dark gallery](docs/explanation/gallery.md).
 
 ## Quality
 
 | Gate | Tool | Threshold |
 |---|---|---|
 | `ci-gate` | GitHub Actions, shared engineering-standards action | Every job selected for the change must succeed ([CI](docs/reference/ci.md)) |
-| Static | ruff, ruff format, mypy strict on the scope in `pyproject.toml` | Zero findings and zero errors |
+| Static | ruff, ruff format, mypy strict over `src`, `evals`, `scripts`, `scorecard` and `contracts` (ratcheted offender list), C901 ratchet, import-linter, vulture | Zero findings and zero errors; the full target ruff ruleset is enforced and its backlog ceilings are all zero |
 | Offline tests | pytest `-m 'not integration'` | Zero failures; test count is a ratchet in [`scorecard/ratchets/tests.json`](scorecard/ratchets/tests.json) |
 | Coverage | coverage.py branch, both lanes combined | Per-layer floors in [`tests/coverage-floors.json`](tests/coverage-floors.json); 90% on changed lines in PRs |
-| Mutation | mutmut on changed, scoped files | Break below the score in [`tests/mutation-baseline.json`](tests/mutation-baseline.json) after its warning period |
+| Mutation | mutmut over domain, application, retrieval and eval-grader modules (changed files on PRs, everything weekly) | Break below the group ratchets in [`tests/mutation-baseline.json`](tests/mutation-baseline.json) |
 | Contract | `pytest -m contract`, Schemathesis, oasdiff | No breaking v1 change without the `contract-major` label |
 | Retrieval | `evals.harness.retrieval --compare` | Blocks a significant Recall@5 drop against [`evals/baselines/retrieval.json`](evals/baselines/retrieval.json) |
-| Golden replay | `just eval-golden` | Every active item replays from committed cassettes; local only until the owner-approved recording campaign commits them |
+| Golden replay | `just eval-golden` | Planned, needs recorded cassettes: none are committed yet, so the lane cannot pass until the owner-approved recording campaign adds them |
 
 Latest scorecard snapshot, rendered from committed files by `scripts/readme_results.py`
-(see [scorecard tooling](docs/reference/scorecard.md)):
+(see [scorecard tooling](docs/reference/scorecard.md)). Rows marked `CI` or `weekly run` come from CI artifacts bound to the named commit (`scripts/ci_receipts.py`); the mutation floors per group are in [`tests/mutation-baseline.json`](tests/mutation-baseline.json) and the other ratchets in [`scorecard/ratchets/`](scorecard/ratchets):
 
 <!-- results:start -->
-Generated by `scripts/readme_results.py` from [`scorecard-2026-11-14.json`](docs/evidence/scorecard-2026-11-14.json).
+Generated by `scripts/readme_results.py` from [`scorecard-2026-12-06.json`](docs/evidence/scorecard-2026-12-06.json).
 
 | Check | Result | Source |
 |---|---|---|
-| Lint (ruff) | 0 findings | [`static.ruff_findings`](docs/evidence/scorecard-2026-11-14.json) |
-| Types (mypy) | 0 errors | [`static.mypy_errors`](docs/evidence/scorecard-2026-11-14.json) |
-| Types (mypy --strict app) | 89 errors | [`static.mypy_strict_app_errors`](docs/evidence/scorecard-2026-11-14.json) |
-| Offline tests | 1,549 tests, 0 failed, 8 skipped | [`tests.unit.total`](docs/evidence/scorecard-2026-11-14.json) |
-| Branch coverage (offline lane) | 72.9% | [`coverage.branch_rate`](docs/evidence/scorecard-2026-11-14.json) |
-| Integration tests | not measured in this snapshot | [`tests.integration.total`](docs/evidence/scorecard-2026-11-14.json) |
-| Golden replay pass rate | not measured in this snapshot | [`eval.golden_pass_rate`](docs/evidence/scorecard-2026-11-14.json) |
-| Mutation score | not measured in this snapshot | [`mutation.score`](docs/evidence/scorecard-2026-11-14.json) |
-| Image size | not measured in this snapshot | [`image.api_bytes`](docs/evidence/scorecard-2026-11-14.json) |
+| Lint (ruff) | 0 findings | [`static.ruff_findings`](docs/evidence/scorecard-2026-12-06.json) |
+| Types (mypy) | 0 errors | [`static.mypy_errors`](docs/evidence/scorecard-2026-12-06.json) |
+| Types (mypy --strict src) | 0 errors | [`static.mypy_strict_app_errors`](docs/evidence/scorecard-2026-12-06.json) |
+| Offline tests | 2,693 tests, 0 failed, 6 skipped | [`tests.unit.total`](docs/evidence/scorecard-2026-12-06.json) |
+| Coverage (offline and integration lanes combined) | 91.7% branch, 96.4% line (CI `53cfeb0`) | [`coverage.branch_rate`](docs/evidence/scorecard-2026-12-06.json) |
+| Integration tests | not measured in this snapshot | [`tests.integration.total`](docs/evidence/scorecard-2026-12-06.json) |
+| Golden replay pass rate | not measured in this snapshot | [`eval.golden_pass_rate`](docs/evidence/scorecard-2026-12-06.json) |
+| Mutation score (weekly run) | 84.43% killed (weekly run `1d4d511`) | [`mutation.score`](docs/evidence/scorecard-2026-12-06.json) |
+| Image size | not measured in this snapshot | [`image.api_bytes`](docs/evidence/scorecard-2026-12-06.json) |
 | Golden set size | 80 items (EN 40, ES 40) | [`evals/golden/manifest.json`](evals/golden/manifest.json) |
 | Attack pack size | 60 items | [`evals/attacks/manifest.json`](evals/attacks/manifest.json) |
 | Retrieval Recall@5 (hybrid baseline) | 0.810 over 131 scored queries | [`evals/baselines/retrieval.json`](evals/baselines/retrieval.json) |
@@ -144,8 +144,8 @@ Generated by `scripts/readme_results.py` from [`scorecard-2026-11-14.json`](docs
 | Quadrant | Start here |
 |---|---|
 | Tutorials | [Local development](docs/tutorials/local-development.md) |
-| How-to | [Maintain knowledge](docs/how-to/maintain-knowledge.md) · [Deploy with vps-ops](docs/how-to/deploy-with-vps-ops.md) · [Release](docs/how-to/release.md) |
-| Reference | [API contract](docs/reference/api-contract.md) · [Environment](docs/reference/environment.md) · [Evals](docs/reference/evals.md) · [CI](docs/reference/ci.md) · [Scorecard](docs/reference/scorecard.md) |
+| How-to | [Maintain knowledge](docs/how-to/maintain-knowledge.md) · [Deploy with vps-ops](docs/how-to/deploy-with-vps-ops.md) · [Release](docs/how-to/release.md) · [Roll back a change](docs/how-to/roll-back-a-change.md) |
+| Reference | [API reference](docs/reference/api-reference.md) · [API contract](docs/reference/api-contract.md) · [Environment](docs/reference/environment.md) · [Evals](docs/reference/evals.md) · [CI](docs/reference/ci.md) · [Scorecard](docs/reference/scorecard.md) · [SLOs](docs/reference/slos.md) |
 | Explanation | [Architecture](docs/explanation/architecture.md) · [Threat model](docs/explanation/threat-model.md) · [Graph retrieval](docs/explanation/graph-retrieval.md) |
 | Decisions and evidence | [Decision records](docs/decisions/README.md) · [Evidence](docs/evidence/README.md) |
 | Master plan | [Master plan](docs/master-plan/README.md) · [Documentation map](docs/README.md) |

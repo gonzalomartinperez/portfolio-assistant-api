@@ -15,13 +15,15 @@ from scripts.container_smoke import SLOW_APP, docker
 PROXY = "nginxinc/nginx-unprivileged:stable-alpine@sha256:4714e0b1b2577eaa1a6131d07c958b67f0eb68e6d0521e90c6e5287db8cf0bc5"
 
 
-def port():
+def port() -> int:
+    """Return a free loopback TCP port."""
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+        return int(sock.getsockname()[1])
 
 
-def main():
+def main() -> None:
+    """Run the proxy smoke test against the API and web images."""
     import argparse
 
     parser = argparse.ArgumentParser()
@@ -118,13 +120,13 @@ def main():
                     "/tmp",
                 )
             mounts = []
-            for source, destination in [
+            for conf, destination in [
                 ("nginx.conf", "nginx.conf"),
                 ("local-server.conf", "assistant-server.conf"),
                 ("routes.conf", "routes.conf"),
                 ("api-proxy.conf", "api-proxy.conf"),
             ]:
-                mounts += ["-v", f"{root / source}:/etc/nginx/{destination}:ro"]
+                mounts += ["-v", f"{root / conf}:/etc/nginx/{destination}:ro"]
             docker(
                 "run",
                 "-d",

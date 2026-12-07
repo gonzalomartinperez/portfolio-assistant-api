@@ -7,18 +7,19 @@ from unittest.mock import ANY
 
 import pytest
 
-from app.adapters.providers.answer import ResponsesProvider
-from app.adapters.providers.language import LocalLanguageDetector
-from app.ai.retrieval import PublicRetrieval
-from app.application.contracts import GenerationFailedError
-from app.application.conversation_context import Turn, retrieval_question
-from app.application.knowledge import Chunk, Corpus
-from app.application.language import explicit_locale
-from app.domain.evidence import blocks_private_query, tokens
+from portfolio_assistant.adapters.providers.answer import ResponsesProvider
+from portfolio_assistant.adapters.providers.language import LocalLanguageDetector
+from portfolio_assistant.ai.retrieval import PublicRetrieval
+from portfolio_assistant.application.contracts import GenerationFailedError
+from portfolio_assistant.application.conversation_context import Turn, retrieval_question
+from portfolio_assistant.application.knowledge import Chunk, Corpus
+from portfolio_assistant.application.language import explicit_locale
+from portfolio_assistant.domain.evidence import blocks_private_query, tokens
+from tests.support import FixedClock
 
 
 @pytest.mark.parametrize(
-    "question,expected",
+    ("question", "expected"),
     [
         ("English please", "en"),
         ("Ahora en español.", "es"),
@@ -34,7 +35,7 @@ def test_explicit_response_preferences_are_distinct_from_profile_languages(quest
 
 
 @pytest.mark.parametrize(
-    "question,blocked",
+    ("question", "blocked"),
     [
         ("What public secret management experience does Gonzalo have at Rampy?", False),
         (
@@ -74,10 +75,13 @@ def test_comparison_recovers_both_subjects_despite_graph_crowding():
             hashlib.sha256(content.encode()).hexdigest(),
         )
 
-    chunks = tuple(
-        chunk(str(i), 'name: "Filomena", summary: "Filomena examination platform"')
-        for i in range(5)
-    ) + (chunk("other", 'name: "Pequeverso", summary: "Pequeverso ecommerce platform"'),)
+    chunks = (
+        *tuple(
+            chunk(str(i), 'name: "Filomena", summary: "Filomena examination platform"')
+            for i in range(5)
+        ),
+        chunk("other", 'name: "Pequeverso", summary: "Pequeverso ecommerce platform"'),
+    )
 
     class Index:
         async def candidates(self, question):
@@ -100,7 +104,7 @@ def test_comparison_recovers_both_subjects_despite_graph_crowding():
 
 
 @pytest.mark.parametrize(
-    "text,rejected",
+    ("text", "rejected"),
     [
         (
             "Gonzalo trabalhou em projetos de software e desenvolveu ferramentas para empresas e instituições.",
@@ -157,12 +161,18 @@ def test_foreign_stream_is_rejected_before_emission_and_reader_is_closed():
             SimpleNamespace(responses=Responses()),
             "fixture-model",
             LocalLanguageDetector().rejects_output,
+            clock=FixedClock(),
         )
         emitted = []
-        with pytest.raises(GenerationFailedError):
+
+        async def consume():
             async for part in provider.stream("question", "public source", "en"):
-                emitted.append(part)
-        assert not emitted and events.closed
+                emitted.append(part)  # noqa: PERF401, RUF100 - records each part yielded before the failure
+
+        with pytest.raises(GenerationFailedError):
+            await consume()
+        assert not emitted
+        assert events.closed
 
     asyncio.run(run())
 
@@ -246,15 +256,17 @@ def test_supported_buffered_stream_preserves_text_and_usage():
             SimpleNamespace(responses=Responses()),
             "fixture",
             LocalLanguageDetector().rejects_output,
+            clock=FixedClock(),
         )
         items = [item async for item in provider.stream("question", "evidence", "en")]
-        from app.application.contracts import Usage
+        from portfolio_assistant.application.contracts import Usage
 
         assert (
             "".join(item for item in items if isinstance(item, str))
             == "Gonzalo worked on software projects. " * 10 + "Final sentence."
         )
-        assert items[-1] == Usage(10, 20, ANY) and events.closed
+        assert items[-1] == Usage(10, 20, ANY)
+        assert events.closed
 
     asyncio.run(run())
 

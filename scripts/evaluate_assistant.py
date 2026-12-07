@@ -12,16 +12,20 @@ import time
 from collections import defaultdict, deque
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import httpx
 import uvicorn
 
-from app.adapters.prompts import default_prompts
-from app.bootstrap.config import Settings
-from app.bootstrap.container import create_app
-from app.domain.prompts import prompt_version
+from portfolio_assistant.adapters.prompts import default_prompts
+from portfolio_assistant.bootstrap.config import Settings
+from portfolio_assistant.bootstrap.container import create_app
+from portfolio_assistant.domain.prompts import prompt_version
 from scripts.evaluation_isolation import validate_targets
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 MAX_REPORT_BYTES = 64 * 1024 * 1024
 
@@ -29,7 +33,8 @@ MAX_REPORT_BYTES = 64 * 1024 * 1024
 class EvaluationProgress:
     """Own a new private report and atomically retain bounded local progress."""
 
-    def __init__(self, path: Path, metadata: dict):
+    def __init__(self, path: Path, metadata: dict) -> None:
+        """Start the progress report at the given path with the run metadata."""
         self.path = path
         self.state = {
             **metadata,
@@ -43,6 +48,7 @@ class EvaluationProgress:
         self.write(self.state)
 
     def write(self, state: dict) -> None:
+        """Atomically write the state as the private report file."""
         data = (json.dumps(state, ensure_ascii=False, indent=2) + "\n").encode()
         # Keep enough space to mark even a full running snapshot interrupted.
         marker_space = max(0, len("interrupted") - len(state["status"]))
@@ -63,7 +69,7 @@ class EvaluationProgress:
                 or current.st_uid != os.getuid()
             ):
                 raise ValueError("evaluation report ownership changed")
-            os.replace(temporary, self.path)
+            os.replace(temporary, self.path)  # noqa: PTH105, RUF100 - tests inject a failing os.replace
             self.identity = identity
             self.state = state
             directory = os.open(self.path.parent, os.O_RDONLY | os.O_DIRECTORY)
@@ -75,12 +81,15 @@ class EvaluationProgress:
             Path(temporary).unlink(missing_ok=True)
 
     def start_case(self, case_id: str) -> None:
+        """Mark a case as the active one."""
         self.write({**self.state, "active_case_id": case_id})
 
     def record(self, sample: dict) -> None:
+        """Append a sample to the report."""
         self.write({**self.state, "samples": [*self.state["samples"], sample]})
 
     def finish(self, status: str) -> None:
+        """Set the final status of the report."""
         self.write(
             {
                 **self.state,
@@ -91,7 +100,7 @@ class EvaluationProgress:
 
 
 @contextmanager
-def interruption_signals():
+def interruption_signals() -> Iterator[None]:
     """Let SIGTERM unwind report persistence and the owned evaluation server."""
     previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
@@ -101,7 +110,8 @@ def interruption_signals():
 
 
 @contextmanager
-def evaluation_server(config: Settings):
+def evaluation_server(config: Settings) -> Iterator[str]:
+    """Run the API server on a loopback port for the evaluation, after validating its targets."""
     validate_targets(config)
     server = uvicorn.Server(uvicorn.Config(create_app(config), log_level="error", access_log=False))
     with socket.socket() as listener:
@@ -123,6 +133,7 @@ def evaluation_server(config: Settings):
 
 
 def configuration(mode: str, allow_paid: bool) -> Settings:
+    """Build the evaluation settings for fixture or paid OpenAI mode."""
     if mode == "openai" and not allow_paid:
         raise ValueError("paid evaluation requires explicit --allow-paid and owner authorization")
     if mode == "fixture":
@@ -153,6 +164,7 @@ def evaluate(
     url: str,
     progress: EvaluationProgress | None = None,
 ) -> list[dict]:
+    """Run each case against the server and return the case reports."""
     reports = []
     for index, case in enumerate(cases):
         if progress is not None:
@@ -225,6 +237,7 @@ def evaluate(
 
 
 def select_cases(bank: dict, split: str, limit: int) -> list[dict]:
+    """Select a balanced subset of cases for the split, up to the limit."""
     pool = bank["adversarial"] if split == "adversarial" else bank["cases"]
     queues = defaultdict(deque)
     topics = []
@@ -246,7 +259,8 @@ def select_cases(bank: dict, split: str, limit: int) -> list[dict]:
     return selected
 
 
-def main():
+def main() -> None:
+    """Parse arguments, run the assistant evaluation and write the report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("fixture", "openai"), default="fixture")
     parser.add_argument("--allow-paid", action="store_true")

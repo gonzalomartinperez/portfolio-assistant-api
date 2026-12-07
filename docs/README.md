@@ -17,6 +17,7 @@ Task recipes for a reader who knows the goal.
 - [Disposable analytics integration demo](how-to/local-analytics-demo.md)
 - [Continuous public knowledge](how-to/maintain-knowledge.md)
 - [Release acceptance entry point](how-to/release.md)
+- [Roll back a change on develop](how-to/roll-back-a-change.md)
 
 ## reference
 
@@ -33,6 +34,7 @@ Facts to look up: contracts, configuration, policies.
 - [Product analytics v1 — local, disabled by default](reference/product-analytics.md)
 - [Repository settings (live record)](reference/repo-settings.md)
 - [Runtime baseline acceptance — 2026-10-17](reference/runtime-baseline.md)
+- [Service level objectives](reference/slos.md)
 - [Scorecard tooling](reference/scorecard.md)
 - [Site experience interoperability · v1](reference/site-experience-contract.md)
 - [Supported versions and upgrade policy](reference/support-policy.md)
@@ -51,6 +53,7 @@ Background and reasoning behind the design.
 - [Portfolio-first tools and optional web context](explanation/bounded-web-context.md)
 - [Engineering coordination · 2026-10-17](explanation/engineering-coordination.md)
 - [Voluntary context and evidence-based improvement](explanation/feedback-and-improvement.md)
+- [Retrieval pipeline and rule ablation](explanation/retrieval.md)
 - [Public knowledge and GraphRAG](explanation/graph-retrieval.md)
 - [Private observability and backoffice contract](explanation/private-observability.md)
 - [Threat model and privacy](explanation/threat-model.md)

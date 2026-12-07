@@ -1,6 +1,7 @@
 """Citation mapping, SSE framing, language policy, chunking and parser fuzzing."""
 
 import asyncio
+import contextlib
 import json
 import re
 from dataclasses import dataclass, replace
@@ -12,17 +13,18 @@ from hypothesis import assume, given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from app.adapters.portfolio.indexing import chunks, projection_spans
-from app.adapters.portfolio.projection import PublicProjection
-from app.application.contracts import Evidence
-from app.application.language import explicit_locale, select_locale
-from app.application.runs import (
+from portfolio_assistant.adapters.portfolio.indexing import chunks, projection_spans
+from portfolio_assistant.adapters.portfolio.projection import PublicProjection
+from portfolio_assistant.application.contracts import Evidence
+from portfolio_assistant.application.language import explicit_locale, select_locale
+from portfolio_assistant.application.runs import (
     citations,
     normalize_citation_markers,
     referenced_sources,
 )
-from app.presentation.http import execute_run, sse
+from portfolio_assistant.presentation.http import execute_run, sse
 from scripts.scan_secrets import PATTERNS, matches
+from tests.support import FixedClock
 
 pytestmark = pytest.mark.property
 
@@ -105,7 +107,9 @@ async def collect(stream):
             yield event
 
     request = SimpleNamespace(
-        app=SimpleNamespace(state=SimpleNamespace(runs=SimpleNamespace(execute=execute))),
+        app=SimpleNamespace(
+            state=SimpleNamespace(runs=SimpleNamespace(execute=execute), clock=FixedClock())
+        ),
         state=SimpleNamespace(request_id="r"),
     )
     return [
@@ -128,13 +132,14 @@ def test_stream_frames_use_the_closed_event_set_with_one_terminal(deltas, termin
     assert [body["sequence"] for body in parsed] == list(range(len(parsed)))
     kinds = [body["type"] for body in parsed]
     assert sum(kind in TERMINAL for kind in kinds) == 1
-    assert kinds[-1] == terminal and kinds[0] == "run.started"
+    assert kinds[-1] == terminal
+    assert kinds[0] == "run.started"
 
 
 @given(st.text(max_size=20).filter(lambda name: name not in EVENT_NAMES))
 def test_unknown_event_names_never_become_frames(name):
     with pytest.raises(ValidationError):
-        sse(name, uuid4(), uuid4(), 0, {})
+        sse(name, uuid4(), uuid4(), 0, {}, clock=FixedClock())
 
 
 # Language policy ------------------------------------------------------------
@@ -183,7 +188,7 @@ LINES = st.lists(
     st.text(
         st.characters(
             blacklist_categories=("Cs",),
-            blacklist_characters="\r\x0b\x0c\x1c\x1d\x1e\x85  ",
+            blacklist_characters="\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029",
         ),
         max_size=60,
     ),
@@ -248,10 +253,9 @@ def test_projection_validator_rejects_arbitrary_json_deterministically(value):
 
 @given(st.text(max_size=300))
 def test_projection_spans_only_fail_with_value_errors(content):
-    try:
+    # ValueError includes JSONDecodeError; IndexError is an unclosed array
+    with contextlib.suppress(ValueError, IndexError):
         list(projection_spans(content))
-    except ValueError, IndexError:
-        pass  # ValueError includes JSONDecodeError; IndexError is an unclosed array
 
 
 @given(st.binary(max_size=400))
@@ -274,13 +278,6 @@ def test_planted_tokens_are_detected_when_delimited(prefix, token, suffix):
     assert matches(prefix + b" " + token + b" " + suffix)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        'openai_token ends with \\b, so a key whose last character is "-" '
-        'is not detected: matches(b"sk-" + b"-" * 32) == []'
-    ),
-)
 @given(st.integers(32, 48))
 def test_openai_style_tokens_ending_in_a_hyphen_are_detected(length):
     assert matches(b" sk-" + b"-" * length + b" ")

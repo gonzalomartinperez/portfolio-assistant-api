@@ -10,11 +10,12 @@ from typing import get_args
 import pytest
 from pydantic import ValidationError
 
-from app.adapters.providers.answer import ResponsesProvider
-from app.ai.workflow import LangGraphWorkflow
-from app.application.contracts import AnswerCommand
-from app.application.presentation_context import PortfolioPath, PresentationContext
-from app.presentation.models import SendMessage
+from portfolio_assistant.adapters.providers.answer import ResponsesProvider
+from portfolio_assistant.ai.workflow import LangGraphWorkflow
+from portfolio_assistant.application.contracts import AnswerCommand
+from portfolio_assistant.application.presentation_context import PortfolioPath, PresentationContext
+from portfolio_assistant.presentation.models import SendMessage
+from tests.support import FixedClock
 from tests.unit.test_workflow import SOURCE
 
 CONTEXT = {
@@ -39,7 +40,7 @@ def test_only_catalogued_public_paths_are_accepted(path):
 
 
 @pytest.mark.parametrize(
-    "field,value",
+    ("field", "value"),
     [
         ("current_path", "/about?private=1"),
         ("opened_path", "/work#section"),
@@ -135,7 +136,9 @@ def test_provider_keeps_metadata_in_untrusted_user_data_and_closes_stream():
             return events
 
     async def run():
-        provider = ResponsesProvider(SimpleNamespace(responses=Responses()), "gpt-6-luna")
+        provider = ResponsesProvider(
+            SimpleNamespace(responses=Responses()), "gpt-6-luna", clock=FixedClock()
+        )
         async with aclosing(
             provider.stream("Question", "Verified source", "en", context=context)
         ) as stream:

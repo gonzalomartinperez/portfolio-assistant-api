@@ -10,14 +10,15 @@ from pydantic import ValidationError
 from requests import Response
 from requests.exceptions import ConnectionError
 
-from app.adapters.observability.evaluation_export import (
+from portfolio_assistant.adapters.observability.evaluation_export import (
     ENDPOINT,
     EvaluationSession,
     LangSmithEvaluationExporter,
 )
-from app.application.evaluation_export import EvaluationSummary, export_evaluation
-from app.bootstrap.config import Settings
-from app.bootstrap.evaluation_export import run
+from portfolio_assistant.application.evaluation_export import EvaluationSummary, export_evaluation
+from portfolio_assistant.bootstrap.config import Settings
+from portfolio_assistant.bootstrap.evaluation_export import run
+from tests.support import FixedClock
 
 
 @pytest.fixture
@@ -48,7 +49,10 @@ def test_application_port_and_disabled_path(summary):
     ],
 )
 def test_invalid_summary_is_rejected(summary, changes):
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"invalid evaluation revision|evaluation counts must be integers|invalid synthetic evaluation summary",
+    ):
         EvaluationSummary(**(asdict(summary) | changes))
 
 
@@ -73,16 +77,21 @@ def test_real_sdk_payload_is_closed_sanitized_and_bounded(monkeypatch, summary):
 
     monkeypatch.setattr("requests.Session.request", session_request)
     monkeypatch.setattr(Client, "close", close)
-    assert LangSmithEvaluationExporter("synthetic-credential-not-real").export(summary)
-    assert len(requests) == 1 and closed
+    assert LangSmithEvaluationExporter("synthetic-credential-not-real", clock=FixedClock()).export(
+        summary
+    )
+    assert len(requests) == 1
+    assert closed
     method, url, kwargs = requests[0]
     assert (method, url) == ("POST", ENDPOINT + "/runs")
     assert kwargs["allow_redirects"] is False
     assert kwargs["timeout"] == (2.0, 5.0)
     payload = json.loads(kwargs["data"])
-    assert payload["inputs"] == {} and payload["outputs"] == {}
+    assert payload["inputs"] == {}
+    assert payload["outputs"] == {}
     assert payload["extra"] == {"metadata": {**asdict(summary), "model": "gpt-6-luna"}}
-    assert "attachments" not in payload and "events" not in payload
+    assert "attachments" not in payload
+    assert "events" not in payload
     assert payload["session_name"] == "portfolio-synthetic-evaluations"
     assert payload["start_time"] == payload["end_time"]
 
@@ -95,15 +104,23 @@ def test_sdk_failure_is_safe_and_not_retried(monkeypatch, summary):
         raise ConnectionError("sensitive backend body must not surface")
 
     monkeypatch.setattr("requests.Session.request", fail)
-    assert LangSmithEvaluationExporter("synthetic-credential-not-real").export(summary) is False
+    assert (
+        LangSmithEvaluationExporter("synthetic-credential-not-real", clock=FixedClock()).export(
+            summary
+        )
+        is False
+    )
     assert len(attempts) == 1
 
 
 @pytest.mark.parametrize(
-    "method,url", [("GET", ENDPOINT + "/info"), ("POST", "https://other.invalid/runs")]
+    ("method", "url"), [("GET", ENDPOINT + "/info"), ("POST", "https://other.invalid/runs")]
 )
 def test_transport_rejects_other_destinations(method, url):
-    with EvaluationSession() as session, pytest.raises(ValueError):
+    with (
+        EvaluationSession() as session,
+        pytest.raises(ValueError, match=r"unexpected evaluation export destination"),
+    ):
         session.request(method, url)
 
 
@@ -112,11 +129,13 @@ def test_cli_default_has_no_client_even_with_unrelated_key(monkeypatch, tmp_path
     path.write_text(json.dumps(asdict(summary)))
     monkeypatch.setenv("LANGSMITH_API_KEY", "unrelated-key-never-used")
     monkeypatch.setattr(
-        "app.bootstrap.evaluation_export.LangSmithEvaluationExporter",
+        "portfolio_assistant.bootstrap.evaluation_export.LangSmithEvaluationExporter",
         lambda *args: pytest.fail("client created"),
     )
     assert run(path) == "disabled"
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"export requires a clean development evaluation environment"
+    ):
         run(path, authorize_export=True)
 
 
@@ -124,7 +143,10 @@ def test_cli_default_has_no_client_even_with_unrelated_key(monkeypatch, tmp_path
 def test_cli_rejects_raw_report_fields(tmp_path, summary, extra):
     path = tmp_path / "summary.json"
     path.write_text(json.dumps(asdict(summary) | extra))
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"summary requires exactly the documented aggregate fields|invalid evaluation summary JSON",
+    ):
         run(path)
 
 
@@ -132,10 +154,10 @@ def test_cli_rejects_missing_credential_and_large_file(monkeypatch, tmp_path, su
     monkeypatch.delenv("EVALUATION_LANGSMITH_API_KEY", raising=False)
     path = tmp_path / "summary.json"
     path.write_text(json.dumps(asdict(summary)))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"explicit evaluation credential required"):
         run(path, authorize_export=True)
     path.write_bytes(b" " * 2049)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"summary exceeds input limit"):
         run(path)
 
 
@@ -155,7 +177,12 @@ def test_redirect_is_unavailable_without_following(monkeypatch, summary):
         return response
 
     monkeypatch.setattr("requests.Session.request", redirect)
-    assert LangSmithEvaluationExporter("synthetic-credential-not-real").export(summary) is False
+    assert (
+        LangSmithEvaluationExporter("synthetic-credential-not-real", clock=FixedClock()).export(
+            summary
+        )
+        is False
+    )
     assert attempts == [ENDPOINT + "/runs"]
 
 
@@ -170,17 +197,21 @@ def test_opt_in_uses_only_explicit_evaluation_key(monkeypatch, tmp_path, summary
     received = []
 
     class FakeExporter:
-        def __init__(self, key):
+        def __init__(self, key, *, clock):
             received.append(key)
 
         def export(self, summary):
             return True
 
-    monkeypatch.setattr("app.bootstrap.evaluation_export.LangSmithEvaluationExporter", FakeExporter)
+    monkeypatch.setattr(
+        "portfolio_assistant.bootstrap.evaluation_export.LangSmithEvaluationExporter", FakeExporter
+    )
     assert run(path, authorize_export=True) == "exported"
     assert received == ["synthetic-credential-not-real"]
     monkeypatch.setenv("ENVIRONMENT", "production")
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"export requires a clean development evaluation environment"
+    ):
         run(path, authorize_export=True)
 
 
@@ -201,5 +232,7 @@ def test_false_string_does_not_authorize_other_sdk_environment_hooks(
 def test_deep_json_is_rejected_safely(tmp_path):
     path = tmp_path / "summary.json"
     path.write_text("[" * 1000 + "0" + "]" * 1000)
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"summary requires exactly the documented aggregate fields"
+    ):
         run(path)

@@ -8,6 +8,7 @@ import tempfile
 import time
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -17,6 +18,9 @@ from psycopg.conninfo import make_conninfo
 from pydantic import TypeAdapter
 
 from scripts.evaluation_isolation import EvaluationContainer
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 SOURCE = "https://github.com/gonzalomartinperez/portfolio-assistant-api"
 LABEL = "io.gmperez.portfolio-project-fixture"
@@ -64,6 +68,7 @@ def locale_metadata(values: object) -> dict[str, str | None]:
 def docker(
     *args: str, data: bytes | None = None, timeout: int = 60, combined: bool = False
 ) -> bytes:
+    """Run a docker command and return its output, raising on failure."""
     try:
         result = subprocess.run(
             ["docker", *args],
@@ -78,6 +83,7 @@ def docker(
 
 
 def validate_container(container: EvaluationContainer, identity: str, fixture: str) -> int:
+    """Verify a container is the owned fixture and return its loopback port."""
     labels = container.config.labels or {}
     if (
         not re.fullmatch(r"[a-f0-9]{64}", identity)
@@ -100,6 +106,7 @@ def validate_container(container: EvaluationContainer, identity: str, fixture: s
 
 
 def remove_owned(kind: str, name: str, fixture: str) -> None:
+    """Remove the fixture-owned docker objects of the given kind and name."""
     listing = ("--all",) if kind == "container" else ()
     column = "{{.Names}}" if kind == "container" else "{{.Name}}"
     names = (
@@ -124,18 +131,23 @@ def remove_owned(kind: str, name: str, fixture: str) -> None:
 
 
 class ProjectPostgres:
-    def __init__(self, identity: str, fixture: str, passwords: dict[str, str]):
+    """Owned PostgreSQL fixture container hosting the project databases."""
+
+    def __init__(self, identity: str, fixture: str, passwords: dict[str, str]) -> None:
+        """Bind the fixture to its container identity, label and role passwords."""
         self.identity = identity
         self.fixture = fixture
         self._passwords = passwords
 
     def port(self) -> int:
+        """Return the verified loopback port of the fixture container."""
         metadata = EvaluationContainer.model_validate_json(
             docker("container", "inspect", "--format", "{{json .}}", self.identity)
         )
         return validate_container(metadata, self.identity, self.fixture)
 
     def connection_info(self, role: str, database: str | None = None) -> str:
+        """Return a libpq connection string for a fixture role."""
         if role not in ROLES:
             raise ValueError("unsupported project fixture identity")
         return make_conninfo(
@@ -149,6 +161,7 @@ class ProjectPostgres:
         )
 
     def connection_uri(self, role: str) -> str:
+        """Return a PostgreSQL connection URI for a fixture role."""
         if role not in ROLES:
             raise ValueError("unsupported project fixture identity")
         return (
@@ -163,6 +176,7 @@ class ProjectPostgres:
         )
 
     def owner_sql(self, query: str, *, timeout: int = 60) -> bytes:
+        """Run SQL inside the container as the database owner and return its output."""
         self.port()
         # The provisioning secret stays in the owned container environment, not argv.
         return docker(
@@ -178,9 +192,11 @@ class ProjectPostgres:
         )
 
     def bootstrap(self) -> None:
+        """Run the project bootstrap script in the container."""
         self.owner_sql("\\i /usr/local/share/portfolio-postgres/project-postgres-bootstrap.psql\n")
 
     def provision_fixture_passwords(self) -> None:
+        """Set the fixture role passwords."""
         for role, password in self._passwords.items():
             self.owner_sql(
                 sql.SQL("ALTER ROLE {} PASSWORD {}")
@@ -189,10 +205,12 @@ class ProjectPostgres:
             )
 
     def sql_as(self, role: str, query: str) -> None:
+        """Run a query as the given fixture role."""
         with psycopg.connect(self.connection_info(role)) as connection:
             connection.execute(query)
 
     def restart(self) -> None:
+        """Restart the container and wait until the database accepts connections."""
         self.port()
         docker("restart", "--time", "30", self.identity)
         deadline = time.monotonic() + 30
@@ -200,15 +218,17 @@ class ProjectPostgres:
             try:
                 with psycopg.connect(self.connection_info("portfolio_api_runtime")) as connection:
                     connection.execute("SELECT 1")
-                return
             except psycopg.OperationalError:
                 if time.monotonic() >= deadline:
                     raise ValueError(
                         "owned project database did not recover after restart"
                     ) from None
                 time.sleep(0.1)
+            else:
+                return
 
     def dump(self, database: str) -> bytes:
+        """Return a custom-format backup of an owned application database."""
         if database not in set(ROLES.values()):
             raise ValueError("only owned application databases may be backed up")
         self.port()
@@ -224,6 +244,7 @@ class ProjectPostgres:
         )
 
     def restore(self, database: str, archive: bytes) -> None:
+        """Restore a custom-format archive into an owned application database."""
         owners = {
             "portfolio_assistant": "portfolio_api_migrator",
             "portfolio_iam": "portfolio_iam_migrator",
@@ -253,6 +274,7 @@ class ProjectPostgres:
         )
 
     def error_states(self) -> list[str]:
+        """Return the error SQLSTATE codes found in the container log."""
         self.port()
         # libpq can omit startup SQLSTATE; only codes leave this owned log boundary.
         raw = docker("logs", self.identity, combined=True)
@@ -262,6 +284,7 @@ class ProjectPostgres:
         ]
 
     def snapshot(self) -> dict[str, object]:
+        """Return identifying details of the fixture."""
         return {
             "fixture_id": self.fixture,
             "container_id": self.identity,
@@ -326,6 +349,7 @@ class ProjectPostgres:
 
 
 def wait_for_postmaster(target: ProjectPostgres) -> None:
+    """Wait until the server accepts TCP connections."""
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         try:
@@ -339,7 +363,10 @@ def wait_for_postmaster(target: ProjectPostgres) -> None:
 
 
 @contextmanager
-def project_fixture(image: str, *, authorized: bool = False, delay_initialization: bool = False):
+def project_fixture(
+    image: str, *, authorized: bool = False, delay_initialization: bool = False
+) -> Iterator[ProjectPostgres]:
+    """Provide an authorized, fixture-only PostgreSQL container and clean it up afterwards."""
     if not authorized:
         raise ValueError("explicit owned-fixture authorization is required")
     if (

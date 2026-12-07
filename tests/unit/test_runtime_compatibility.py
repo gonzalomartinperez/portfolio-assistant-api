@@ -8,10 +8,11 @@ import pytest
 from openai import AsyncOpenAI
 from pydantic import ValidationError
 
-from app.adapters.providers.answer import ResponsesProvider
-from app.application.contracts import GenerationFailedError
-from app.bootstrap.config import Settings
-from app.domain.errors import ProviderUnavailableError
+from portfolio_assistant.adapters.providers.answer import ResponsesProvider
+from portfolio_assistant.application.contracts import GenerationFailedError
+from portfolio_assistant.bootstrap.config import Settings
+from portfolio_assistant.domain.errors import ProviderUnavailableError
+from tests.support import FixedClock
 
 
 def test_utf8_environment_configuration_and_environment_override(tmp_path, monkeypatch):
@@ -24,7 +25,8 @@ def test_utf8_environment_configuration_and_environment_override(tmp_path, monke
     settings = Settings(_env_file=configuration, _env_file_encoding="utf-8")
     assert settings.neo4j_user == "lectura-pública"
     assert settings.retention_days == 5
-    assert settings.ai_provider == "fixture" and not settings.allow_paid_ai
+    assert settings.ai_provider == "fixture"
+    assert not settings.allow_paid_ai
     assert settings.openai_model == "gpt-6-luna"
     assert settings.openai_reasoning_effort == "medium"
 
@@ -74,7 +76,7 @@ def test_real_sdk_partial_stream_closes_without_replaying_generation(termination
             max_retries=0,
             http_client=httpx.AsyncClient(transport=httpx.MockTransport(handle)),
         ) as client:
-            stream = ResponsesProvider(client, "gpt-6-luna").stream(
+            stream = ResponsesProvider(client, "gpt-6-luna", clock=FixedClock()).stream(
                 "Question", "Approved public evidence", "en"
             )
             assert await anext(stream) == "Partial answer."

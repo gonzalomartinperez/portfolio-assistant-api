@@ -33,9 +33,12 @@ def static_job_commands() -> list[str]:
     for step in workflow["jobs"]["static"]["steps"]:
         if "run" not in step or step.get("if"):
             continue
-        for line in step["run"].strip().splitlines():
-            if not line.startswith(CI_ONLY):
-                commands.append(line.strip())
+        # CI uses --frozen for tools whose dependencies are already synced.
+        commands.extend(
+            line.strip().replace("uv run --frozen ", "uv run ", 1)
+            for line in step["run"].strip().splitlines()
+            if not line.startswith(CI_ONLY)
+        )
     return commands
 
 

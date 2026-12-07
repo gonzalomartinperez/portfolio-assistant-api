@@ -3,8 +3,12 @@
 import json
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 WORKFLOW_PATH = Path(".github/workflows/ci.yml")
 SCORECARD_PATH = Path(".github/workflows/scorecard.yml")
@@ -77,6 +81,12 @@ IMAGE_CHECKS = {
         "python -m scripts.image_security",
         '--report artifacts/worker-vulnerabilities.json --image-id "$image_id"',
     ),
+    "Verify release-candidate digests, SBOM and provenance": (
+        "python -m scripts.release_candidate",
+        '--digest "$API_DIGEST"',
+        '--digest "$WORKER_DIGEST"',
+        '--revision "$REVISION"',
+    ),
     "Enforce the image size ratchet": (
         IMAGE_SIZE_PATH,
         ".api_max_bytes",
@@ -98,13 +108,15 @@ PROFILE_NAMES = {
 }
 
 
-def as_list(value) -> list:
+def as_list(value: str | Iterable[object] | None) -> list:
+    """Normalize a missing, single or iterable value to a list."""
     if value is None:
         return []
     return [value] if isinstance(value, str) else list(value)
 
 
-def gate_references(condition, key: str) -> bool:
+def gate_references(condition: object, key: str) -> bool:
+    """Return whether a job condition gates on the classified job key."""
     expected = f"contains(fromJSON(needs.classify.outputs.jobs), '{key}')"
     return isinstance(condition, str) and condition.strip() in (
         expected,
@@ -112,7 +124,68 @@ def gate_references(condition, key: str) -> bool:
     )
 
 
+RC_VERIFY = "Verify release-candidate digests, SBOM and provenance"
+RC_STEP_IDS = {"api": "rc-api", "worker": "rc-worker"}
+
+
+def release_candidate_errors(candidates: list[dict], steps: list[dict]) -> list[str]:
+    """Check the release candidates (M6-6).
+
+    OCI archives with a pinned SBOM generator and full provenance, built once per target,
+    unconditionally, and verified against the tested image's layers.
+    """
+    errors = []
+    targets = sorted(str(step["with"].get("target")) for step in candidates)
+    if targets != ["api", "worker"]:
+        return ["container: api and worker release candidates must each be built exactly once"]
+    for build in candidates:
+        options = build["with"]
+        target = options["target"]
+        if (
+            "if" in build
+            or build.get("id") != RC_STEP_IDS[target]
+            or options.get("push") is not False
+            or "load" in options
+            or options.get("outputs")
+            != f"type=oci,dest=artifacts/release-candidate/{target}.oci.tar"
+            or not re.search(
+                r"^generator=[^@\s]+@sha256:[0-9a-f]{64}$", str(options.get("sbom", ""))
+            )
+            or options.get("provenance") != "mode=max"
+            or any(argument not in str(options.get("build-args", "")) for argument in BUILD_ARGS)
+        ):
+            errors.append(f"container: {target} release candidate options")
+    # Public-repository CI publishes no image archive (ci.md privacy boundary, DR-13).
+    if any(
+        step.get("uses", "").startswith("actions/upload-artifact@")
+        and ".oci.tar" in str(step.get("with", {}).get("path", ""))
+        for step in steps
+    ):
+        errors.append("container: release-candidate archives must not be uploaded")
+    verifiers = [step for step in steps if step.get("name") == RC_VERIFY]
+    expected_env = {
+        "API_DIGEST": "${{ steps.rc-api.outputs.digest }}",
+        "WORKER_DIGEST": "${{ steps.rc-worker.outputs.digest }}",
+        "REVISION": "${{ github.sha }}",
+    }
+    if len(verifiers) != 1 or "if" in verifiers[0] or verifiers[0].get("env") != expected_env:
+        errors.append("container: release-candidate verification must run once, unconditionally")
+    else:
+        lines = [line.strip() for line in verifiers[0].get("run", "").splitlines()]
+        live = [line for line in lines if line and not line.startswith("#")]
+        script = "\n".join(live)
+        errors.extend(
+            f"container: {target} release candidate is not verified"
+            for target in ("api", "worker")
+            if f"--archive artifacts/release-candidate/{target}.oci.tar" not in script
+        )
+        if script.count("--tested-layers") != 2:
+            errors.append("container: release candidates must be bound to the tested layers")
+    return errors
+
+
 def profile_map_errors(jobs: dict, profile_map: dict) -> list[str]:
+    """Return the errors found in the CI profile map for the workflow jobs."""
     errors = []
     if not isinstance(profile_map, dict) or set(profile_map) != PROFILE_KEYS:
         return ["profile map keys"]
@@ -125,19 +198,26 @@ def profile_map_errors(jobs: dict, profile_map: dict) -> list[str]:
     named = as_list(profile_map["base"])
     for spec in profiles.values():
         named += as_list(spec.get("adds"))
-    for name in named:
-        if name != "all-profiles" and name not in jobs:
-            errors.append(f"profile map: unknown job {name}")
-    for name in ("deps-weekly", "release", "hotfix"):
-        if "all-profiles" not in as_list(profiles.get(name, {}).get("adds")):
-            errors.append(f"profile map: {name} must run every profile")
-    for name in ("secrets", "security"):
-        if name not in as_list(profile_map["base"]):
-            errors.append(f"profile map: {name} must always run")
+    errors.extend(
+        f"profile map: unknown job {name}"
+        for name in named
+        if name != "all-profiles" and name not in jobs
+    )
+    errors.extend(
+        f"profile map: {name} must run every profile"
+        for name in ("deps-weekly", "release", "hotfix")
+        if "all-profiles" not in as_list(profiles.get(name, {}).get("adds"))
+    )
+    errors.extend(
+        f"profile map: {name} must always run"
+        for name in ("secrets", "security")
+        if name not in as_list(profile_map["base"])
+    )
     return errors
 
 
 def profile_errors(workflow: dict, profile_map: dict) -> list[str]:
+    """Return the errors found in the CI workflow against its profile map."""
     errors = []
     events = workflow.get("on", workflow.get(True, {}))
     if workflow.get("name") != "CI":
@@ -210,16 +290,16 @@ def profile_errors(workflow: dict, profile_map: dict) -> list[str]:
     if (
         mutation.get("if") != "github.event_name == 'pull_request'"
         or mutation.get("needs")
-        or mutation.get("timeout-minutes") != 30
+        or mutation.get("timeout-minutes") != 60
     ):
-        errors.append("mutation: independent PR-only advisory job with 30-minute budget")
+        errors.append("mutation: independent PR-only job with 60-minute budget")
     gate = jobs.get("ci-gate", {})
     if gate.get("if") not in ("always()", "${{ always() }}") or gate.get("permissions") != {}:
         errors.append("ci-gate: must always run without permissions")
     if sorted(as_list(gate.get("needs"))) != sorted(
-        key for key in jobs if key not in ("checks", "ci-gate", "mutation")
+        key for key in jobs if key not in ("checks", "ci-gate")
     ):
-        errors.append("ci-gate: must need every required job except checks")
+        errors.append("ci-gate: must need every job except checks (mutation included)")
     if "ci-gate" in as_list(gate.get("needs")):
         errors.append("ci-gate: cannot need itself")
     gate_steps = gate.get("steps", [])
@@ -328,12 +408,17 @@ def image_check_errors(steps: list) -> list[str]:
             errors.append(f"container: image check {name!r} absent or weakened")
         if any(bypass in text for bypass in IMAGE_SCAN_BYPASSES):
             errors.append(f"container: image check {name!r} filters findings")
-    builds = {
-        step["with"].get("target"): step
+    app_builds = [
+        step
         for step in steps
         if step.get("uses", "").startswith("docker/build-push-action@")
         and step.get("with", {}).get("file") == "infra/docker/app/Dockerfile"
+    ]
+    builds = {
+        step["with"].get("target"): step for step in app_builds if "outputs" not in step["with"]
     }
+    candidates = [step for step in app_builds if "outputs" in step["with"]]
+    errors += release_candidate_errors(candidates, steps)
     expected_tags = {
         "api": "portfolio-assistant-api:ci",
         "worker": "portfolio-assistant-api-worker:ci",
@@ -385,7 +470,8 @@ def standalone_errors(name: str, workflow: dict) -> list[str]:
     return errors
 
 
-def main():
+def main() -> None:
+    """Validate the CI workflow profiles and exit non-zero on any error."""
     errors = profile_errors(
         yaml.safe_load(WORKFLOW_PATH.read_text()),
         json.loads(PROFILE_PATH.read_text()),

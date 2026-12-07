@@ -47,11 +47,20 @@ def test_local_compose_context_resolves_to_repository_root():
 def test_workflow_builds_the_explicit_application_recipe():
     workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
     steps = workflow["jobs"]["container"]["steps"]
-    builds = [
+    every_build = [
         step["with"]
         for step in steps
         if step.get("uses", "").startswith("docker/build-push-action@")
     ]
+    # Release candidates (M6-6) are exported as OCI archives, never loaded as the tested `:ci` tags.
+    candidates = [build for build in every_build if "outputs" in build]
+    builds = [build for build in every_build if "outputs" not in build]
+    assert sorted(build["target"] for build in candidates) == ["api", "worker"]
+    for build in candidates:
+        assert build["file"] == "infra/docker/app/Dockerfile"
+        assert build["context"] == "."
+        assert build["push"] is False
+        assert "load" not in build
     assert len(builds) == 3
     assert {build["file"] for build in builds} == {
         "infra/docker/app/Dockerfile",
@@ -117,7 +126,7 @@ def test_postgres_uses_one_supported_base_without_runtime_build_tools():
 
 
 @pytest.mark.parametrize(
-    "old,new",
+    ("old", "new"),
     [
         ('OPTFLAGS=""', 'OPTFLAGS="-march=native"'),
         ("sha256sum -c -", "true"),
@@ -130,7 +139,10 @@ def test_postgres_uses_one_supported_base_without_runtime_build_tools():
 )
 def test_postgres_rejects_unverified_nonportable_or_privileged_recipe(old, new):
     source = (ROOT / "infra/docker/postgres/Dockerfile").read_text()
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"PostgreSQL extension provenance, portability or runtime identity changed|PostgreSQL runtime must not install builder dependencies|PostgreSQL builder and runtime must share the pinned supported base",
+    ):
         validate_postgres_recipe(source.replace(old, new))
 
 

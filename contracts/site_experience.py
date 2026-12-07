@@ -1,11 +1,13 @@
 """Offline interoperability contracts; these are not public ingestion models."""
 
-from typing import Literal
+from typing import TYPE_CHECKING, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.domain.analytics import Section
-from app.domain.analytics_interactions import REGIONS, SHELL_REGIONS, Region
+from portfolio_assistant.domain.analytics_interactions import REGIONS, SHELL_REGIONS, Region
+
+if TYPE_CHECKING:
+    from portfolio_assistant.domain.analytics import Section
 
 ExperienceName = Literal[
     "page_view",
@@ -70,7 +72,7 @@ CONDITIONS: list[dict[str, object]] = [
 class SiteExperience(BaseModel):
     """A bounded core still requires a product-owned route/target/region profile."""
 
-    model_config = ConfigDict(extra="forbid", strict=True, json_schema_extra={"allOf": CONDITIONS})
+    model_config = ConfigDict(extra="forbid", strict=True, json_schema_extra={"allOf": CONDITIONS})  # type: ignore[dict-item]
     schema_version: Literal[1]
     project: Literal["portfolio", "pequeverso"]
     source: Literal["site"]
@@ -90,12 +92,14 @@ class SiteExperience(BaseModel):
     @field_validator("schema_version", mode="before")
     @classmethod
     def exact_version(cls, value: object) -> int:
+        """Accept only the integer experience schema version 1."""
         if type(value) is not int or value != 1:
             raise ValueError("invalid_experience_version")
         return 1
 
     @model_validator(mode="after")
-    def dimensions(self):
+    def dimensions(self) -> Self:
+        """Validate click cell coordinates and commerce-event fields for the event name."""
         if self.event_name == "public_click":
             if self.cell_x is None or self.cell_y is None:
                 raise ValueError("click_cells_required")
@@ -110,6 +114,7 @@ class SiteExperience(BaseModel):
 
 
 def portfolio_conditions() -> list[dict[str, object]]:
+    """Return the reviewed experience conditions, including per-locale section routes."""
     conditions = list(CONDITIONS)
     for section, path in SECTION_ROUTES.items():
         for locale in ("en", "es"):
@@ -131,7 +136,7 @@ def portfolio_conditions() -> list[dict[str, object]]:
 class PortfolioExperience(SiteExperience):
     """Offline Portfolio profile for the two existing region-aware interaction events."""
 
-    model_config = ConfigDict(json_schema_extra={"allOf": portfolio_conditions()})
+    model_config = ConfigDict(json_schema_extra={"allOf": portfolio_conditions()})  # type: ignore[dict-item]
     project: Literal["portfolio"]
     event_name: Literal["public_click", "section_view"]
     route: PortfolioRoute
@@ -139,7 +144,8 @@ class PortfolioExperience(SiteExperience):
     section_id: Region
 
     @model_validator(mode="after")
-    def reviewed_region(self):
+    def reviewed_region(self) -> Self:
+        """Require the route and section to belong to a reviewed region."""
         for section, path in SECTION_ROUTES.items():
             expected = path if self.locale == "en" else "/es" + (path if path != "/" else "")
             if self.route == expected and self.section_id in REGIONS[section] | SHELL_REGIONS:

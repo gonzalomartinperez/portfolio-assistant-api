@@ -9,8 +9,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from app.adapters.portfolio.indexing import ALLOWED_REMOTES, ROOT_PATTERNS, git
-from app.domain.portfolio_paths import canonical_key
+from portfolio_assistant.adapters.portfolio.indexing import ALLOWED_REMOTES, ROOT_PATTERNS, git
+from portfolio_assistant.domain.portfolio_paths import canonical_key
 
 CORPUS = Path("evals/corpus")
 MANIFEST = "manifest.json"
@@ -18,12 +18,14 @@ REPOSITORY = "gonzalomartinperez/portfolio"
 
 
 def snapshot_id(files: list[dict]) -> str:
+    """Return a stable snapshot identifier derived from the file hashes."""
     pairs = sorted((item["path"], item["sha256"]) for item in files)
     digest = hashlib.sha256(json.dumps(pairs, separators=(",", ":")).encode())
     return "corpus-" + digest.hexdigest()[:12]
 
 
 def entry(path: str, data: bytes) -> dict:
+    """Return the manifest entry for a file."""
     return {
         "path": path,
         "key": canonical_key(path),
@@ -33,6 +35,7 @@ def entry(path: str, data: bytes) -> dict:
 
 
 def read_manifest(root: Path) -> dict:
+    """Return the corpus manifest stored under the root."""
     return json.loads((root / MANIFEST).read_text())
 
 
@@ -61,6 +64,7 @@ def verify(root: Path) -> list[str]:
 
 
 def refresh(source: Path, ref: str, root: Path) -> None:
+    """Refresh the corpus from a commit of the public portfolio repository."""
     remote = git(source, "remote", "get-url", "origin").decode().strip()
     if remote not in ALLOWED_REMOTES:
         raise SystemExit("only the public portfolio repository is allowed")
@@ -114,6 +118,7 @@ def refresh(source: Path, ref: str, root: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Refresh the corpus, or verify the committed files with --check, and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, help="portfolio checkout to read from")
     parser.add_argument("--ref", default="HEAD", help="portfolio commit to snapshot")

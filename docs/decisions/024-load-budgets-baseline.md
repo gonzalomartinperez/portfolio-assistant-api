@@ -24,24 +24,52 @@ limit, where the limit is the baseline value if one is recorded, else the budget
 
 | Metric | Budget |
 | --- | --- |
-| Time to first event p95 | 1500 ms |
+| Time to first delta (`message.delta`) p95 | 1500 ms |
 | Inter-event gap p95 | 500 ms |
 | Error plus premature close rate | 0.5% |
 | Concurrent streams | 30 (3 times the expected 10) |
 | RSS growth over the 15-minute soak | 20% |
 
-Ratchet rule: the first nightly run on the CI runner sets the baseline only for a metric
-that misses its budget, by a PR that edits `baseline` and links the report artifact. A
-baseline may only be lowered toward the budget, never raised, and is removed once the
-metric meets the budget; raising it needs a new ADR and the owner. A 20-second smoke
+Ratchet rule: `baseline` holds the limit that is enforced instead of the budget. The first
+nightly run on the CI runner sets a baseline for a metric that misses its budget (a relaxation,
+by a PR that edits `baseline` and links the report artifact); a baseline may also be set below
+the budget to tighten the gate, from measured data with headroom. A baseline may only move
+toward the budget when it is above it, and only down when it is below; it is removed once the
+metric meets the budget. Raising a baseline needs a new ADR and the owner. A 20-second smoke
 profile is for local verification and does not check RSS growth.
 
 ## Consequences
 
 - The load run exercises routers, middleware and workflow, not PostgreSQL, Neo4j or a
   provider; it bounds API overhead, not end-to-end latency.
-- The local smoke run (5 users, 20 s) met every budget; the soak numbers are unverified
-  until the first nightly.
+- The local smoke run (5 users, 20 s) met every budget; the soak numbers are measured by the hosted nightly. Three recent hosted full-profile nightlies (2026-12-02 to 12-04) are seeded in `tests/load/reference.json`: ttfe p95 9 to 15 ms, gap p95 21 to 22 ms, no errors, RSS growth 6.5 to 6.8 percent, about 70,000 streams each, all far inside the budgets.
+
+Update (2026-12-06): the load client reports `ttfe` at the first `message.delta`, not the
+first event (`run.started` arrives before any answer text), and each failure is counted once in
+the error-rate denominator. `baseline` is seeded only for the definition-independent metrics,
+below the budgets: error rate 0.1% and RSS growth 12% (reference worst: 0 and 6.8%).
+`ttfe` and `gap` were deliberately not seeded at that point (seeded on 2026-12-07, below): `reference.json` holds first-event data, and a
+smoke run showed first-delta p95 near 100 ms (about 500 ms at 30 users on the stub app), so a
+tight baseline could turn the nightly red with no way to raise it without an ADR and the owner.
+
+Update (2026-12-07): the follow-up is done. Three full-profile `load-nightly.yml` dispatches on
+`develop` (runs 47724775949, 47724876896, 47724890205; 30 users, 900 s, about 69,000 to 70,000
+streams each, no errors, RSS growth 6.4 to 6.6 percent) measured first-delta p95 of 25, 25 and
+34 ms for `ttfe` and 22, 22 and 23 ms for `gap`; they are recorded under `first_delta` in
+`tests/load/reference.json` (the load report carries p95 only). Variance is small (worst over
+best 1.36x). The baseline rule is `ceil(1.5 x median p95)`, never below `ceil(1.2 x worst p95)`
+(to avoid flaking on shared-runner variance), never above the budget:
+
+- `ttfe_p95_ms`: median 25, 1.5 x 25 = 37.5 gives 38, but 1.2 x 34 = 40.8 gives 41; the floor
+  wins, baseline 41 ms (budget 1500).
+- `gap_p95_ms`: median 22, 1.5 x 22 = 33, floor 1.2 x 23 = 27.6 gives 28; baseline 33 ms
+  (budget 500).
+
+The baseline is a ratchet that only tightens. To tighten it, dispatch `load-nightly.yml` at
+least three times on the current `develop`, add the runs to `first_delta` in `reference.json`,
+apply the rule above to the new medians and worst values, and lower (never raise) the baseline
+in the same PR; `test_first_delta_baseline_follows_the_recorded_rule` checks the arithmetic.
+Raising a baseline toward the budget still needs an ADR and the owner.
 
 ## Confirmation
 

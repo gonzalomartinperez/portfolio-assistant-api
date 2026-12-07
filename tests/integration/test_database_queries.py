@@ -7,10 +7,10 @@ from uuid import uuid4
 import pytest
 from neo4j import GraphDatabase, Query
 
-from app.adapters.postgres.ledger import MONTHLY_SPEND_SQL
-from app.adapters.retrieval import DIRECT_RELATIONSHIPS_QUERY
-from app.bootstrap.config import settings
-from app.bootstrap.maintenance import connect
+from portfolio_assistant.adapters.postgres.ledger import MONTHLY_SPEND_SQL
+from portfolio_assistant.adapters.retrieval import DIRECT_RELATIONSHIPS_QUERY
+from portfolio_assistant.bootstrap.config import settings
+from portfolio_assistant.bootstrap.maintenance import connect
 
 pytestmark = [
     pytest.mark.integration,
@@ -29,7 +29,8 @@ def test_monthly_admission_uses_time_index_and_preserves_unsettled_cost():
         index = conn.execute(
             "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND indexname='spend_ledger_created_at'"
         ).fetchone()
-        assert index and "(created_at)" in index["indexdef"]
+        assert index
+        assert "(created_at)" in index["indexdef"]
         # Copy real migration-defined indexes; temporary rows never enter the budget ledger.
         conn.execute(
             "CREATE TEMP TABLE ledger_plan_probe (LIKE spend_ledger INCLUDING ALL) ON COMMIT DROP"
@@ -63,7 +64,8 @@ def test_versioned_graph_lookup_avoids_history_scan_and_keeps_support():
                 name="entity_version_normalized",
             )
         )
-        assert indexes and indexes[0]["state"] == "ONLINE"
+        assert indexes
+        assert indexes[0]["state"] == "ONLINE"
         try:
             graph.run(
                 "UNWIND range(0,8191) AS i "

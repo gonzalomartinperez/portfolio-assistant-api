@@ -57,14 +57,23 @@ def test_private_environment_is_exclusive_0600_and_rejects_injected_lines(tmp_pa
 
 
 def test_sigterm_replay_unwinds_external_fixture_cleanup(tmp_path):
+    """The child imports first and announces readiness; only then does the signal logic run.
+
+    Import time depends on machine load and used to eat the whole timeout. The parent now waits
+    for the child's explicit `ready` event (no sleep, no load-dependent budget); the post-ready
+    part is a few microseconds of pure signal handling, bounded by a generous backstop only so a
+    real regression fails instead of hanging.
+    """
     marker = tmp_path / "cleaned"
     program = f"""
 import os
 import signal
+import sys
 from contextlib import ExitStack
 from pathlib import Path
 import uvicorn
 from scripts.analytics_demo import cleanup_signals
+print('ready', flush=True)
 previous = signal.getsignal(signal.SIGTERM)
 try:
     with cleanup_signals(), ExitStack() as cleanup:
@@ -76,8 +85,16 @@ except KeyboardInterrupt:
 else:
     raise AssertionError('SIGTERM was swallowed')
 """
-    result = subprocess.run(
-        [sys.executable, "-c", program], check=False, capture_output=True, timeout=10
+    child = subprocess.Popen(
+        [sys.executable, "-c", program], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
     )
-    assert result.returncode == 0
+    try:
+        assert child.stdout is not None
+        assert child.stdout.readline().strip() == "ready"  # blocks until the imports are done
+        _, error = child.communicate(timeout=60)
+    except BaseException:
+        child.kill()
+        child.communicate()
+        raise
+    assert child.returncode == 0, error
     assert marker.read_text() == "done"

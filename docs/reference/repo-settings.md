@@ -19,6 +19,37 @@ gh api repos/gonzalomartinperez/portfolio-assistant-api/immutable-releases
 gh api repos/gonzalomartinperez/portfolio-assistant-api/actions/permissions
 ```
 
+## Re-read 2026-12-06
+
+Read-only `gh api` calls on 2026-12-06. Newer than both tables below.
+
+| Setting | Live value (2026-12-06) | Status against target |
+|---|---|---|
+| Rulesets | `standard-develop`, `standard-main` (branch), `standard-release-tags` (tag), all active; `standard-develop` requires `ci-gate`, strict | met |
+| Classic branch protection on `develop` | none (404); the ruleset is the only gate, so the `Required checks` alias in `ci.yml` is no longer required by anything | met, alias removable |
+| Secret scanning / push protection | enabled / enabled | met |
+| CodeQL default setup | configured | met |
+| Dependabot security updates | disabled | met (OD-22) |
+| Require full-SHA pinning | off (`sha_pinning_required: false`) | owner toggle open |
+| Immutable releases | disabled | owner toggle open (before M7) |
+| Merge commit / squash / rebase | allowed / allowed / allowed | owner toggle open (merge commit only) |
+| Delete head branch on merge / suggest updating branches | off / off | owner toggle open |
+| Secret scanning validity checks / non-provider patterns | disabled / disabled | owner toggle open |
+
+## Re-read 2026-11-22 (M6)
+
+Read-only `gh api` calls on 2026-11-22. Where a value below differs from the 2026-11-14 table, the newer
+reading wins.
+
+| Setting | Live value (2026-11-22) | Status against target |
+|---|---|---|
+| Rulesets | `standard-develop` and `standard-main` (branch) and `standard-release-tags` (tag), all active; `develop` requires `ci-gate` with no bypass actors | met |
+| Secret scanning / push protection | enabled / enabled | met |
+| Secret scanning validity checks / non-provider patterns | disabled / disabled | owner toggle open |
+| CodeQL default setup | configured (`actions`, `python`, `javascript-typescript`) | met |
+| Immutable releases | disabled | owner toggle open (before M7) |
+| Require full-SHA pinning | off (`sha_pinning_required: false`; every workflow already pins) | owner toggle open |
+
 ## Live settings
 
 | Area | Setting | Live value (2026-11-14) | Target (master plan) |
@@ -60,8 +91,8 @@ Settings ▸ General:
 
 Settings ▸ Advanced Security (Code security):
 
-- [ ] Secret scanning: enable, then enable push protection, validity checks and non-provider patterns.
-- [ ] CodeQL analysis: "Set up" ▸ Default (languages `actions`, `python`).
+- [x] Secret scanning and push protection: enabled (confirmed 2026-12-06). [ ] Validity checks and non-provider patterns: disabled (re-read 2026-12-06), owner toggle open.
+- [x] CodeQL analysis: default setup configured (confirmed 2026-12-06).
 - [ ] Keep Dependabot alerts on and Dependabot security updates off (already correct).
 
 Settings ▸ Actions ▸ General:
@@ -74,16 +105,15 @@ Settings ▸ General ▸ Releases:
 
 Later, when the matching task lands (an agent records the request in the PR):
 
-- [ ] M1-3: when the `ci-gate` transition PR is merged, set `ci-gate` as the required check on `develop` and `main`, then remove `Required checks`.
-- [ ] Rulesets: run the `engineering-standards` ruleset script once it exists (E1).
+- [x] M1-3: the `standard-develop` ruleset requires `ci-gate` (strict); only removing the transitional `Required checks` job from `ci.yml` is left (a repository change, no owner toggle).
+- [x] Rulesets: `standard-develop`, `standard-main` and `standard-release-tags` are active.
 - [ ] Create environments `eval-live` (M2 recording) and `production` (MV).
 
 ## Criteria that stay unmet until the toggles are set
 
 | Criterion | Depends on |
 |---|---|
-| D5 secret scanning and push protection on | Secret scanning toggles |
-| D5 CodeQL on (M1-7 acceptance "CodeQL on") | CodeQL default setup |
+| D5 secret scanning, push protection and CodeQL on | Set (2026-12-06); no longer blocking |
 | D5 full-SHA pinning enforced by policy | Actions pinning toggle (already true in every workflow, checked by zizmor) |
-| D4 single required check `ci-gate` | M1-3 transition plus the required-check change |
+| D4 single required check `ci-gate` | Met by the ruleset; dropping the `Required checks` alias job is the remaining repository cleanup |
 | D5 immutable releases | Immutable releases toggle (needed by M7) |

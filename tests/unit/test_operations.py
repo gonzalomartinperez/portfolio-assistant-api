@@ -4,15 +4,15 @@ from decimal import Decimal
 
 import pytest
 
-from app.adapters.postgres.migrations import validate_history
-from app.bootstrap.config import Settings
-from app.domain.budget import Budget
-from app.presentation.middleware import BodyLimit
+from portfolio_assistant.adapters.postgres.migrations import validate_history
+from portfolio_assistant.bootstrap.config import Settings
+from portfolio_assistant.domain.budget import Budget
+from portfolio_assistant.presentation.middleware import BodyLimit
 
 
 @pytest.mark.parametrize("value", ["NaN", "Infinity", "-1", "0"])
 def test_invalid_money_fails_closed(value):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"validation error for Settings"):
         Settings(monthly_budget_usd=value)
 
 
@@ -23,7 +23,7 @@ def test_reservation_covers_bounded_request_and_cutoff():
         Settings(monthly_budget_usd="1")
     policy = Budget(Decimal(10), Decimal(9), Decimal(".05"), Decimal(".1"), Decimal(".5"))
     assert policy.cost(1000, 500) == Decimal(".00035")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"usage cannot be negative"):
         policy.cost(-1, 0)
 
 
@@ -31,7 +31,10 @@ def test_migration_missing_modified_and_out_of_order_fail(tmp_path):
     first, second = tmp_path / "001_first.sql", tmp_path / "002_second.sql"
     first.write_text("SELECT 1;")
     second.write_text("SELECT 2;")
-    checksum = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def checksum(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
     validate_history([first, second], {first.name: checksum(first)})
     with pytest.raises(RuntimeError, match="missing"):
         validate_history([first], {second.name: checksum(second)})
@@ -77,8 +80,8 @@ def test_production_cookie_and_error_redaction(capsys):
 
     from fastapi.testclient import TestClient
 
-    from app.bootstrap.container import create_app
-    from app.domain.conversations import Session
+    from portfolio_assistant.bootstrap.container import create_app
+    from portfolio_assistant.domain.conversations import Session
 
     config = Settings(
         environment="production",
@@ -106,8 +109,11 @@ def test_production_cookie_and_error_redaction(capsys):
     response = client.post("/api/v1/session", headers=headers, json={})
     cookie = response.headers["set-cookie"]
     assert "__Host-assistant_session=" in cookie
-    assert "HttpOnly" in cookie and "Secure" in cookie and "SameSite=lax" in cookie
-    assert "Domain=" not in cookie and "Path=/" in cookie
+    assert "HttpOnly" in cookie
+    assert "Secure" in cookie
+    assert "SameSite=lax" in cookie
+    assert "Domain=" not in cookie
+    assert "Path=/" in cookie
     service.broken = True
     failed = client.post("/api/v1/session", headers=headers, json={})
     assert failed.status_code == 503
@@ -120,8 +126,8 @@ def test_database_error_translation_never_passes_driver_exception_to_use_case():
 
     import psycopg
 
-    from app.adapters.postgres.db import translated
-    from app.domain.errors import DependencyUnavailableError
+    from portfolio_assistant.adapters.postgres.db import translated
+    from portfolio_assistant.domain.errors import DependencyUnavailableError
 
     @contextmanager
     def broken():
@@ -136,7 +142,7 @@ def test_database_error_translation_never_passes_driver_exception_to_use_case():
 def test_checkpoint_cleanup_uses_injected_database(monkeypatch):
     from contextlib import contextmanager
 
-    from app.adapters.postgres import checkpoints
+    from portfolio_assistant.adapters.postgres import checkpoints
 
     statements, destinations = [], []
 

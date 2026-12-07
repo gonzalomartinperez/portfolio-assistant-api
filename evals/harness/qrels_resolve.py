@@ -19,7 +19,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from app.domain.portfolio_paths import EVIDENCE_KEY_PATTERN
+from portfolio_assistant.domain.portfolio_paths import EVIDENCE_KEY_PATTERN
 
 LEVELS = (0, 1, 2)
 _KEY = re.compile(EVIDENCE_KEY_PATTERN)
@@ -32,6 +32,7 @@ class QrelsError(ValueError):
 
 
 def read_labels(path: Path) -> dict[Pair, int]:
+    """Read a JSON Lines file of relevance labels keyed by query and evidence key."""
     labels: dict[Pair, int] = {}
     problems: list[str] = []
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -127,6 +128,7 @@ def resolve(
 
 
 def dump_qrels(resolved: dict[Pair, int]) -> str:
+    """Serialize resolved qrels as sorted JSON Lines text."""
     return "".join(
         json.dumps({"query_id": q, "key": k, "relevance": level}, ensure_ascii=False) + "\n"
         for (q, k), level in sorted(resolved.items())
@@ -134,6 +136,7 @@ def dump_qrels(resolved: dict[Pair, int]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the command line that merges two label sets into resolved qrels."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--a", type=Path, required=True)
     parser.add_argument("--b", type=Path, required=True)

@@ -16,7 +16,12 @@ def load(name):
 
 def sse_events():
     examples = load("sse.examples.json")
-    return [*examples["success_abstention"], examples["failure"], examples["cancelled"]]
+    return [
+        *examples["success_abstention"],
+        *examples["opt_in_progress"],
+        examples["failure"],
+        examples["cancelled"],
+    ]
 
 
 def send_message_schema():
@@ -25,6 +30,11 @@ def send_message_schema():
         **openapi["components"]["schemas"]["SendMessage"],
         "components": openapi["components"],
     }
+
+
+def problem_schema():
+    openapi = load("openapi.json")
+    return {**openapi["components"]["schemas"]["ErrorBody"], "components": openapi["components"]}
 
 
 # (examples file, instances, schema). analytics-semantics.examples.json is period/country behavior
@@ -43,6 +53,7 @@ CASES = {
         lambda: load("product-interaction.examples.json"),
         lambda: load("product-interaction.schema.json"),
     ),
+    "problem.examples.json": (lambda: load("problem.examples.json"), problem_schema),
     "send-message.examples.json": (
         lambda: load("send-message.examples.json"),
         send_message_schema,

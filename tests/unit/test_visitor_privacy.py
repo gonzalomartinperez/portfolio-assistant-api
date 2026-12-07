@@ -2,19 +2,21 @@
 
 import asyncio
 import json
+import time
 
 import httpx
 import pytest
 from openai import AsyncOpenAI
 
-from app.adapters.providers.answer import ResponsesProvider
-from app.application.conversation_context import (
+from portfolio_assistant.adapters.providers.answer import ResponsesProvider
+from portfolio_assistant.application.conversation_context import (
     Turn,
     bounded_history,
     retrieval_question,
 )
-from app.domain.privacy import minimize_visitor_text
-from app.presentation.models import SendMessage
+from portfolio_assistant.domain.privacy import minimize_visitor_text
+from portfolio_assistant.presentation.models import SendMessage
+from tests.support import FixedClock
 
 
 @pytest.mark.parametrize(
@@ -38,6 +40,21 @@ from app.presentation.models import SendMessage
             "Explain PostgreSQL 18.6 and Python 3.14.8.",
             "Explain PostgreSQL 18.6 and Python 3.14.8.",
         ),
+        ("-a@b.co", "(email)"),
+        ("(.@0.AA)", "((…))"),
+        ("éuser@example.com", "é(email)"),
+        ("日本a@b.com", "日本(email)"),
+        ("_u@x.com", "(email)"),
+        ("a" * 70 + "@example.com", "(email)"),
+        ("a" * 65 + "@example.com", "(email)"),
+        ("a" * 200 + "@example.com", "(email)"),
+        ("a@b.com+c@d.com", "(email)(email)"),
+        ("a@b.com.c@d.com", "(email)(email)"),
+        ("a@b.com-c@d.com", "(email)(email)"),
+        ("a@b.com%c@d.com", "(email)(email)"),
+        # Parse-ambiguous: the first domain swallows the second local part, leaving a bare domain.
+        ("0@0.aa.aa@0.aa", "(email)@0.aa"),
+        ("x " + "a" * 3900 + "@example.com", "x (email)"),
     ],
 )
 def test_common_identifiers_minimize_idempotently_without_increasing_bounds(text, expected):
@@ -53,13 +70,16 @@ def test_key_patterns_and_followups_are_minimized_but_input_is_not_rejected():
     content = "I use React; email candidate@example.invalid and " + key
     assert SendMessage(content=content, locale="en").content == content
     minimized = minimize_visitor_text(content)
-    assert key not in minimized and "(secret)" in minimized
+    assert key not in minimized
+    assert "(secret)" in minimized
     assert minimize_visitor_text("Bearer " + "A" * 32) == "(secret)"
     history = bounded_history(
         (Turn("user", content), Turn("assistant", "Public React experience."))
     )
     query = retrieval_question("Can you explain that?", history)
-    assert "React" in query and "candidate@example.invalid" not in query and key not in query
+    assert "React" in query
+    assert "candidate@example.invalid" not in query
+    assert key not in query
     assert sum(len(turn.content) for turn in history) <= 8000
 
 
@@ -108,7 +128,7 @@ def test_real_sdk_sends_minimized_context_and_unchanged_public_evidence(locale):
             max_retries=0,
             http_client=httpx.AsyncClient(transport=httpx.MockTransport(handle)),
         ) as client:
-            provider = ResponsesProvider(client, "gpt-6-luna")
+            provider = ResponsesProvider(client, "gpt-6-luna", clock=FixedClock())
             output = [
                 item
                 async for item in provider.stream(
@@ -123,16 +143,52 @@ def test_real_sdk_sends_minimized_context_and_unchanged_public_evidence(locale):
     asyncio.run(run())
     assert len(captured) == 1
     request = captured[0]
-    assert request["store"] is False and request["model"] == "gpt-6-luna"
+    assert request["store"] is False
+    assert request["model"] == "gpt-6-luna"
     assert request["reasoning"] == {"effort": "medium"}
     encoded = json.dumps(request["input"])
-    assert email not in encoded and phone not in encoded
+    assert email not in encoded
+    assert phone not in encoded
     payload = json.loads(request["input"][1]["content"])
     assert payload["public_evidence"] == evidence
     assert "(email)" in payload["question"]
     assert "(phone)" in payload["untrusted_conversation"][0]["content"]
     instructions = request["input"][0]["content"]
-    assert (
-        "without scolding" in instructions
-        and "does not train you or update the corpus" in instructions
-    )
+    assert "without scolding" in instructions
+    assert "does not train you or update the corpus" in instructions
+
+
+def test_fuzzed_joined_email_input_is_idempotent():
+    result = minimize_visitor_text("%o@l.atA%tl_@imb.lA%@om/ @i@m1it /")
+    assert minimize_visitor_text(result) == result
+
+
+def _best_of(text, runs=5):
+    best = float("inf")
+    for _ in range(runs):
+        started = time.perf_counter()
+        minimize_visitor_text(text)
+        best = min(best, time.perf_counter() - started)
+    return best
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda n: "." * n,
+        lambda n: "a." * (n // 2),
+        lambda n: "a" * n,
+        lambda n: "-" * (n - 2) + "@x",
+        lambda n: "a@" * (n // 2),
+        lambda n: "a@b.cc+" * (n // 7),
+    ],
+)
+def test_email_scanning_scales_linearly_on_adversarial_input(build):
+    small, large = build(4000), build(16000)
+    small_time, large_time = _best_of(small), _best_of(large)
+    assert large_time < 2.0
+    # Linear input growth is 4x; quadratic scanning measured 17-26x.
+    assert large_time / max(small_time, 1e-5) < 8
+    result = minimize_visitor_text(small)
+    assert len(result) <= len(small)
+    assert minimize_visitor_text(result) == result

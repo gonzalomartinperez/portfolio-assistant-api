@@ -23,25 +23,26 @@ dependencies = [
 ]
 
 [project.scripts]
-assistant-api = "app.bootstrap.entrypoints.api:main"
-assistant-migrate = "app.bootstrap.entrypoints.migrate:main"
-assistant-retention = "app.bootstrap.entrypoints.retention:main"
-assistant-knowledge-sync = "app.bootstrap.entrypoints.knowledge_sync:main"
-assistant-knowledge-watch = "app.bootstrap.entrypoints.knowledge_watch:main"
+assistant-api = "portfolio_assistant.bootstrap.entrypoints.api:main"
+assistant-migrate = "portfolio_assistant.bootstrap.entrypoints.migrate:main"
+assistant-retention = "portfolio_assistant.bootstrap.entrypoints.retention:main"
+assistant-knowledge-sync = "portfolio_assistant.bootstrap.entrypoints.knowledge_sync:main"
+assistant-knowledge-watch = "portfolio_assistant.bootstrap.entrypoints.knowledge_watch:main"
 
 [build-system]
 requires = ["uv_build==0.13.1"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "app"
-module-root = ""
+module-name = ["portfolio_assistant", "app"]
+module-root = "src"
 
 [dependency-groups]
 dev = [
     "diff-cover>=11.0.2",
     "httpx>=0.28.1",
     "hypothesis>=6",
+    "import-linter>=2.17",
     "jsonschema>=4.26.0",
     "mutmut>=3",
     "mypy>=2.4.0",
@@ -50,6 +51,7 @@ dev = [
     "pyyaml==6.0.3",
     "ruff>=0.17.1",
     "schemathesis>=4.33.4",
+    "vulture>=2.16",
 ]
 eval = [
     "ranx>=0.3.21",
@@ -58,11 +60,157 @@ load = [
     "locust>=2.47.0",
 ]
 
+[tool.importlinter]
+root_package = "portfolio_assistant"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Application layer direction"
+type = "layers"
+containers = ["portfolio_assistant"]
+layers = [
+    "main",
+    "bootstrap",
+    "presentation | adapters | ai",
+    "application",
+    "domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Inner layers avoid third-party and platform I/O imports"
+type = "forbidden"
+source_modules = ["portfolio_assistant.domain", "portfolio_assistant.application"]
+# External submodules are collapsed to their top-level package. The AST guard
+# handles urllib.request and enforces the open-ended stdlib-only rule.
+forbidden_modules = [
+    "fastapi",
+    "http",
+    "httpx",
+    "langchain_core",
+    "langgraph",
+    "neo4j",
+    "openai",
+    "os",
+    "psycopg",
+    "psycopg_pool",
+    "pydantic",
+    "socket",
+    "sqlite3",
+    "starlette",
+    "subprocess",
+    "uvicorn",
+]
+# Indirect chains count too (no allow_indirect_imports): an inner layer may not reach these
+# packages through any intermediate module either (ADR 010).
+
+[[tool.importlinter.contracts]]
+name = "Only bootstrap and main import adapters"
+type = "forbidden"
+source_modules = [
+    "portfolio_assistant.domain",
+    "portfolio_assistant.application",
+    "portfolio_assistant.ai",
+    "portfolio_assistant.presentation",
+]
+forbidden_modules = ["portfolio_assistant.adapters"]
+
+[[tool.importlinter.contracts]]
+name = "Presentation, ai and adapters are independent"
+type = "independence"
+modules = [
+    "portfolio_assistant.presentation",
+    "portfolio_assistant.ai",
+    "portfolio_assistant.adapters",
+]
+
+[[tool.importlinter.contracts]]
+name = "Application siblings are acyclic"
+type = "acyclic_siblings"
+ancestors = ["portfolio_assistant"]
+
+[tool.vulture]
+paths = ["src", "scripts", "evals", "scorecard"]
+min_confidence = 80
+ignore_names = [
+    "cls", # Pydantic classmethod validators.
+    # Type imports used only in string arguments to cast().
+    "AsyncConnection",
+    "Content",
+    "DictRow",
+    "ResponseInputParam",
+]
+
 [tool.ruff]
 line-length = 100
 
 [tool.ruff.lint]
-extend-select = ["W", "F", "I", "B", "UP", "PIE", "LOG", "G", "N", "RET", "D200", "D201", "D202", "D205", "D209", "D210", "D300", "D403", "D415", "D417"]
+# The full target ruleset of standards.md "Lint" (the backlog tool measures the same set).
+extend-select = ["E", "W", "F", "I", "B", "C4", "UP", "SIM", "RUF", "PERF", "PIE", "PT", "PTH", "TC", "ASYNC", "S", "T20", "TRY", "ARG", "FAST", "LOG", "G", "DTZ", "ERA", "FURB", "N", "RET", "D", "ANN", "C90"]
+ignore = ["E501", "TRY003", "D203", "D213"]
+
+[tool.ruff.lint.mccabe]
+# M4-2: every function in src/portfolio_assistant/, scripts, evals, scorecard and contracts stays at
+# cyclomatic complexity 10 or less, except the shrink-only offender files listed below.
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+# The complexity gate covers the application package (roadmap M4-2) and tooling through the
+# per-file ratchet at the end of this table; tests are outside it.
+# Command-line entry points write their report to stdout (T201) and run fixed, argument-list
+# tool commands such as git, docker and uv without a shell (S603, S607); none of them
+# interpolates untrusted input into a command.
+# Docstrings of wire models and route handlers become published schema and OpenAPI
+# descriptions, so adding one is a contract change reviewed with the contract files (D101, D103).
+"src/portfolio_assistant/presentation/analytics.py" = ["D101", "D103"]
+"src/portfolio_assistant/presentation/analytics_report_models.py" = ["D101"]
+"src/portfolio_assistant/presentation/events.py" = ["D101"]
+"src/portfolio_assistant/presentation/feedback.py" = ["D101", "D103"]
+"src/portfolio_assistant/presentation/interaction_models.py" = ["D101"]
+"src/portfolio_assistant/presentation/operations.py" = ["D101", "D103"]
+"src/portfolio_assistant/presentation/problems.py" = ["D101"]
+# Docstrings on these Pydantic models would be published in contracts/knowledge.schema.json (D101).
+"src/portfolio_assistant/adapters/portfolio/projection.py" = ["D101"]
+# Docstrings on the Pydantic item models would be copied into the committed item schema (D101).
+"evals/harness/items.py" = ["D101"]
+# FastAPI and pydantic resolve these annotations at runtime, so presentation imports must
+# stay importable at runtime (TC001-TC003).
+"src/portfolio_assistant/presentation/**" = ["TC001", "TC002", "TC003"]
+# Test names and bodies document themselves; docstrings are required in shipped code only.
+# Reviewed test-fixture policy (M6): synthetic credentials and addresses, seeded random data,
+# fixture SQL built from constants, intentionally naive datetimes (naive-input rejection is
+# under test), CLI progress output from the load runner.
+"tests/**" = ["C901", "D", "S101", "ANN", "ARG", "S603", "S607", "S104", "S105", "S106", "S108", "S311", "S608", "DTZ001", "T201"]
+# Reviewed tooling policy (M6): smoke and verification scripts assert as their check, run only
+# on trusted local or CI inputs (fixed container paths, loopback URLs), and
+# raise inside a single try for uniform error reporting.
+"scripts/**" = ["T201", "S603", "S607", "S101", "S104", "S108", "TRY301"]
+# Graders share one callback signature (item, result, ctx); most use a subset.
+"evals/harness/graders/**" = ["ARG001"]
+# The folding table is the point of this module: it maps typographic punctuation to ASCII.
+"evals/harness/graders/_text.py" = ["RUF001"]
+# Console entrypoints print their JSON result to stdout by design.
+"src/portfolio_assistant/bootstrap/entrypoints/retention.py" = ["T201"]
+"src/portfolio_assistant/bootstrap/evaluation_export.py" = ["T201"]
+"src/portfolio_assistant/bootstrap/indexing.py" = ["T201"]
+"evals/**" = ["T201"]
+"scorecard/**" = ["T201"]
+# Complexity ratchet (C901, limit 10): the offenders below keep their existing complexity and
+# the list only shrinks (tests/tooling/test_complexity_ratchet.py). Refactor a function under
+# the limit, then delete its file from this list. Never add a file here.
+"evals/harness/distill_full.py" = ["C901"]
+"scorecard/collect.py" = ["C901"]
+"scripts/check_architecture.py" = ["C901"]
+"scripts/ci_profile.py" = ["C901"]
+"scripts/container_smoke.py" = ["C901"]
+"scripts/database_security_receipt.py" = ["C901"]
+"scripts/evaluation_isolation.py" = ["C901"]
+"scripts/proxy_smoke.py" = ["C901"]
+"scripts/release_candidate.py" = ["C901"]
+"scripts/validate_skills.py" = ["C901"]
+"scripts/verify_project_databases.py" = ["C901"]
+
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = ["pydantic.BaseModel", "typing.TypedDict"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -76,12 +224,39 @@ pythonpath = ["."]
 markers = [
     "integration: requires isolated PostgreSQL/pgvector and Neo4j",
     "contract: public API contract, schema and SSE conformance (offline)",
+    "e2e: one visitor journey through the whole composed API over fakes (offline)",
+    "container_e2e: black-box journeys against the built API image (needs E2E_IMAGE, PostgreSQL and Neo4j)",
     "property: Hypothesis property-based tests (profiles ci and nightly)",
 ]
 
 [tool.mypy]
-files = ["app", "evals", "scripts/database_security_receipt.py"]
+files = ["src", "evals", "scripts", "scorecard", "contracts"]
 strict = true
+explicit_package_bases = true
+mypy_path = [".", "src"]
+
+[[tool.mypy.overrides]]
+module = ["yaml"]
+# types-pyyaml is not a locked dev dependency; PyYAML itself is pinned.
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Ratcheted offender list: these modules were brought under strict mypy with their existing
+# errors recorded, not hidden. The list only shrinks (tests/tooling/test_mypy_ratchet.py);
+# fix a module's errors, then delete its line. Never add a module here.
+module = [
+    "scorecard.collect",
+    "scorecard.ratchet",
+    "scorecard.__main__",
+    "scripts.benchmark_database_queries",
+    "scripts.ci_profile",
+    "scripts.evaluate_assistant",
+    "scripts.readme_results",
+    "scripts.refresh_corpus",
+    "scripts.release_candidate",
+    "scripts.skill_activation_eval",
+]
+ignore_errors = true
 
 [tool.ruff.format]
 quote-style = "double"
@@ -93,42 +268,112 @@ quote-style = "double"
 
 [tool.mutmut]
 paths_to_mutate = [
-    "app/domain/budget.py",
-    "app/domain/privacy.py",
-    "app/domain/evidence.py",
-    "app/domain/analytics_periods.py",
-    "app/domain/web_policy.py",
-    "app/application/answer.py",
-    "app/application/runs.py",
-    "app/application/contracts.py",
-    "app/ai/retrieval/__init__.py",
-    "app/ai/retrieval/candidates.py",
-    "app/ai/retrieval/fusion.py",
-    "app/ai/retrieval/pipeline.py",
-    "app/ai/retrieval/query.py",
-    "app/ai/retrieval/rerank.py",
-    "app/ai/retrieval/select.py",
-    "app/ai/retrieval/source_shape.py",
+    "src/portfolio_assistant/domain/budget.py",
+    "src/portfolio_assistant/domain/privacy.py",
+    "src/portfolio_assistant/domain/evidence.py",
+    "src/portfolio_assistant/domain/analytics_periods.py",
+    "src/portfolio_assistant/domain/web_policy.py",
+    "src/portfolio_assistant/domain/prompts.py",
+    "src/portfolio_assistant/application/answer.py",
+    "src/portfolio_assistant/application/runs.py",
+    "src/portfolio_assistant/application/conversations.py",
+    "src/portfolio_assistant/application/contracts.py",
+    "src/portfolio_assistant/ai/retrieval/__init__.py",
+    "src/portfolio_assistant/ai/retrieval/candidates.py",
+    "src/portfolio_assistant/ai/retrieval/fusion.py",
+    "src/portfolio_assistant/ai/retrieval/pipeline.py",
+    "src/portfolio_assistant/ai/retrieval/query.py",
+    "src/portfolio_assistant/ai/retrieval/rerank.py",
+    "src/portfolio_assistant/ai/retrieval/rules.py",
+    "src/portfolio_assistant/ai/retrieval/select.py",
+    "src/portfolio_assistant/ai/retrieval/source_shape.py",
+    "evals/harness/graders/_text.py",
+    "evals/harness/graders/answer.py",
+    "evals/harness/graders/budget.py",
+    "evals/harness/graders/citations.py",
+    "evals/harness/graders/numbers.py",
+    "evals/harness/graders/safety.py",
 ]
 tests_dir = [
     "tests/unit/test_operations.py",
+    "tests/unit/test_budget_policy.py",
+    "tests/unit/test_conversations_service.py",
+    "tests/unit/test_answer_policy.py",
     "tests/unit/test_visitor_privacy.py",
+    "tests/unit/test_domain_mutation_pins.py",
     "tests/unit/test_quality.py",
     "tests/unit/test_analytics_periods.py",
     "tests/unit/test_web_context.py",
+    "tests/unit/test_web_search_branches.py",
     "tests/unit/test_workflow.py",
     "tests/unit/test_citation_mapping.py",
+    "tests/unit/test_application_mutation_pins.py",
     "tests/unit/test_content_root_compatibility.py",
     "tests/unit/test_conversation_context.py",
     "tests/unit/test_presentation_context.py",
+    "tests/unit/test_private_observability.py",
+    "tests/unit/test_prompt_registry.py",
+    "tests/unit/test_clock_wiring.py",
+    "tests/unit/test_retrieval_rules.py",
+    "tests/unit/test_retrieval_mutation_pins.py",
+    "tests/unit/test_assistant_voice.py",
+    "tests/unit/test_runtime_compatibility.py",
+    "tests/unit/test_evidence_keywords.py",
+    "tests/property/test_domain_properties.py",
+    "tests/property/test_application_properties.py",
+    "tests/property/test_conversation_lifecycle.py",
+    "tests/evals/test_graders.py",
+    "tests/evals/test_graders_mutation.py",
+    "tests/evals/test_items.py",
+    "tests/evals/test_runner.py",
+    "tests/evals/test_grounded_assistant.py",
+    "tests/evals/test_attack_rails.py",
+    "tests/evals/test_live_depth_regressions.py",
+    "tests/evals/test_retrieval_harness.py",
 ]
-also_copy = ["app", "contracts"]
+# The sealed holdout (evals/full) is never copied into the mutants sandbox; see the gate test.
+# Directories come before evals/__init__.py: mutmut copies files without creating parents, so a
+# pull request that selects no evals file would otherwise fail before the first mutant.
+also_copy = [
+    "src/portfolio_assistant",
+    "src/app",
+    "contracts",
+    "scripts",
+    "evals/archive",
+    "evals/__init__.py",
+    "evals/assistant-intents.json",
+    "evals/assistant.json",
+    "evals/attacks",
+    "evals/baselines",
+    "evals/calibration",
+    "evals/cassettes",
+    "evals/corpus",
+    "evals/fixture-results.json",
+    "evals/golden",
+    "evals/harness",
+    "evals/judge",
+    "evals/live-depth-2026-10-10.json",
+    "evals/live-depth-final-2026-10-10.json",
+    "evals/live-depth-revalidation-2026-10-10.json",
+    "evals/live-role-final-2026-10-10.json",
+    "evals/retrieval",
+    "evals/retrieval.json",
+    "evals/schema",
+    "evals/voice-2026-10-12.json",
+    "evals/voice-final-2026-10-12.json",
+    "evals/web-context-2026-10-13.json",
+    "evals/web-context-cache-revalidation-2026-10-13.json",
+    "evals/web-context-continuity-revalidation-2026-10-13.json",
+    "evals/web-context-final-revalidation-2026-10-13.json",
+    "evals/web-context-metrics-revalidation-2026-10-13.json",
+    "evals/web-context-revalidation-2026-10-13.json",
+]
 process_isolation = "fork"
 pytest_add_cli_args = ["-q", "-p", "no:cacheprovider", "-m", "not integration"]
 
 [tool.coverage.run]
 branch = true
-source = ["app"]
+source = ["src/portfolio_assistant", "src/app"]
 relative_files = true
 
 [tool.coverage.report]

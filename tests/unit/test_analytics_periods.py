@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.analytics_periods import calendar_window
+from portfolio_assistant.domain.analytics_periods import calendar_window
 
 
 @pytest.mark.parametrize(
@@ -35,11 +35,11 @@ def test_calendar_uses_half_open_utc_periods(instant, period, offset, start, end
 def test_calendar_normalizes_aware_inputs_and_rejects_ambiguous_naive_time():
     instant = datetime(2026, 12, 31, 21, tzinfo=timezone(-timedelta(hours=4)))
     assert calendar_window(instant, "day").start == date(2027, 1, 1)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"invalid_calendar_window"):
         calendar_window(datetime(2026, 10, 18), "day")
 
 
 @pytest.mark.parametrize("offset", [-1, 3, True])
 def test_period_offsets_are_bounded(offset):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"invalid_calendar_window"):
         calendar_window(datetime(2026, 10, 18, tzinfo=UTC), "month", offset)

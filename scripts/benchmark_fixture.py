@@ -3,15 +3,17 @@
 import json
 import statistics
 import time
+from typing import Any
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+from portfolio_assistant.main import app
 
 
-def main():
-    samples = []
+def main() -> None:
+    """Measure fixture-mode assistant request latency through the test client."""
+    samples: list[dict[str, Any]] = []
     with TestClient(app, client=(str(uuid4()), 50000)) as client:
         origin = {"Origin": "http://localhost:3000", "X-Session-Bootstrap": "1"}
         csrf = client.post("/api/v1/session", headers=origin, json={}).json()["csrf_token"]
@@ -31,7 +33,8 @@ def main():
                     "locale": "es" if question.startswith("¿") else "en",
                 },
             )
-            assert result.status_code == 200 and "event: run.completed" in result.text
+            if result.status_code != 200 or "event: run.completed" not in result.text:
+                raise AssertionError("benchmark request did not complete")
             samples.append(
                 {
                     "question": question,

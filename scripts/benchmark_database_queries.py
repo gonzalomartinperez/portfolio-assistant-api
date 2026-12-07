@@ -7,17 +7,21 @@ import math
 import statistics
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import psycopg
-from neo4j import GraphDatabase, Query
+from neo4j import GraphDatabase, Query, Session
 from neo4j.exceptions import Neo4jError
-from psycopg.rows import dict_row
+from psycopg.rows import DictRow, dict_row
 
-from app.adapters.postgres.ledger import MONTHLY_SPEND_SQL
-from app.adapters.postgres.migrations import check_schema
-from app.adapters.retrieval import DIRECT_RELATIONSHIPS_QUERY
-from app.bootstrap.config import Settings
+from portfolio_assistant.adapters.postgres.ledger import MONTHLY_SPEND_SQL
+from portfolio_assistant.adapters.postgres.migrations import check_schema
+from portfolio_assistant.adapters.retrieval import DIRECT_RELATIONSHIPS_QUERY
+from portfolio_assistant.bootstrap.config import Settings
 from scripts.evaluation_isolation import validate_targets
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 REPEATS = 20
 WARMUPS = 5
@@ -26,7 +30,8 @@ VERSIONS = 100
 ENTITIES = 200
 
 
-def statistics_ms(samples):
+def statistics_ms(samples: list[float]) -> dict[str, object]:
+    """Summarize timing samples as median, p95, minimum and maximum in milliseconds."""
     return {
         "median_ms": statistics.median(samples),
         "p95_ms": sorted(samples)[math.ceil(len(samples) * 0.95) - 1],
@@ -36,7 +41,8 @@ def statistics_ms(samples):
     }
 
 
-def pg_measure(connection):
+def pg_measure(connection: psycopg.Connection[DictRow]) -> dict[str, object]:
+    """Measure PostgreSQL read and write query timings and plans."""
     reads, writes = [], []
     for index in range(WARMUPS + REPEATS):
         read = connection.execute(
@@ -66,15 +72,18 @@ def pg_measure(connection):
     }
 
 
-def graph_hits(profile):
+def graph_hits(profile: Mapping[str, object]) -> int:
+    """Sum the database hits of a Neo4j profile and its children."""
     return profile["dbHits"] + sum(graph_hits(child) for child in profile.get("children", []))
 
 
-def execute_graph(graph, query, **parameters):
+def execute_graph(graph: Session, query: str, **parameters: object) -> None:
+    """Run a Neo4j query with a timeout and consume its result."""
     graph.run(Query(query, timeout=60), **parameters).consume()
 
 
-def graph_measure(graph):
+def graph_measure(graph: Session) -> dict[str, object]:
+    """Measure Neo4j query timings and profiles."""
     parameters = {
         "version": "benchmark-v099",
         "names": ["entity-3", "entity-8", "entity-13", "entity-25", "entity-42"],
@@ -112,7 +121,8 @@ def graph_measure(graph):
     }
 
 
-def benchmark(config, output):
+def benchmark(config: Settings, output: Path) -> None:
+    """Run the database benchmarks under a fixture-only configuration and write the output."""
     if (
         config.ai_provider != "fixture"
         or config.embeddings_provider != "fixture"
@@ -137,9 +147,9 @@ def benchmark(config, output):
             ).hexdigest()
             for name in (
                 "scripts/benchmark_database_queries.py",
-                "app/adapters/neo4j/projection.py",
-                "app/adapters/retrieval.py",
-                "app/adapters/postgres/ledger.py",
+                "src/portfolio_assistant/adapters/neo4j/projection.py",
+                "src/portfolio_assistant/adapters/retrieval.py",
+                "src/portfolio_assistant/adapters/postgres/ledger.py",
                 "migrations/008_spend_ledger_time_index.sql",
             )
         },
@@ -168,7 +178,7 @@ def benchmark(config, output):
             "spend_ledger",
             "operational_executions",
         ):
-            if connection.execute(f"SELECT EXISTS(SELECT 1 FROM {table}) AS populated").fetchone()[
+            if connection.execute(f"SELECT EXISTS(SELECT 1 FROM {table}) AS populated").fetchone()[  # noqa: S608, RUF100 - table comes from a hard-coded tuple
                 "populated"
             ]:
                 raise ValueError("benchmark requires a fresh disposable database")
@@ -231,7 +241,8 @@ def benchmark(config, output):
             )
 
 
-def main():
+def main() -> None:
+    """Parse arguments and run the database query benchmark."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed-owned-fixtures", action="store_true")
     parser.add_argument("--output", type=Path, required=True)

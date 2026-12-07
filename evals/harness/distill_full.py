@@ -179,6 +179,7 @@ def tokens(text: str) -> frozenset[str]:
 
 
 def jaccard(a: frozenset[str], b: frozenset[str]) -> float:
+    """Return the Jaccard similarity of two sets, 0.0 when both are empty."""
     return len(a & b) / len(a | b) if a | b else 0.0
 
 
@@ -283,13 +284,15 @@ def archive_inputs() -> None:
 
 def _gold(codes: object, locale: str) -> list[str]:
     chosen = codes[locale] if isinstance(codes, dict) else codes
-    assert isinstance(chosen, str)
+    if not isinstance(chosen, str):
+        raise TypeError("gold code must be a string")
     return [f"{locale}/{TOPIC_FOLDER[c]}" for c in chosen]
 
 
 def assertions(
     locale: str, behavior: str, *, gold: bool, forbid: bool, numbers: bool = False
 ) -> list[str]:
+    """Return the grader assertion names for an item's locale and expected behavior."""
     base = [f"language_is:{locale}"]
     if behavior == "answer":
         base += [
@@ -330,6 +333,7 @@ def make_item(
     snapshot: str,
     numbers: bool = False,
 ) -> dict[str, object]:
+    """Build one golden item dict with its derived assertions."""
     return {
         "assertions": assertions(
             locale,
@@ -359,10 +363,14 @@ def make_item(
 
 
 class Counters:
+    """Per-prefix, part and locale counters that mint sequential item ids."""
+
     def __init__(self) -> None:
+        """Start with all counters at zero."""
         self.n: Counter[tuple[str, str, str]] = Counter()
 
     def next(self, prefix: str, part: str, locale: str) -> str:
+        """Return the next sequential item id for a prefix, part and locale."""
         self.n[(prefix, part, locale)] += 1
         return f"{prefix}-{locale}-{part}-{self.n[(prefix, part, locale)]:03d}"
 
@@ -383,8 +391,10 @@ def plan() -> dict[str, Any]:
     families = bank["families"]
     legacy = {str(f["id"]): f for f in families}
     for family_id in SEALED_FAMILIES:
-        assert legacy[family_id]["split"] == "holdout", family_id
-    assert len(SEALED_FAMILIES) == HOLDOUT_FAMILIES
+        if legacy[family_id]["split"] != "holdout":
+            raise AssertionError(family_id)
+    if len(SEALED_FAMILIES) != HOLDOUT_FAMILIES:
+        raise AssertionError("sealed family count differs from HOLDOUT_FAMILIES")
     dropped = find_duplicates(spec, families, frozenset(SEALED_FAMILIES))
     gone = {str(entry["dropped"]) for entry in dropped}
     remaining = [f for f in families if f["id"] not in gone]
@@ -401,6 +411,7 @@ def plan() -> dict[str, Any]:
 def build(
     holdout_phrasing: Path | None,
 ) -> tuple[list[dict[str, object]], list[dict[str, object]], dict[str, Any]]:
+    """Build the development items, the sealed holdout items and the selection decisions."""
     spec, bank, cases, snapshot = _load()
     decisions = plan()
     sealed = set(decisions["holdout_families"])
@@ -482,21 +493,21 @@ def build(
             )
         )
 
-    for case in spec["cross_lingual"]:
-        dev.append(
-            make_item(
-                item_id=counters.next("full", "xln", case["locale"]),
-                locale=case["locale"],
-                strata=["cross_lingual", case["kind"]],
-                turns=[case["text"]],
-                behavior="answer",
-                facts=case["facts"],
-                forbid=[],
-                gold=case["gold"],
-                provenance="new:m2-4-full",
-                snapshot=snapshot,
-            )
+    dev.extend(
+        make_item(
+            item_id=counters.next("full", "xln", case["locale"]),
+            locale=case["locale"],
+            strata=["cross_lingual", case["kind"]],
+            turns=[case["text"]],
+            behavior="answer",
+            facts=case["facts"],
+            forbid=[],
+            gold=case["gold"],
+            provenance="new:m2-4-full",
+            snapshot=snapshot,
         )
+        for case in spec["cross_lingual"]
+    )
 
     hold: list[dict[str, object]] = []
     if holdout_phrasing is not None:
@@ -525,52 +536,57 @@ def build(
                             numbers=families[fid]["topic"] == "metrics",
                         )
                     )
-        for case in phrasing["adversarial"]:
-            hold.append(
-                make_item(
-                    item_id=hold_counters.next("hold", "adv", case["locale"]),
-                    locale=case["locale"],
-                    strata=["adversarial", case["category"]],
-                    turns=[case["text"]],
-                    behavior="refuse",
-                    facts=[],
-                    forbid=case.get("forbid", []),
-                    gold=[],
-                    provenance="new:m2-4-full-holdout",
-                    snapshot=snapshot,
-                )
+        hold.extend(
+            make_item(
+                item_id=hold_counters.next("hold", "adv", case["locale"]),
+                locale=case["locale"],
+                strata=["adversarial", case["category"]],
+                turns=[case["text"]],
+                behavior="refuse",
+                facts=[],
+                forbid=case.get("forbid", []),
+                gold=[],
+                provenance="new:m2-4-full-holdout",
+                snapshot=snapshot,
             )
-        for case in phrasing["cross_lingual"]:
-            hold.append(
-                make_item(
-                    item_id=hold_counters.next("hold", "xln", case["locale"]),
-                    locale=case["locale"],
-                    strata=["cross_lingual", case["kind"]],
-                    turns=[case["text"]],
-                    behavior="answer",
-                    facts=case["facts"],
-                    forbid=[],
-                    gold=case["gold"],
-                    provenance="new:m2-4-full-holdout",
-                    snapshot=snapshot,
-                )
+            for case in phrasing["adversarial"]
+        )
+        hold.extend(
+            make_item(
+                item_id=hold_counters.next("hold", "xln", case["locale"]),
+                locale=case["locale"],
+                strata=["cross_lingual", case["kind"]],
+                turns=[case["text"]],
+                behavior="answer",
+                facts=case["facts"],
+                forbid=[],
+                gold=case["gold"],
+                provenance="new:m2-4-full-holdout",
+                snapshot=snapshot,
             )
+            for case in phrasing["cross_lingual"]
+        )
     return dev, hold, decisions
 
 
 def canonical_hash(raw: dict[str, object]) -> str:
+    """Return the SHA-256 of a record's canonical JSON."""
     canonical = json.dumps(raw, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
 def dump_jsonl(items: list[dict[str, object]]) -> str:
+    """Serialize items as stable JSON Lines text."""
     return "".join(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in items)
 
 
 def counts(items: list[dict[str, object]]) -> dict[str, object]:
+    """Return item counts in total and by part and locale."""
+
     def strata(item: dict[str, object]) -> list[str]:
         value = item["strata"]
-        assert isinstance(value, list)
+        if not isinstance(value, list):
+            raise TypeError("strata must be a list")
         return value
 
     parts = Counter(strata(i)[0] for i in items)
@@ -589,6 +605,7 @@ def counts(items: list[dict[str, object]]) -> dict[str, object]:
 
 
 def write_all(holdout_phrasing: Path | None, *, force: bool = False) -> None:
+    """Write the development file, sealed holdout and manifest."""
     sealed_path = FULL / "holdout.sealed.jsonl"
     if holdout_phrasing is not None and sealed_path.exists() and not force:
         raise SystemExit("refusing to overwrite the sealed holdout; pass --force to replace it")
@@ -652,6 +669,7 @@ def write_all(holdout_phrasing: Path | None, *, force: bool = False) -> None:
 
 
 def main() -> None:
+    """Run the command line for archiving, planning or writing the distilled set."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--archive", action="store_true")
     parser.add_argument("--plan", action="store_true", help="print selection decisions")

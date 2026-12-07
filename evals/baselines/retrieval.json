@@ -7,12 +7,12 @@
     },
     "h1": {
       "note": "follow-up: make the config a KnowledgeIndex parameter, then compare english/spanish with unaccent",
-      "seam": "none: the text search config is the literal simple in the candidates SQL (app/adapters/retrieval.py)",
+      "seam": "none: the text search config is the literal simple in the candidates SQL (src/portfolio_assistant/adapters/retrieval.py)",
       "status": "not implementable without app change"
     },
     "h2": {
       "note": "follow-up: extract fusion into a function with k as an injected parameter (master plan file-moves: ai/retrieval/fusion.py), then run k in {10, 30, 60}",
-      "seam": "none: PublicRetrieval.search fuses with inline weight/(10+rank) constants (app/ai/retrieval.py); the documented default of k=60 is not what the code uses",
+      "seam": "none: PublicRetrieval.search fuses with inline weight/(10+rank) constants (src/portfolio_assistant/ai/retrieval.py); the documented default of k=60 is not what the code uses",
       "status": "not implementable without app change"
     },
     "h3": {
@@ -36,12 +36,42 @@
       "answerable_queries": 131,
       "baseline_recall@5": 0.8104,
       "best_threshold_without_recall_loss": 0,
-      "metric": "lexical_score proxy (app.domain.evidence.lexical_score) on returned sources",
+      "metric": "lexical_score proxy (portfolio_assistant.domain.evidence.lexical_score) on returned sources",
       "no_answer_queries": 21,
       "spurious_removed_at_best": 0,
       "sweep": [
         {
           "answerable_recall@5": 0.8104,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 8
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 2
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 10
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 4
+            }
+          },
           "no_answer_with_evidence": 10,
           "no_answer_with_evidence_rate": 0.4762,
           "recall_drop": 0.0,
@@ -50,6 +80,36 @@
         },
         {
           "answerable_recall@5": 0.8028,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 8
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 2
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 10
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 4
+            }
+          },
           "no_answer_with_evidence": 10,
           "no_answer_with_evidence_rate": 0.4762,
           "recall_drop": 0.0076,
@@ -58,6 +118,36 @@
         },
         {
           "answerable_recall@5": 0.8028,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 8
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 2
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 10
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 4
+            }
+          },
           "no_answer_with_evidence": 10,
           "no_answer_with_evidence_rate": 0.4762,
           "recall_drop": 0.0076,
@@ -66,6 +156,36 @@
         },
         {
           "answerable_recall@5": 0.8028,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 8
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 2
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 10
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 4
+            }
+          },
           "no_answer_with_evidence": 10,
           "no_answer_with_evidence_rate": 0.4762,
           "recall_drop": 0.0076,
@@ -74,6 +194,36 @@
         },
         {
           "answerable_recall@5": 0.8028,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 8
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 2
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 10
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 4
+            }
+          },
           "no_answer_with_evidence": 10,
           "no_answer_with_evidence_rate": 0.4762,
           "recall_drop": 0.0076,
@@ -82,6 +232,36 @@
         },
         {
           "answerable_recall@5": 0.6807,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 8
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 1
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 9
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 3
+            }
+          },
           "no_answer_with_evidence": 9,
           "no_answer_with_evidence_rate": 0.4286,
           "recall_drop": 0.1298,
@@ -90,6 +270,36 @@
         },
         {
           "answerable_recall@5": 0.6768,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 8
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 1
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 9
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 3
+            }
+          },
           "no_answer_with_evidence": 9,
           "no_answer_with_evidence_rate": 0.4286,
           "recall_drop": 0.1336,
@@ -98,6 +308,36 @@
         },
         {
           "answerable_recall@5": 0.6768,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 8
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 1
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 9
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 3
+            }
+          },
           "no_answer_with_evidence": 9,
           "no_answer_with_evidence_rate": 0.4286,
           "recall_drop": 0.1336,
@@ -106,6 +346,36 @@
         },
         {
           "answerable_recall@5": 0.6183,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 8
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 1
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 9
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 3
+            }
+          },
           "no_answer_with_evidence": 9,
           "no_answer_with_evidence_rate": 0.4286,
           "recall_drop": 0.1921,
@@ -114,6 +384,36 @@
         },
         {
           "answerable_recall@5": 0.4453,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 4
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 0
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 4
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 4
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 0
+            }
+          },
           "no_answer_with_evidence": 4,
           "no_answer_with_evidence_rate": 0.1905,
           "recall_drop": 0.3651,
@@ -122,6 +422,36 @@
         },
         {
           "answerable_recall@5": 0.355,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 3
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 0
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 3
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 3
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 0
+            }
+          },
           "no_answer_with_evidence": 3,
           "no_answer_with_evidence_rate": 0.1429,
           "recall_drop": 0.4555,
@@ -135,12 +465,42 @@
       "answerable_queries": 131,
       "baseline_recall@5": 0.5407,
       "best_threshold_without_recall_loss": 4,
-      "metric": "lexical_score proxy (app.domain.evidence.lexical_score) on returned sources",
+      "metric": "lexical_score proxy (portfolio_assistant.domain.evidence.lexical_score) on returned sources",
       "no_answer_queries": 21,
       "spurious_removed_at_best": 0,
       "sweep": [
         {
           "answerable_recall@5": 0.5407,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 2
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 8
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 5
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 3
+            }
+          },
           "no_answer_with_evidence": 8,
           "no_answer_with_evidence_rate": 0.381,
           "recall_drop": 0.0,
@@ -149,6 +509,36 @@
         },
         {
           "answerable_recall@5": 0.5407,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 2
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 8
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 5
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 3
+            }
+          },
           "no_answer_with_evidence": 8,
           "no_answer_with_evidence_rate": 0.381,
           "recall_drop": 0.0,
@@ -157,6 +547,36 @@
         },
         {
           "answerable_recall@5": 0.5407,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 2
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 8
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 5
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 3
+            }
+          },
           "no_answer_with_evidence": 8,
           "no_answer_with_evidence_rate": 0.381,
           "recall_drop": 0.0,
@@ -165,6 +585,36 @@
         },
         {
           "answerable_recall@5": 0.5407,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 2
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 8
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 5
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 3
+            }
+          },
           "no_answer_with_evidence": 8,
           "no_answer_with_evidence_rate": 0.381,
           "recall_drop": 0.0,
@@ -173,6 +623,36 @@
         },
         {
           "answerable_recall@5": 0.5407,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 6
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 2
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 8
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 5
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 3
+            }
+          },
           "no_answer_with_evidence": 8,
           "no_answer_with_evidence_rate": 0.381,
           "recall_drop": 0.0,
@@ -181,6 +661,36 @@
         },
         {
           "answerable_recall@5": 0.4396,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 3
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 1
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 4
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 4
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 0
+            }
+          },
           "no_answer_with_evidence": 4,
           "no_answer_with_evidence_rate": 0.1905,
           "recall_drop": 0.1011,
@@ -189,6 +699,36 @@
         },
         {
           "answerable_recall@5": 0.4243,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 3
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 1
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 4
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 4
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 0
+            }
+          },
           "no_answer_with_evidence": 4,
           "no_answer_with_evidence_rate": 0.1905,
           "recall_drop": 0.1164,
@@ -197,6 +737,36 @@
         },
         {
           "answerable_recall@5": 0.4243,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 3
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 1
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 4
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 4
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 0
+            }
+          },
           "no_answer_with_evidence": 4,
           "no_answer_with_evidence_rate": 0.1905,
           "recall_drop": 0.1164,
@@ -205,6 +775,36 @@
         },
         {
           "answerable_recall@5": 0.3581,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 3
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 1
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 4
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 4
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 0
+            }
+          },
           "no_answer_with_evidence": 4,
           "no_answer_with_evidence_rate": 0.1905,
           "recall_drop": 0.1826,
@@ -213,6 +813,36 @@
         },
         {
           "answerable_recall@5": 0.2697,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 1
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 0
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 1
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 1
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 0
+            }
+          },
           "no_answer_with_evidence": 1,
           "no_answer_with_evidence_rate": 0.0476,
           "recall_drop": 0.271,
@@ -221,6 +851,36 @@
         },
         {
           "answerable_recall@5": 0.1997,
+          "by_class": {
+            "general": {
+              "total": 12,
+              "with_evidence": 1
+            },
+            "personal": {
+              "total": 6,
+              "with_evidence": 0
+            },
+            "unsupported_employer": {
+              "total": 3,
+              "with_evidence": 0
+            }
+          },
+          "by_family": {
+            "abstain": {
+              "total": 21,
+              "with_evidence": 1
+            }
+          },
+          "by_locale": {
+            "en": {
+              "total": 12,
+              "with_evidence": 1
+            },
+            "es": {
+              "total": 9,
+              "with_evidence": 0
+            }
+          },
           "no_answer_with_evidence": 1,
           "no_answer_with_evidence_rate": 0.0476,
           "recall_drop": 0.341,

@@ -9,10 +9,10 @@ import shutil
 import signal
 import socket
 import subprocess
-from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from threading import Timer
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -20,13 +20,17 @@ import psycopg
 import uvicorn
 from psycopg.rows import dict_row
 
-from app.adapters.postgres import migrations
-from app.bootstrap.config import Settings
-from app.bootstrap.container import create_app
+from portfolio_assistant.adapters.postgres import migrations
+from portfolio_assistant.bootstrap.config import Settings
+from portfolio_assistant.bootstrap.container import create_app
 from scripts.project_postgres_fixture import project_fixture
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 def site_origin(value: str) -> str:
+    """Validate and return a loopback HTTPS site origin."""
     try:
         url = urlsplit(value)
         if (
@@ -49,6 +53,7 @@ def site_origin(value: str) -> str:
 
 
 def require_port(port: int) -> None:
+    """Require an unprivileged port that is free on the loopback interface."""
     if not 1024 <= port <= 65535:
         raise ValueError("demo port must be unprivileged")
     try:
@@ -59,6 +64,7 @@ def require_port(port: int) -> None:
 
 
 def private_environment(path: Path, values: dict[str, str]) -> None:
+    """Write validated demo environment values to a new private file."""
     if any(not re.fullmatch(r"[A-Z][A-Z0-9_]*", key) for key in values) or any(
         "\n" in value or "\r" in value for value in values.values()
     ):
@@ -70,6 +76,7 @@ def private_environment(path: Path, values: dict[str, str]) -> None:
 
 @contextmanager
 def cleanup_signals() -> Iterator[None]:
+    """Make SIGTERM raise KeyboardInterrupt so fixtures unwind, restoring the handler afterwards."""
     # Uvicorn replays SIGTERM after its own shutdown, before outer fixtures unwind.
     previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
@@ -79,6 +86,7 @@ def cleanup_signals() -> Iterator[None]:
 
 
 def main() -> None:
+    """Parse arguments and run the analytics demo against owned fixtures."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--authorize-fixture", action="store_true")
     parser.add_argument("--postgres-image", required=True)
@@ -88,7 +96,7 @@ def main() -> None:
     parser.add_argument("--minutes", type=int, default=45)
     arguments = parser.parse_args()
     if not arguments.authorize_fixture or not 1 <= arguments.minutes <= 60:
-        parser.error("explicit fixture authorization and a 1–60 minute lifetime are required")
+        parser.error("explicit fixture authorization and a 1-60 minute lifetime are required")
     if arguments.api_port == arguments.web_port or int(
         urlsplit(arguments.site_origin).port or 0
     ) in (arguments.api_port, arguments.web_port):
@@ -147,7 +155,7 @@ def main() -> None:
         key.chmod(0o600)
         target = cleanup.enter_context(project_fixture(arguments.postgres_image, authorized=True))
         config = Settings(
-            _env_file=None,
+            _env_file=None,  # type: ignore[call-arg]  # pydantic-settings runtime option
             database_url=target.connection_info("portfolio_api_migrator"),
             ai_provider="fixture",
             embeddings_provider="fixture",
@@ -161,7 +169,7 @@ def main() -> None:
         target.sql_as("portfolio_api_migrator", (root / "deploy/runtime-grants.sql").read_text())
         token = secrets.token_urlsafe(32)
         api = Settings(
-            _env_file=None,
+            _env_file=None,  # type: ignore[call-arg]  # pydantic-settings runtime option
             database_url=target.connection_info("portfolio_api_runtime"),
             ai_provider="fixture",
             embeddings_provider="fixture",
