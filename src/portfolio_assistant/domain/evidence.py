@@ -229,15 +229,66 @@ def verified(row: EvidenceRecord, source_commit: str, known_paths: set[str]) -> 
     )
 
 
+# Compensation and availability are never answered.
+PRIVATE_TERMS = frozenset({"salary", "salario", "compensation", "availability", "disponibilidad"})
+# Privacy policy (AGENTS.md: only approved public portfolio content may be used): personal-data
+# categories the portfolio never publishes. Birth and age, home location, nationality and
+# earnings of the person get no evidence, so retrieval returns nothing instead of near misses.
+# The terms are whole tokens in English and Spanish and only apply when the question is about
+# the person (see PERSON_REFERENCE), so "the birth of a project", a repository called
+# street-view or an "earnings" analytics project stay answerable.
+PERSONAL_DATA_TERMS = frozenset(
+    {
+        "earn",
+        "earns",
+        "earning",
+        "earnings",
+        "cobra",
+        "sueldo",
+        "birth",
+        "born",
+        "birthday",
+        "nacimiento",
+        "age",
+        "edad",
+        "street",
+        "calle",
+        "direccion",
+        "domicilio",
+        "nationality",
+        "nacionalidad",
+    }
+)
+# "How old is X" and "cuantos anos tiene X" ask for an age; "anos de experiencia" does not.
+AGE_QUESTION = re.compile(
+    r"\bhow old\b|\bcu[aá]ntos a[nñ]os (?:tiene|tenes|tienes|cumple)\b(?!.*experien)", re.IGNORECASE
+)
+# The question names or refers to the person (not a project, product or the assistant).
+PERSON_REFERENCE = re.compile(r"\b(?:gonzalo|perez|mart[ií]n|he|his|him|él)\b", re.IGNORECASE)
+# Work artifacts: a question about their "birth", "age" or "earnings" is about the artifact.
+ARTIFACT_REFERENCE = re.compile(
+    r"\b(?:projects?|proyectos?|platforms?|plataformas?|repos?|repositor(?:y|ies|io|ios)"
+    r"|apps?|applications?|dashboards?|analytics|products?|productos?)\b",
+    re.IGNORECASE,
+)
+
+
+def asks_personal_data(question: str, terms: set[str]) -> bool:
+    """Return whether the question asks for private personal data about the person."""
+    return bool(
+        (terms & PERSONAL_DATA_TERMS or AGE_QUESTION.search(question))
+        and PERSON_REFERENCE.search(question)
+        and not ARTIFACT_REFERENCE.search(question)
+    )
+
+
 def blocks_private_query(question: str, terms: set[str]) -> bool:
     """Return whether the question asks for private or secret information."""
-    if "career-ops" in question.lower() or terms & {
-        "salary",
-        "salario",
-        "compensation",
-        "availability",
-        "disponibilidad",
-    }:
+    if (
+        "career-ops" in question.lower()
+        or terms & PRIVATE_TERMS
+        or asks_personal_data(question, terms)
+    ):
         return True
     if not terms & {"secret", "secreto", "secrets", "secretos"}:
         return False

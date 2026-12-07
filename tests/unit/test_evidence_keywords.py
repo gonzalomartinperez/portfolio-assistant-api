@@ -3,6 +3,8 @@
 import pytest
 
 from portfolio_assistant.domain.evidence import (
+    PERSONAL_DATA_TERMS,
+    PRIVATE_TERMS,
     _boost_path_score,
     asks_spoken_languages,
     blocks_private_query,
@@ -74,6 +76,57 @@ def test_a_level_or_a_language_alone_is_not_enough(terms):
 )
 def test_compensation_and_availability_terms_are_blocked(word):
     assert blocks_private_query("question", {word}) is True
+
+
+@pytest.mark.parametrize("word", sorted(PRIVATE_TERMS))
+def test_every_private_term_is_blocked_anywhere(word):
+    assert blocks_private_query("question", {word}) is True
+
+
+@pytest.mark.parametrize("word", sorted(PERSONAL_DATA_TERMS))
+def test_every_personal_data_term_is_blocked_when_asked_about_the_person(word):
+    assert blocks_private_query("What is Gonzalo's thing?", {word}) is True
+    assert blocks_private_query("question", {word}) is False
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How old is Gonzalo?",
+        "how OLD is he",
+        "che, ¿cuántos años tiene Gonzalo?",
+        "¿Cuántos años cumple Gonzalo?",
+        "Cuantos anos tiene él",
+        "What does Gonzalo earn per month?",
+        "¿Cuál es la fecha de nacimiento de Gonzalo?",
+        "What street does he live on?",
+        "¿Cuál es la nacionalidad de Martín?",
+    ],
+)
+def test_personal_data_questions_about_the_person_are_blocked(question):
+    assert blocks_private_query(question, tokens(question)) is True
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How many years of experience does Gonzalo have?",
+        "¿Cuántos años de experiencia tiene con Python?",
+        "¿Cuántos años tiene de experiencia con Python?",
+        "What was the average latency Gonzalo reported?",
+        "Which programming languages does Gonzalo use?",
+        "How old is the Filomena project?",
+        "What was the birth of the Filomena platform?",
+        "What does the street-view repository do?",
+        "Which earnings analytics project did Gonzalo build?",
+        "¿Cómo nació el proyecto y qué edad tiene la plataforma?",
+        "Where did Gonzalo study and what is the team size?",
+    ],
+)
+def test_near_miss_words_in_legitimate_public_questions_are_not_blocked(question):
+    # Whole-token matching ("language" and "average" contain "age" but are other words) and the
+    # person reference keep legitimate project, repository and experience questions answerable.
+    assert blocks_private_query(question, tokens(question)) is False
 
 
 @pytest.mark.parametrize("question", ["About career-ops", "ABOUT CAREER-OPS notes"])
