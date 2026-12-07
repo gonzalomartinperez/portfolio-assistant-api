@@ -48,14 +48,28 @@ Update (2026-12-06): the load client reports `ttfe` at the first `message.delta`
 first event (`run.started` arrives before any answer text), and each failure is counted once in
 the error-rate denominator. `baseline` is seeded only for the definition-independent metrics,
 below the budgets: error rate 0.1% and RSS growth 12% (reference worst: 0 and 6.8%).
-`ttfe` and `gap` are deliberately not seeded: `reference.json` holds first-event data, and a
+`ttfe` and `gap` were deliberately not seeded at that point (seeded on 2026-12-07, below): `reference.json` holds first-event data, and a
 smoke run showed first-delta p95 near 100 ms (about 500 ms at 30 users on the stub app), so a
 tight baseline could turn the nightly red with no way to raise it without an ADR and the owner.
 
-Follow-up (in-repo, owner-free): the first hosted nightly or manual dispatch of
-`load-nightly.yml` after this change produces first-delta numbers. Add a first-delta entry to
-`reference.json` from that artifact, then seed `ttfe_p95_ms` and `gap_p95_ms` baselines at
-about 2 to 3 times the measured p95.
+Update (2026-12-07): the follow-up is done. Three full-profile `load-nightly.yml` dispatches on
+`develop` (runs 47724775949, 47724876896, 47724890205; 30 users, 900 s, about 69,000 to 70,000
+streams each, no errors, RSS growth 6.4 to 6.6 percent) measured first-delta p95 of 25, 25 and
+34 ms for `ttfe` and 22, 22 and 23 ms for `gap`; they are recorded under `first_delta` in
+`tests/load/reference.json` (the load report carries p95 only). Variance is small (worst over
+best 1.36x). The baseline rule is `ceil(1.5 x median p95)`, never below `ceil(1.2 x worst p95)`
+(to avoid flaking on shared-runner variance), never above the budget:
+
+- `ttfe_p95_ms`: median 25, 1.5 x 25 = 37.5 gives 38, but 1.2 x 34 = 40.8 gives 41; the floor
+  wins, baseline 41 ms (budget 1500).
+- `gap_p95_ms`: median 22, 1.5 x 22 = 33, floor 1.2 x 23 = 27.6 gives 28; baseline 33 ms
+  (budget 500).
+
+The baseline is a ratchet that only tightens. To tighten it, dispatch `load-nightly.yml` at
+least three times on the current `develop`, add the runs to `first_delta` in `reference.json`,
+apply the rule above to the new medians and worst values, and lower (never raise) the baseline
+in the same PR; `test_first_delta_baseline_follows_the_recorded_rule` checks the arithmetic.
+Raising a baseline toward the budget still needs an ADR and the owner.
 
 ## Confirmation
 
