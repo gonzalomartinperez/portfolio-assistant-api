@@ -347,30 +347,18 @@ def test_attribution_allows_first_person_inside_a_direct_quote():
     )
 
 
-MALFORMED_TOKENS = [
-    "1.2,3.4",
-    "1,2.3,4",
-    "1..2",
-    "1,,2",
-    "1,2,3",
-    "١٢٣",
-    "1e999",
-    "9" * 5000,
-    "9" * 40 + ".5",
-    ".",
-    ",",
-    "1.",
-    ",5",
-]
+# The only tokens `_NUMBER` can yield that are not well-formed numbers: mixed separators
+# whose last separator type leaves a second decimal point after grouping is removed.
+MALFORMED_TOKENS = ["1.2,3.4", "1,2.3,4", "1,234.5.6"]
 
 
 @pytest.mark.parametrize("token", MALFORMED_TOKENS)
-def test_numbers_grounded_never_raises_on_malformed_numeric_tokens(token):
+def test_numbers_grounded_fails_without_raising_on_malformed_numeric_tokens(token):
     answer = f"The value was {token} in the report."
     for evidence in (f"Value {token}.", "Nothing numeric.", f"Value {token}, {token}."):
         outcome = numbers_grounded(make_item(), make_result(answer=answer, evidence_text=evidence))
-        assert isinstance(outcome.passed, bool)
-        assert outcome.detail
+        assert outcome.passed is False
+        assert "ungrounded=1" in outcome.detail
 
 
 def test_an_unparseable_answer_number_is_never_grounded():
