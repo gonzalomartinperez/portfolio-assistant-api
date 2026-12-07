@@ -166,7 +166,8 @@ and zero observed privacy/authorization violations in the finite adversarial ban
 Critical safety failures block readiness independently of averages. Fixture excerpts
 cannot establish any of these real-model percentages or universal safety guarantees.
 
-Local language benchmark: 120 synthetic messages, Lingua low-accuracy mode, Python
+Local language benchmark (historical, measured with the replaced Lingua detector; see
+[ADR031](../decisions/031-replace-lingua-with-function-word-detector.md)): 120 synthetic messages, Lingua low-accuracy mode, Python
 3.14.4 under WSL Linux x86_64: cold initialization+first detection 32.602 ms,
 warm p95 3.432 ms, whole-process peak RSS 175.61 MiB. This is detector evidence,
 not browser performance or future VPS capacity. The native wheel adds ~162 MiB

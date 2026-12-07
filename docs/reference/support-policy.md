@@ -36,7 +36,7 @@ probe. Installing the existing locked dependencies with binary-only wheels faile
 `lingua-language-detector==2.2.0` has CP312/313/314 wheels, but no CP315 wheel. PyPI
 reported 2.2.0 as the latest release on the inspection date. The current production
 builder has no Rust toolchain and must not use forced ABI flags or patched vendor
-source to conceal this gap. The owner explicitly accepted retaining 3.14.
+source to conceal this gap. The owner explicitly accepted retaining 3.14. Update (2026-12-07): that wheel is gone ([ADR031](../decisions/031-replace-lingua-with-function-word-detector.md)); the interpreter decision stands until it is revisited.
 
 Keep `.python-version`, `requires-python`, CI and the API image on 3.14.8. Revisit when
 a stable compatible detector is available: freeze the new lock, replay supported/
