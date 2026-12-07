@@ -300,6 +300,7 @@ tests_dir = [
     "tests/unit/test_conversations_service.py",
     "tests/unit/test_answer_policy.py",
     "tests/unit/test_visitor_privacy.py",
+    "tests/unit/test_domain_mutation_pins.py",
     "tests/unit/test_quality.py",
     "tests/unit/test_analytics_periods.py",
     "tests/unit/test_web_context.py",
