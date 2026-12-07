@@ -58,7 +58,8 @@ in-stream `run.failed` codes are out of scope for problem documents.
 - Good: framework 404 and 405 and malformed bodies are now documented problem documents, which removes
   the Schemathesis malformed-body exception.
 - Bad: two media types per error response in OpenAPI until the contract phase drops `application/json`
-  (a later, labelled major change), and one stale 422 schema on the analytics route.
+  (a later, labelled major change). The earlier stale 422 schema on the analytics route is gone: every 422
+  documents `ErrorBody` (see the paragraph on `document_validation_errors` above).
 - Neutral: adding a code means one enum member and one catalog entry; tests fail otherwise.
 
 ## Confirmation
@@ -81,3 +82,24 @@ event stays a stream event, not a problem document. The SSE change is additive (
 required field), and the pinned site parser only requires `payload.code`.
 `tests/contract/test_sse_conformance.py::test_run_failed_carries_retry_advice_and_bilingual_messages`
 and `tests/resilience/test_dependency_failures.py` confirm it.
+
+## Amendment 2026-12-06: `run.failed` as a problem document (contract v1.2)
+
+The `run.failed` payload gains the optional RFC 9457 members `type`, `title`, `status`, `detail` and
+`instance`, always sent by this server and built by `problems.stream_problem` from the same catalog and
+stream-only entries as `retryable` and `messages`. `code`, `retryable` and `messages` are unchanged, so every
+v1 and v1.1 payload stays valid (`FailedPayload` members are optional; `sse.schema.json` only gains
+properties). `type` stays in the closed vocabulary (an unlisted code reports `generation_failed`);
+`status` is the catalog's nominal status, not an HTTP status of the stream; `instance` is
+`urn:run:<run_id>` because a stream failure has no HTTP request id. The event stays an SSE event, not an
+`application/problem+json` response. OpenAPI `info.version` becomes `1.2.0`; the SSE `schema_version`
+stays `1`. Consumer steps: pin the new API commit, regenerate types from `contracts/sse.schema.json`, and
+optionally prefer `type` and `detail` over a local code table; no consumer change is required.
+
+Tolerant-reader requirement: `FailedPayload` has `additionalProperties: false` in `contracts/sse.schema.json`,
+so a consumer that validates strictly against the v1.0 or v1.1 schema rejects the new members. Consumers must
+ignore unknown members (and pin the v1.2 schema). Gated owner follow-up G8: confirm that the portfolio and
+backoffice stream parsers are tolerant before either pins v1.2; this repository cannot check other repositories.
+`status` is nominal (the catalog status, not an HTTP status of the stream) and `instance` (`urn:run:<run_id>`)
+exposes nothing the stream does not already carry (`run_id`). `stream_failure` and `stream_problem` share one
+resolver, and a test checks every catalog and stream code against the `type` pattern.

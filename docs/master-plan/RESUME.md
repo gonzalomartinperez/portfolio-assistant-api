@@ -27,7 +27,7 @@ git fetch -q && git checkout develop && git pull --ff-only
 git tag --list 'checkpoint/*'           # last safe point; start at or after it
 sed -n 1,40p docs/master-plan/progress.md
 uv sync --frozen                         # uv 0.13.1, Python 3.14.x from .python-version
-uv run ruff check app tests contracts scripts evals && uv run ruff format --check app tests contracts scripts
+uv run ruff check src tests contracts scripts evals scorecard && uv run ruff format --check src tests contracts scripts evals scorecard
 uv run mypy && uv run pytest -q -m 'not integration'
 ```
 
@@ -73,7 +73,7 @@ Report in the language the owner used with you; repository documents stay in Eng
 Owner inputs still needed:
 
 1. PAA-D5: one-time spot check of a 20% sample of the bootstrapped judge labels (DR-05); P3 stays at its provisional floor of 90 until it is done.
-2. Release approvals: the M7 promotion `develop` to `main` and the one-time GitHub settings checklist of M1-8 (toggles no agent can set); unset toggles never block work, the dependent scorecard criterion stays unmet.
+2. Release approvals: the M7 promotion `develop` to `main` and the remaining one-time GitHub settings of M1-8 (toggles no agent can set; open on 2026-12-06: full-SHA pinning, immutable releases, merge-commit-only and branch settings, see `docs/reference/repo-settings.md`); unset toggles never block work, the dependent scorecard criterion stays unmet. Secret scanning, push protection, CodeQL and the `ci-gate` ruleset are already set.
 3. MV: VPS purchase and activation authorization (OD-64; owner steps are purchase, DNS and secret entry only).
 
 Everything else is delegated and decided (README section 7): do not ask. DR-04 pre-authorizes the embeddings snapshot, cassette recording, judge runs and live pass^3 within its caps, so recording, snapshot and judge runs proceed in the `eval-live` environment without asking; only exceeding a cap, a new paid tool or a different provider needs the owner. Standing owner rules that are not pending inputs: no production activation or deploy before MV (DR-13), no hotfix before M7, the weekly Dependabot PR is merged manually by the owner, vulnerability exceptions and ecosystem-standard changes need the owner, and legal or commercial facts are never invented.
