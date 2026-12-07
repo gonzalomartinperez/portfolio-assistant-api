@@ -8,6 +8,9 @@ drift. Every operation has a description and every public request and response s
 validates each example against its schema (`tests/contract/test_openapi_docs.py`). Schema version remains `1`; the SSE schema now documents existing payloads
 more precisely. Frontend consumers import a committed snapshot themselves.
 
+Generate the browsable [API reference](api-reference.md) from `contracts/openapi.json` with
+`uv run python -m scripts.render_api_reference`, which CI and `just check` run with `--check` to detect drift.
+
 ## Health endpoints
 
 `GET /healthz` (liveness, `{"status","version"}`) and `GET /readyz` (readiness,
