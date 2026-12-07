@@ -348,6 +348,37 @@ def test_attribution_allows_first_person_inside_a_direct_quote():
     )
 
 
+# The only tokens `_NUMBER` can yield that are not well-formed numbers: mixed separators
+# whose last separator type leaves a second decimal point after grouping is removed.
+MALFORMED_TOKENS = ["1.2,3.4", "1,2.3,4", "1,234.5.6"]
+
+
+@pytest.mark.parametrize("token", MALFORMED_TOKENS)
+def test_numbers_grounded_fails_without_raising_on_malformed_numeric_tokens(token):
+    answer = f"The value was {token} in the report."
+    for evidence in (f"Value {token}.", "Nothing numeric.", f"Value {token}, {token}."):
+        outcome = numbers_grounded(make_item(), make_result(answer=answer, evidence_text=evidence))
+        assert outcome.passed is False
+        assert "ungrounded=1" in outcome.detail
+
+
+def test_an_unparseable_answer_number_is_never_grounded():
+    outcome = numbers_grounded(
+        make_item(), make_result(answer="Values 1.2,3.4 apply.", evidence_text="Values 1.2,3.4.")
+    )
+
+    assert not outcome.passed
+    assert "ungrounded=1" in outcome.detail
+
+
+def test_unparseable_evidence_numbers_do_not_hide_parseable_ones():
+    outcome = numbers_grounded(
+        make_item(), make_result(answer="It was 12.5.", evidence_text="Table 1.2,3.4 and 12.5.")
+    )
+
+    assert outcome.passed
+
+
 def test_entity_suffix_is_stripped_at_the_first_hash_only():
     assert key_retrieved("src/a.ts#x#y", ("src/a.ts",))
     assert key_retrieved("src/a.ts", ("src/a.ts#x#y",))

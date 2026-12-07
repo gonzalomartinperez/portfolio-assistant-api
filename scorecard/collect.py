@@ -187,8 +187,9 @@ def collect(artifacts: Path, root: Path = Path(), sha: str | None = None) -> dic
                 receipts,
                 f"{lane}.xml",
             )
-    # The share ratchet predates CI-fed inputs; an integration count from CI is informational.
-    both = lanes["unit"] and lanes["integration"] and fed is None
+    # The unit lane is this run's own junit; the integration lane is the trusted CI input (or the
+    # local one), so the share is measured whenever both exist and the gate can actually run.
+    both = lanes["unit"] and lanes["integration"]
     share = None
     if both:
         all_tests = lanes["unit"]["total"] + lanes["integration"]["total"]

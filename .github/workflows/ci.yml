@@ -162,6 +162,8 @@ jobs:
         if-no-files-found: error
     - name: Verify public contract drift
       run: uv run python -m contracts.export && git diff --exit-code contracts
+    - name: Verify API reference drift
+      run: uv run python -m scripts.render_api_reference --check
   database:
     name: Database tests
     if: contains(fromJSON(needs.classify.outputs.jobs), 'database')
