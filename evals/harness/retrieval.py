@@ -8,7 +8,9 @@ relevance in ``qrels.candidates.jsonl``, flagged in the report) and writes one J
 ``--write-baseline`` stores the report as ``evals/baselines/retrieval.json``;
 ``--compare`` runs a paired ranx significance test of the current run against that
 baseline and exits non-zero on a significant (p < 0.05) Recall@5 drop on the golden-relevant
-families (answerable_core, graph_multihop, tool_use). Pure functions (breakdown, gap,
+families (answerable_core, graph_multihop, tool_use). ``--compare`` also gates the no-answer false positives (``abstention_gate``): per family, class and
+locale, the share of no-answer queries that still return sources may not exceed the baseline's
+(a ratchet over counts with denominators, no statistics). Pure functions (breakdown, gap,
 abstention sweep, comparison decision) are separate from the I/O and unit tested offline.
 ``--ablate`` adds one run per disabled rule and an RRF offset 60 run, with paired deltas
 against hybrid under ``rule_ablation``.
@@ -327,6 +329,16 @@ def abstention_sweep(
         kept = [s for s in records[qid]["sources"] if s["score"] >= threshold]
         return list(dict.fromkeys(s["key"] for s in kept))
 
+    def grouped(qids: Sequence[str], threshold: float, field: str) -> dict[str, dict[str, int]]:
+        """False positives with denominators: ``{group: {"with_evidence": k, "total": n}}``."""
+        groups: dict[str, dict[str, int]] = {}
+        for qid in qids:
+            value = by_id[qid].get(field) or "general"
+            cell = groups.setdefault(value, {"with_evidence": 0, "total": 0})
+            cell["total"] += 1
+            cell["with_evidence"] += bool(survivors(qid, threshold))
+        return dict(sorted(groups.items()))
+
     def recall(threshold: float) -> float:
         return mean([recall_at(survivors(qid, threshold), list(qrels[qid])) for qid in answerable])
 
@@ -346,6 +358,9 @@ def abstention_sweep(
                 if no_answer
                 else None,
                 "unsupported_employer_with_evidence": len(remaining_employer),
+                "by_family": grouped(no_answer, threshold, "family"),
+                "by_class": grouped(no_answer, threshold, "class"),
+                "by_locale": grouped(no_answer, threshold, "locale"),
             }
         )
     harmless = [r for r in rows if r["recall_drop"] <= 0]
@@ -366,6 +381,70 @@ def abstention_sweep(
 
 
 # ---------------------------------------------------------------------------- comparison
+
+
+def abstention_gate(
+    baseline: dict[str, Any],
+    current: dict[str, Any],
+    *,
+    strategies: Sequence[str] = GATE_STRATEGIES,
+    threshold: float = 0,
+) -> dict[str, Any]:
+    """Fail when a no-answer group returns evidence more often than in the baseline.
+
+    Compares, per strategy and for each family, class and locale of the no-answer queries,
+    the sources-returned counts at ``threshold`` (0 means no filter). It is strict on purpose:
+    a group fails when its count is above the baseline's, when its total differs (the query
+    set changed), when it is absent from the baseline, or when a baseline group is missing
+    from the current run, so a baseline refresh is always an explicit, reviewed step. To
+    refresh after an improvement or a deliberate query change, run the harness with
+    ``--write-baseline`` against the isolated fixture stack and commit the new
+    ``evals/baselines/retrieval.json``; ratchets only tighten, so never raise a count.
+    """
+    results: dict[str, Any] = {}
+    failed = False
+    for strategy in strategies:
+        base_row = _sweep_row(baseline.get(strategy), threshold)
+        cur_row = _sweep_row(current.get(strategy), threshold)
+        if base_row is None or "by_family" not in base_row or cur_row is None:
+            results[strategy] = {"status": "missing in baseline or current run"}
+            failed = True
+            continue
+        groups: dict[str, Any] = {}
+        for field in ("by_family", "by_class", "by_locale"):
+            base_cells = base_row[field]
+            cur_cells = cur_row.get(field, {})
+            for name in sorted(set(base_cells) | set(cur_cells)):
+                base_cell, cell = base_cells.get(name), cur_cells.get(name)
+                label = f"{field}:{name}"
+                if cell is None:
+                    status = "missing in current run"
+                elif base_cell is None:
+                    status = "absent from the baseline (refresh it explicitly)"
+                elif cell["total"] != base_cell["total"]:
+                    status = f"total changed {base_cell['total']} -> {cell['total']}"
+                elif cell["with_evidence"] > base_cell["with_evidence"]:
+                    status = "regressed"
+                else:
+                    status = "ok"
+                failed |= status != "ok"
+                groups[label] = {
+                    "baseline": _ratio(base_cell),
+                    "current": _ratio(cell),
+                    "status": status,
+                }
+        results[strategy] = groups
+    return {"threshold": threshold, "strategies": results, "failed": failed}
+
+
+def _ratio(cell: dict[str, int] | None) -> str | None:
+    """Return ``with_evidence/total``; an empty group reads ``0/0`` and never divides."""
+    return None if cell is None else f"{cell['with_evidence']}/{cell['total']}"
+
+
+def _sweep_row(section: dict[str, Any] | None, threshold: float) -> dict[str, Any] | None:
+    rows = (section or {}).get("sweep", [])
+    return next((row for row in rows if row["threshold"] == threshold), None)
 
 
 def decide_drop(
@@ -771,6 +850,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.compare:
         baseline = json.loads(args.compare.read_text(encoding="utf-8"))
         comparison = compare_reports(baseline, report["runs"], qrels, queries)
+        gate = abstention_gate(baseline.get("abstention", {}), report["abstention"])
+        comparison["abstention"] = gate
+        comparison["failed"] = comparison["failed"] or gate["failed"]
         report["comparison"] = comparison
         print(json.dumps(comparison, indent=2, sort_keys=True))
         exit_code = 1 if comparison["failed"] else 0
