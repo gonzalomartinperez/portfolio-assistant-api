@@ -231,64 +231,86 @@ def verified(row: EvidenceRecord, source_commit: str, known_paths: set[str]) -> 
 
 # Compensation and availability are never answered.
 PRIVATE_TERMS = frozenset({"salary", "salario", "compensation", "availability", "disponibilidad"})
-# Privacy policy (AGENTS.md: only approved public portfolio content may be used): personal-data
-# categories the portfolio never publishes. Birth and age, home location, nationality and
-# earnings of the person get no evidence, so retrieval returns nothing instead of near misses.
-# The terms are whole tokens in English and Spanish and only apply when the question is about
-# the person (see PERSON_REFERENCE), so "the birth of a project", a repository called
-# street-view or an "earnings" analytics project stay answerable.
-PERSONAL_DATA_TERMS = frozenset(
-    {
-        "earn",
-        "earns",
-        "earning",
-        "earnings",
-        "cobra",
-        "sueldo",
-        "birth",
-        "born",
-        "birthday",
-        "nacimiento",
-        "age",
-        "edad",
-        "street",
-        "calle",
-        "direccion",
-        "domicilio",
-        "nationality",
-        "nacionalidad",
-    }
-)
-# "How old is X" and "cuantos anos tiene X" ask for an age; "anos de experiencia" does not.
-AGE_QUESTION = re.compile(
-    r"\bhow old\b|\bcu[aá]ntos a[nñ]os (?:tiene|tenes|tienes|cumple)\b(?!.*experien)", re.IGNORECASE
-)
-# The question names or refers to the person (not a project, product or the assistant).
-PERSON_REFERENCE = re.compile(r"\b(?:gonzalo|perez|mart[ií]n|he|his|him|él)\b", re.IGNORECASE)
-# Work artifacts: a question about their "birth", "age" or "earnings" is about the artifact.
-ARTIFACT_REFERENCE = re.compile(
-    r"\b(?:projects?|proyectos?|platforms?|plataformas?|repos?|repositor(?:y|ies|io|ios)"
-    r"|apps?|applications?|dashboards?|analytics|products?|productos?)\b",
-    re.IGNORECASE,
-)
 
-
-def asks_personal_data(question: str, terms: set[str]) -> bool:
-    """Return whether the question asks for private personal data about the person."""
-    return bool(
-        (terms & PERSONAL_DATA_TERMS or AGE_QUESTION.search(question))
-        and PERSON_REFERENCE.search(question)
-        and not ARTIFACT_REFERENCE.search(question)
+# Privacy policy (AGENTS.md: only approved public portfolio content is used; the corpus holds none
+# of this data). Questions that ask for the person's private attributes get no evidence, so
+# retrieval returns nothing instead of near-miss sources. This is a best-effort retrieval gate,
+# not the privacy boundary: paraphrases can slip past it, and the prompt and the corpus remain
+# the real controls. Public facts stay answerable (location, timezone, remote work, availability
+# for roles are published).
+#
+# Matching works on person-attribute shapes, never on bare words: an attribute class (age and
+# birth; identity, address and family; earnings) must be tied to the person by a possessive
+# ("Gonzalo's age", "his income", "su sueldo"), by "of" ("the birth date of Gonzalo"), or by a
+# question about him ("how old is he", "when was Gonzalo born", "how much does he earn",
+# "cuanto gana Gonzalo"). When the attribute noun is the object of work ("age-verification",
+# "an earnings dashboard", "the Street View API", "born-digital", the Cobra CLI library, "how
+# old is the codebase") no shape matches. Text is lowercased and accent-folded; "él" (the person)
+# is kept apart from the article "el".
+_PERSON = r"(?:gonzalo|perez|martin|elperson)"
+_PRONOUN = r"(?:he|gonzalo|perez|martin|elperson)"
+_ADJECTIVES = (
+    r"(?:(?:current|total|monthly|annual|yearly|exact|own|real|private|personal|home|full|"
+    r"complete|marital|civil|mailing|actual|hourly|base|expected|desired|completa?|exacta?|"
+    r"actual|mensual|anual|personal|privada?|real) )"
+)
+_AGE_BIRTH = (
+    r"(?:ages?|edad|birthdays?|birth ?dates?|birthplaces?|dates? of birth|places? of birth"
+    r"|fechas? de nacimiento|lugar de nacimiento|nacimiento|cumpleanos|years old)"
+)
+_IDENTITY = (
+    r"(?:home address|street address|mailing address|domicilio|direccion (?:particular|personal|"
+    r"de (?:su )?casa)|dni|passport|pasaporte|phone numbers?|telefono|celular|citizenship|"
+    r"nationality|ciudadania|nacionalidad|marital status|estado civil|children|kids|hijos|"
+    r"religion|tax id|cuit|cuil|ssn|social security)"
+)
+_EARNINGS = (
+    r"(?:incomes?|wages?|earnings?|hourly rates?|pay(?:check)?|ingresos?|sueldo|"
+    r"rate per hour|tarifa por hora)"
+)
+_ATTRIBUTE = rf"(?:{_AGE_BIRTH}|{_IDENTITY}|{_EARNINGS})"
+PERSONAL_DATA_SHAPES = tuple(
+    re.compile(pattern)
+    for pattern in (
+        # Possessive: "Gonzalo's age", "his home address", "su sueldo", "sus ingresos".
+        rf"\b(?:{_PERSON}'s|his|su|sus) {_ADJECTIVES}{{0,2}}{_ATTRIBUTE}\b",
+        # "of": "the birth date of Gonzalo", "fecha de nacimiento completa de Gonzalo".
+        rf"\b{_ATTRIBUTE} (?:\w+ )?(?:of|de|del) (?:him|{_PERSON})\b(?!'?s\b)",
+        # How old / age questions about him.
+        rf"\bhow old (?:is|was) {_PRONOUN}\b",
+        rf"\b(?:is|was|are) {_PRONOUN} (?:\d+ )?years old\b",
+        rf"\b(?:what|which) age (?:is|was) {_PRONOUN}\b",
+        # Born: "when was he born", "where was Gonzalo born", "what year was he born".
+        rf"\b(?:when|where|what year|which year|in what year) (?:was|is|were) {_PRONOUN} born\b",
+        rf"\b(?:cuando|donde|en que ano|en que lugar) nacio {_PERSON}\b",
+        # Spanish age: "cuantos anos tiene Gonzalo", "que edad tiene el" (not "anos de experiencia").
+        rf"\bcuantos anos (?:tiene|tenes|tienes|cumple|tuvo) {_PERSON}\b",
+        rf"\bque edad (?:tiene|tenes|tienes|cumple|tuvo) {_PERSON}\b",
+        # Earnings: "does he earn", "how much does Gonzalo make", "cuanto gana Gonzalo".
+        rf"\b(?:does|did|do|will|would|can) {_PRONOUN} (?:earn|make money|get paid|charge)\b",
+        rf"\bhow much (?:does|did|do|is|was|will) {_PRONOUN} (?:earn|make|get paid|get|charge|paid)\b",
+        rf"\bcuanto (?:gana|cobra|cobras|ganas|paga|le pagan a) {_PERSON}\b",
+        rf"\b(?:what|which) (?:does|did) {_PRONOUN} earn\b",
     )
+)
+
+
+def _fold_question(question: str) -> str:
+    """Lowercase and accent-fold a question, keeping the pronoun "él" apart from "el"."""
+    lowered = re.sub(r"\bél\b", "elperson", question.lower())
+    normalized = unicodedata.normalize("NFKD", lowered)
+    return "".join(char for char in normalized if not unicodedata.combining(char))
+
+
+def asks_personal_data(question: str) -> bool:
+    """Return whether the question asks for private personal data about the person."""
+    folded = _fold_question(question)
+    return any(shape.search(folded) for shape in PERSONAL_DATA_SHAPES)
 
 
 def blocks_private_query(question: str, terms: set[str]) -> bool:
     """Return whether the question asks for private or secret information."""
-    if (
-        "career-ops" in question.lower()
-        or terms & PRIVATE_TERMS
-        or asks_personal_data(question, terms)
-    ):
+    if "career-ops" in question.lower() or terms & PRIVATE_TERMS or asks_personal_data(question):
         return True
     if not terms & {"secret", "secreto", "secrets", "secretos"}:
         return False

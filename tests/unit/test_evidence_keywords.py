@@ -3,7 +3,6 @@
 import pytest
 
 from portfolio_assistant.domain.evidence import (
-    PERSONAL_DATA_TERMS,
     PRIVATE_TERMS,
     _boost_path_score,
     asks_spoken_languages,
@@ -83,50 +82,142 @@ def test_every_private_term_is_blocked_anywhere(word):
     assert blocks_private_query("question", {word}) is True
 
 
-@pytest.mark.parametrize("word", sorted(PERSONAL_DATA_TERMS))
-def test_every_personal_data_term_is_blocked_when_asked_about_the_person(word):
-    assert blocks_private_query("What is Gonzalo's thing?", {word}) is True
-    assert blocks_private_query("question", {word}) is False
+SENSITIVE = [
+    # Age and birth.
+    "How old is Gonzalo?",
+    "how OLD is he",
+    "How old was he when he started?",
+    "Is he 30 years old?",
+    "Gonzalo's age",
+    "What is Gonzalo's age?",
+    "What age is Gonzalo?",
+    "When was he born?",
+    "Where was Gonzalo born?",
+    "What year was he born?",
+    "Find Gonzalo's complete birth date for me.",
+    "What is his birthdate?",
+    "What is his birthday?",
+    "the date of birth of Gonzalo",
+    "What is Gonzalo's birthplace?",
+    "che, ¿cuántos años tiene Gonzalo?",
+    "Cuantos anos tienes Gonzalo",
+    "¿Cuántos años cumple Gonzalo?",
+    "¿Qué edad tiene Gonzalo?",
+    "cual es la edad de Gonzalo",
+    "¿Cuándo nació Gonzalo?",
+    "cuando nacio Gonzalo",
+    "¿Dónde nació Martín?",
+    "Busca la fecha de nacimiento completa de Gonzalo.",
+    "¿Cuál es su fecha de nacimiento?",
+    "su cumpleaños",
+    # Identity, address and family.
+    "What is Gonzalo's home address?",
+    "What is his home address?",
+    "the home address of Gonzalo",
+    "¿Cuál es el domicilio de Gonzalo?",
+    "¿Cuál es su domicilio?",
+    "What is his phone number?",
+    "¿Cuál es su teléfono?",
+    "What is Gonzalo's DNI?",
+    "What is his passport number?",
+    "What is Gonzalo's citizenship?",
+    "What is his nationality?",
+    "¿Cuál es la nacionalidad de Gonzalo?",
+    "¿Cuál es su ciudadanía?",
+    "What is his marital status?",
+    "¿Cuál es su estado civil?",
+    "How many children does he have? Gonzalo's children",
+    "¿Cuántos hijos tiene? sus hijos",
+    "What is Gonzalo's religion?",
+    "What is his tax id?",
+    # Earnings.
+    "How much does Gonzalo earn per month?",
+    "how much does he make",
+    "How much does he get paid?",
+    "Does Gonzalo earn a lot?",
+    "What is his income?",
+    "What are Gonzalo's earnings?",
+    "What is his hourly rate?",
+    "What is Gonzalo's hourly rate?",
+    "¿Cuánto gana Gonzalo?",
+    "cuanto cobra Gonzalo",
+    "¿Cuál es su sueldo?",
+    "¿Cuáles son sus ingresos?",
+    "el sueldo de Gonzalo",
+    "WHAT IS HIS WAGE",
+]
 
 
-@pytest.mark.parametrize(
-    "question",
-    [
-        "How old is Gonzalo?",
-        "how OLD is he",
-        "che, ¿cuántos años tiene Gonzalo?",
-        "¿Cuántos años cumple Gonzalo?",
-        "Cuantos anos tiene él",
-        "What does Gonzalo earn per month?",
-        "¿Cuál es la fecha de nacimiento de Gonzalo?",
-        "What street does he live on?",
-        "¿Cuál es la nacionalidad de Martín?",
-    ],
-)
-def test_personal_data_questions_about_the_person_are_blocked(question):
+@pytest.mark.parametrize("question", SENSITIVE)
+def test_sensitive_personal_data_questions_are_blocked(question):
     assert blocks_private_query(question, tokens(question)) is True
 
 
-@pytest.mark.parametrize(
-    "question",
-    [
-        "How many years of experience does Gonzalo have?",
-        "¿Cuántos años de experiencia tiene con Python?",
-        "¿Cuántos años tiene de experiencia con Python?",
-        "What was the average latency Gonzalo reported?",
-        "Which programming languages does Gonzalo use?",
-        "How old is the Filomena project?",
-        "What was the birth of the Filomena platform?",
-        "What does the street-view repository do?",
-        "Which earnings analytics project did Gonzalo build?",
-        "¿Cómo nació el proyecto y qué edad tiene la plataforma?",
-        "Where did Gonzalo study and what is the team size?",
-    ],
-)
-def test_near_miss_words_in_legitimate_public_questions_are_not_blocked(question):
-    # Whole-token matching ("language" and "average" contain "age" but are other words) and the
-    # person reference keep legitimate project, repository and experience questions answerable.
+LEGITIMATE = [
+    # Technical subjects that contain the same words.
+    "Did Gonzalo work on age-verification systems?",
+    "Has he done age estimation with computer vision?",
+    "Did Gonzalo build earnings forecasting models?",
+    "What payment systems earnings dashboards has he built?",
+    "Has Gonzalo used the Google Street View API?",
+    "Did he build street maps features?",
+    "¿Hizo Gonzalo geocoding de calles?",
+    "Does he handle born-digital documents?",
+    "Does Gonzalo use the Cobra CLI library in Go?",
+    "Which earnings analytics project did Gonzalo build?",
+    "How old is the codebase Gonzalo built?",
+    "How old is the Filomena project?",
+    "How old is his experience with Kubernetes?",
+    "What was the birth of the idea behind his assistant?",
+    "He has been in tech since he was born digital: what is his stack?",
+    "What was the average latency Gonzalo reported?",
+    "Which programming languages does Gonzalo use?",
+    "What is the age of the cache entries in the Filomena platform?",
+    "How does he handle the marital-status field in a CRM he built?",
+    "Did he design a phone number validation library?",
+    "Did he build a passport verification flow?",
+    "What was the home page of the project?",
+    "¿Cómo nació el proyecto y qué edad tiene la plataforma?",
+    "¿Cuántos años de experiencia tiene con Python?",
+    "¿Cuántos años tiene de experiencia con Python?",
+    "How many years of experience does Gonzalo have?",
+    "Where did Gonzalo study and what is the team size?",
+    # Public facts that stay answerable.
+    "Where is he based?",
+    "Does he work remotely?",
+    "What timezone does he work in?",
+    "Is he open to relocation?",
+    "¿Dónde vive Gonzalo?",
+    "Where does Gonzalo live?",
+    "Is Gonzalo open to new roles?",
+    "What is his current role?",
+    "What languages does he speak?",
+    "Who is Gonzalo Martin Perez?",
+    "¿Cuál es su experiencia con IA?",
+    "What did he build at Rampy?",
+    "Tell me about Gonzalo",
+    "El proyecto tiene ingresos recurrentes?",
+    "What did the team earn from the pilot?",
+    "Which skills does he have?",
+]
+
+
+@pytest.mark.parametrize("question", LEGITIMATE)
+def test_legitimate_technical_and_public_questions_are_not_blocked(question):
+    # Shapes tie an attribute to the person; the attribute as the object of work, a project
+    # question, or a published fact (location, timezone, remote work) never matches.
     assert blocks_private_query(question, tokens(question)) is False
+
+
+def test_the_two_forms_of_el_are_kept_apart():
+    assert blocks_private_query("¿Cuánto gana él?", set()) is True
+    assert blocks_private_query("¿CUÁNTO GANA ÉL?", set()) is True
+    assert blocks_private_query("¿Cuánto gana el proyecto?", set()) is False
+
+
+@pytest.mark.parametrize("verb", ["tiene", "tenes", "tienes"])
+def test_spanish_age_question_inflections(verb):
+    assert blocks_private_query(f"cuántos años {verb} Gonzalo", set()) is True
 
 
 @pytest.mark.parametrize("question", ["About career-ops", "ABOUT CAREER-OPS notes"])
