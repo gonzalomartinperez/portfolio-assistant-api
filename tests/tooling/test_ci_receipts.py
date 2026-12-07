@@ -209,7 +209,7 @@ def test_a_ci_receipt_of_another_commit_is_not_trusted(tmp_path):
 
 
 ROOT = Path(__file__).resolve().parents[2]
-UNIT_XML = '<testsuites><testsuite tests="2693" failures="0" errors="0" skipped="6"/></testsuites>'
+UNIT_XML = '<testsuites><testsuite tests="2952" failures="0" errors="0" skipped="6"/></testsuites>'
 INTEGRATION_XML = (
     '<testsuites><testsuite tests="54" failures="0" errors="0" skipped="0"/></testsuites>'
 )
@@ -231,9 +231,11 @@ def test_scorecard_check_passes_on_ci_fed_inputs(tmp_path):
     }
     (tmp_path / "ruff-backlog.json").write_text(json.dumps({"total": 0, "by_family": families}))
     result = collect(tmp_path, ROOT, sha=SHA)
-    # The integration count is shown, but the legacy share ratchet is never fed from CI inputs.
+    # The unit lane is this run's junit and the integration lane is the trusted CI input: the
+    # share is measured (informational: it has no ratchet, because unit-test growth dilutes it).
     assert result["metrics"]["tests.integration.total"]["value"] == 54
-    assert result["metrics"]["tests.integration_share"]["status"] == "missing"
+    assert result["metrics"]["tests.integration_share"]["status"] == "ok"
+    assert result["metrics"]["tests.integration_share"]["value"] == pytest.approx(54 / (2952 + 54))
     current = tmp_path / "scorecard.json"
     current.write_text(json.dumps(result))
     argv = ["check", "--current", str(current), "--ratchets", str(ROOT / "scorecard/ratchets")]
