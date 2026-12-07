@@ -25,6 +25,7 @@ check:
     uv run python -m evals.harness.golden --deterministic
     bash scripts/check_alert_rules.sh
     uv run python -m contracts.export && git diff --exit-code contracts
+    uv run python -m scripts.render_api_reference --check
 
 # Offline unit, contract and architecture tests (the CI static job's test step).
 test:
