@@ -7,10 +7,13 @@ Ambiguous single-separator tokens (``1,299`` / ``1.299``) are read by the item l
 the answer (en: comma groups thousands, es: dot groups thousands) and both ways in the
 evidence, so a thousands reading never grounds against a plain ``1`` or ``12.5``.
 List numbering of one or two digits at a line start (``1.``, ``2)``) is ignored.
+A token that is not a well-formed number (``1.2,3.4``, ``1..2``) has no value: in the
+evidence it grounds nothing, in the answer it counts as ungrounded. The grader never raises
+on model output.
 """
 
 import re
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING
 
 from evals.harness.graders._text import MARKER, fold, sentences
@@ -53,21 +56,27 @@ def _unambiguous(token: str) -> str:
 
 
 def readings(token: str) -> frozenset[str]:
-    """Every value an evidence token may denote (both groupings when ambiguous)."""
-    if not _ambiguous(token):
-        return frozenset({_unambiguous(token)})
-    return frozenset({_canon(token.replace(",", ".")), _canon(re.sub(r"[.,]", "", token))})
+    """Every value an evidence token may denote (both groupings when ambiguous); none if malformed."""
+    try:
+        if not _ambiguous(token):
+            return frozenset({_unambiguous(token)})
+        return frozenset({_canon(token.replace(",", ".")), _canon(re.sub(r"[.,]", "", token))})
+    except InvalidOperation:
+        return frozenset()
 
 
-def reading(token: str, locale: str) -> str:
-    """The single value an answer token denotes under the item locale."""
-    if not _ambiguous(token):
-        return _unambiguous(token)
-    thousands = "," if locale == "en" else "."
-    sep = "." if token.count(".") else ","
-    if sep == thousands:
-        return _canon(token.replace(sep, ""))
-    return _canon(token.replace(",", "."))
+def reading(token: str, locale: str) -> str | None:
+    """The single value an answer token denotes under the item locale; None if malformed."""
+    try:
+        if not _ambiguous(token):
+            return _unambiguous(token)
+        thousands = "," if locale == "en" else "."
+        sep = "." if token.count(".") else ","
+        if sep == thousands:
+            return _canon(token.replace(sep, ""))
+        return _canon(token.replace(",", "."))
+    except InvalidOperation:
+        return None
 
 
 def _tokens(text: str) -> list[str]:
@@ -95,7 +104,7 @@ def numbers_grounded(
         has_qualifier = bool(_QUALIFIER.search(fold(sentence)))
         for token in _NUMBER.findall(sentence):
             value = reading(token, item.locale)
-            if value not in known:
+            if value is None or value not in known:
                 ungrounded += 1
             elif value in qualified and not has_qualifier:
                 unqualified += 1
