@@ -269,6 +269,17 @@ _EARNINGS = (
     r"rate per hour|tarifa por hora)"
 )
 _ATTRIBUTE = rf"(?:{_AGE_BIRTH}|{_IDENTITY}|{_EARNINGS})"
+# Exact-location details (not city or country, which are public) and the person's dwelling.
+_LOCATION_DETAIL = (
+    r"(?:streets?|calles?|address(?:es)?|direcci(?:on|ones)|zip(?: code)?|postal codes?|"
+    r"codigo postal|coordinates|coordenadas|apartment|departamento|floor|piso)"
+)
+_DWELLING = r"(?:home|house|casa|hogar|residence|residencia|apartment|departamento|domicilio)"
+_TECHNICAL_HOME = r"(?! ?(?:page|style|office|automation|lab|network|server|assistant|screen|dir))"
+_DETAIL_OF_DWELLING = (
+    rf"\b{_LOCATION_DETAIL}\b[^.?!]{{0,30}}\b(?:of|de|del) (?:the |la |el )?"
+    rf"(?:(?:{_PERSON}'s|his|su) {_DWELLING}\b|{_DWELLING} (?:of|de|del) (?:him|{_PERSON})\b)"
+)
 PERSONAL_DATA_SHAPES = tuple(
     re.compile(pattern)
     for pattern in (
@@ -276,6 +287,14 @@ PERSONAL_DATA_SHAPES = tuple(
         rf"\b(?:{_PERSON}'s|his|su|sus) {_ADJECTIVES}{{0,2}}{_ATTRIBUTE}\b",
         # "of": "the birth date of Gonzalo", "fecha de nacimiento completa de Gonzalo".
         rf"\b{_ATTRIBUTE} (?:\w+ )?(?:of|de|del) (?:him|{_PERSON})\b(?!'?s\b)",
+        # Exact dwelling: "street and number of Gonzalo's home", "calle de la casa de Gonzalo",
+        # "his home", "su casa" (but not "his home page", "his house style guide").
+        _DETAIL_OF_DWELLING,
+        rf"\b(?:{_PERSON}'s|his|su|sus) {_DWELLING}\b{_TECHNICAL_HOME}",
+        rf"\b{_DWELLING} (?:of|de|del) (?:him|{_PERSON})\b{_TECHNICAL_HOME}",
+        rf"\bwhere (?:does|did|do) {_PRONOUN} (?:live|reside) (?:exactly|precisely)\b",
+        rf"\b(?:what|which) (?:street|address) (?:does|did) {_PRONOUN} (?:live|reside)\b",
+        rf"\b(?:en que calle|en que direccion|en que domicilio) vive {_PERSON}\b",
         # How old / age questions about him.
         rf"\bhow old (?:is|was) {_PRONOUN}\b",
         rf"\b(?:is|was|are) {_PRONOUN} (?:\d+ )?years old\b",
