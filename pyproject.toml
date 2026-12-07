@@ -315,6 +315,7 @@ tests_dir = [
     "tests/unit/test_prompt_registry.py",
     "tests/unit/test_clock_wiring.py",
     "tests/unit/test_retrieval_rules.py",
+    "tests/unit/test_retrieval_mutation_pins.py",
     "tests/unit/test_assistant_voice.py",
     "tests/unit/test_runtime_compatibility.py",
     "tests/unit/test_evidence_keywords.py",
