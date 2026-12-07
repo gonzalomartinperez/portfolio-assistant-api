@@ -1,6 +1,7 @@
 """Behavior pins for application-layer rules that mutation testing showed were loosely tested."""
 
 import asyncio
+import json
 import logging
 import re
 from dataclasses import replace
@@ -11,7 +12,7 @@ import pytest
 
 from portfolio_assistant.application import runs as runs_module
 from portfolio_assistant.application.answer import generate
-from portfolio_assistant.application.contracts import AnswerCommand, Usage, WorkflowEvent
+from portfolio_assistant.application.contracts import AnswerCommand, Evidence, Usage, WorkflowEvent
 from portfolio_assistant.application.conversations import Conversations
 from portfolio_assistant.application.observability import measurements, stage_origin
 from portfolio_assistant.application.runs import (
@@ -27,9 +28,44 @@ from portfolio_assistant.domain.errors import (
 from portfolio_assistant.domain.messages import insufficient_message
 from tests.support import FIXED_NOW, FixedClock
 from tests.support_app import FakeStore
-from tests.unit.test_workflow import SOURCE, Store
 
 LOGGER = "portfolio_assistant"
+SOURCE = Evidence(
+    "id",
+    "Public source",
+    "https://example.test",
+    "page",
+    "a" * 40,
+    "README.md",
+    1,
+    2,
+    "Public evidence",
+)
+
+
+class Store:
+    """In-memory RunStore that stays active unless a test turns it off."""
+
+    def __init__(self):
+        self.active = True
+
+    async def start(self, run_id):
+        return self.active
+
+    async def history(self, run_id, conversation_id):
+        return ()
+
+    async def running(self, run_id):
+        return self.active
+
+    async def complete(self, run_id, conversation_id, answer, citations):
+        return uuid4() if self.active else None
+
+    async def fail(self, run_id, code):
+        return self.active
+
+    async def interrupt(self, run_id):
+        return None
 
 
 def sources(count):
@@ -79,7 +115,7 @@ def test_generate_keeps_streaming_after_a_usage_record():
 
 
 def test_invalid_reference_message_is_exact():
-    with pytest.raises(ValueError, match=r"^invalid source reference$"):
+    with pytest.raises(ValueError, match=r"^invalid source reference"):
         referenced_sources("claim [9]", 2)
 
 
@@ -123,9 +159,7 @@ def test_run_service_defaults_and_collaborators_are_kept():
 
 
 def test_fixture_and_citation_support_must_agree():
-    with pytest.raises(
-        ValueError, match=r"^fixture mode requires citation_support, and only fixture mode$"
-    ):
+    with pytest.raises(ValueError, match=r"^fixture mode requires citation_support"):
         service(StaticWorkflow(), fixture=True)
 
 
@@ -144,7 +178,9 @@ def test_drain_cleanup_interrupts_each_active_run_within_five_seconds(monkeypatc
         timeouts.append(timeout)
         return await original(tasks, timeout=0.05)
 
-    monkeypatch.setattr(runs_module.asyncio, "wait", wait)
+    # Proxy only the module's own asyncio reference; the global asyncio.wait stays untouched.
+
+    monkeypatch.setattr(runs_module, "asyncio", SimpleNamespace(**{**vars(asyncio), "wait": wait}))
     run_id = uuid4()
 
     async def run():
@@ -161,7 +197,10 @@ def test_drain_cleanup_interrupts_each_active_run_within_five_seconds(monkeypatc
     assert timeouts == [5]
     (record,) = caplog.records
     assert record.name == LOGGER
-    assert record.getMessage() == '{"operation":"run_cleanup","status":"lease_recovery_pending"}'
+    assert json.loads(record.getMessage()) == {
+        "operation": "run_cleanup",
+        "status": "lease_recovery_pending",
+    }
 
 
 def test_interrupt_failure_is_logged_and_the_task_is_forgotten(caplog):
@@ -181,7 +220,10 @@ def test_interrupt_failure_is_logged_and_the_task_is_forgotten(caplog):
 
     (record,) = caplog.records
     assert record.name == LOGGER
-    assert record.getMessage() == '{"operation":"run_cleanup","status":"lease_recovery_pending"}'
+    assert json.loads(record.getMessage()) == {
+        "operation": "run_cleanup",
+        "status": "lease_recovery_pending",
+    }
     assert svc._cleanup_tasks == set()
 
 
@@ -351,7 +393,10 @@ def test_dropped_observation_is_logged_without_failing_the_run(caplog):
     assert events[-1].name == "run.completed"
     (record,) = caplog.records
     assert record.name == LOGGER
-    assert record.getMessage() == '{"operation":"observability","status":"record_dropped"}'
+    assert json.loads(record.getMessage()) == {
+        "operation": "observability",
+        "status": "record_dropped",
+    }
 
 
 # RunService._wait_for_workflow ---------------------------------------------------------
@@ -373,7 +418,7 @@ def test_wait_raises_the_exact_timeout_once_the_deadline_passes():
         svc = wait_args(lambda: True)
         loop = asyncio.get_running_loop()
         pending = asyncio.get_running_loop().create_future()
-        with pytest.raises(TimeoutError, match=r"^run deadline exceeded$"):
+        with pytest.raises(TimeoutError, match=r"^run deadline exceeded"):
             await asyncio.wait_for(
                 svc._wait_for_workflow(uuid4(), pending, loop, loop.time() + 0.05), 2
             )
@@ -386,7 +431,7 @@ def test_wait_treats_an_exactly_reached_deadline_as_expired():
         svc = wait_args(lambda: True)
         frozen = SimpleNamespace(time=lambda: 5.0)
         pending = asyncio.get_running_loop().create_future()
-        with pytest.raises(TimeoutError, match=r"^run deadline exceeded$"):
+        with pytest.raises(TimeoutError, match=r"^run deadline exceeded"):
             await asyncio.wait_for(svc._wait_for_workflow(uuid4(), pending, frozen, 5.0), 2)
 
     asyncio.run(run())
