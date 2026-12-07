@@ -6,6 +6,8 @@
     "rss_growth": 0.2
   },
   "baseline": {
+    "ttfe_p95_ms": 41,
+    "gap_p95_ms": 33,
     "error_rate": 0.001,
     "rss_growth": 0.12
   }

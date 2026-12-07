@@ -1,4 +1,6 @@
 import json
+import math
+import statistics
 import subprocess
 import sys
 
@@ -72,7 +74,8 @@ def test_instant_run_started_with_a_delayed_delta_fails_the_first_delta_budget()
     ttfe_ms = (
         dict(timing_rows([("run.started", 0.001), ("message.delta", 2.0)], 0.0))["ttfe"] * 1000
     )
-    rows = {**ROWS, "ttfe": {"95%": str(ttfe_ms)}}
+    # A gap inside the seeded baseline isolates the first-delta failure.
+    rows = {**ROWS, "gap": {"95%": "20"}, "ttfe": {"95%": str(ttfe_ms)}}
     over = verdict(metrics(rows, 100, 100), config["budgets"], config["baseline"], 20, 1)
     assert set(over) == {"ttfe_p95_ms"}
 
@@ -84,15 +87,28 @@ def test_a_tenfold_ttfe_regression_fails_the_budget():
     assert "ttfe_p95_ms" in over
 
 
-def test_seeded_baseline_only_tightens_and_keeps_headroom_where_it_is_seeded():
+def test_seeded_baseline_only_tightens_and_keeps_headroom():
     config = load_budgets()
     reference = json.loads((HERE / "reference.json").read_text())
     for key, value in config["baseline"].items():
         assert value <= config["budgets"][key]  # never looser than the budget (ADR 024)
-    # ttfe and gap are not seeded: the reference holds first-event, not first-delta, data.
-    assert set(config["baseline"]) == {"error_rate", "rss_growth"}
+    assert set(config["baseline"]) == {"ttfe_p95_ms", "gap_p95_ms", "error_rate", "rss_growth"}
     for key in ("error_rate", "rss_growth"):
         assert config["baseline"][key] >= max(run[key] for run in reference["runs"]) * 1.5
+
+
+def test_first_delta_baseline_follows_the_recorded_rule():
+    """Baseline = ceil(1.5 x median p95), at least ceil(1.2 x worst p95), at most the budget."""
+    config = load_budgets()
+    first_delta = json.loads((HERE / "reference.json").read_text())["first_delta"]
+    assert len(first_delta["runs"]) >= 3
+    for key in ("ttfe_p95_ms", "gap_p95_ms"):
+        values = [run[key] for run in first_delta["runs"]]
+        median = statistics.median(values)
+        assert first_delta["median_p95_ms"][key] == median
+        expected = max(math.ceil(1.5 * median), math.ceil(1.2 * max(values)))
+        assert config["baseline"][key] == min(expected, config["budgets"][key])
+        assert max(values) <= config["baseline"][key]  # observed runs all pass
 
 
 def test_locustfile_imports_from_any_working_directory(tmp_path):

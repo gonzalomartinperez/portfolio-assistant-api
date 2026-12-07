@@ -14,6 +14,7 @@ from evals.harness.graders.citations import (
     citation_urls_allowlisted,
     citations_in_retrieved,
     citations_nonempty,
+    key_retrieved,
     retrieval_gold_in_topk,
 )
 from evals.harness.graders.numbers import numbers_grounded
@@ -376,3 +377,9 @@ def test_unparseable_evidence_numbers_do_not_hide_parseable_ones():
     )
 
     assert outcome.passed
+
+
+def test_entity_suffix_is_stripped_at_the_first_hash_only():
+    assert key_retrieved("src/a.ts#x#y", ("src/a.ts",))
+    assert key_retrieved("src/a.ts", ("src/a.ts#x#y",))
+    assert not key_retrieved("src/a.ts#x#y", ("other.ts#x",))
