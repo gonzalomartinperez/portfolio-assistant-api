@@ -423,6 +423,12 @@ Official references checked:
 [job dependencies](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-jobs)
 and [source/workflow environment identity](https://docs.github.com/en/actions/reference/workflows-and-actions/variables).
 
+## Alert rules in the static job
+
+The static job runs `promtool check rules` and `promtool test rules` on `deploy/prometheus/` with Prometheus
+v3.5.0's `promtool`, downloaded as a pinned release tarball and verified with a recorded SHA-256 (same policy as
+oasdiff and hadolint). See [SLOs](slos.md#alert-rules-as-code).
+
 ## Image checks in the container job
 
 hadolint v2.15.1, container-structure-test v1.22.1 and Dockle v0.4.15 are downloaded as
