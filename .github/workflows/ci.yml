@@ -142,6 +142,8 @@ jobs:
       run: uv run --frozen vulture
     - name: Grade the golden items with the deterministic graders
       run: uv run python -m evals.harness.golden --deterministic
+    - name: Check and test Prometheus alert rules with the pinned promtool
+      run: bash scripts/check_alert_rules.sh
     - name: Enforce architecture and run offline and contract tests
       run: |
         mkdir -p artifacts
