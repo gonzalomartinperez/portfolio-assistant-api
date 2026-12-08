@@ -314,3 +314,149 @@ def test_malformed_registry_descriptor_has_bounded_cli_diagnostics(monkeypatch, 
         module.main()
     assert str(result.value) == "Missing, incomplete or mismatched vendor security receipt"
     assert "synthetic-private" not in capsys.readouterr().out
+
+
+def build(value=None, *, identifier=ID, reference=REFERENCE, scanner=SCANNER, expected=EXPECTED):
+    return receipt(json.dumps(value or report()), identifier, reference, scanner, expected)
+
+
+def test_the_full_receipt_for_the_reviewed_report_is_stable():
+    # Pinned from the code before `receipt` was split into helpers.
+    result = build()
+    assert result == {
+        "reference": REFERENCE,
+        "source_descriptor": EXPECTED,
+        "image_id": ID,
+        "created_at": "2026-10-17T00:00:00Z",
+        "scanner": {
+            "Version": "0.75.0",
+            "VulnerabilityDB": {"Version": 2, "UpdatedAt": "2026-10-17T01:00:00Z"},
+            "JavaDB": {"Version": 1, "UpdatedAt": "2026-10-17T01:00:00Z"},
+        },
+        "jackson_packages": [
+            {"Name": "com.fasterxml.jackson.core:jackson-core", "Version": "2.22.3"}
+        ],
+        "counts": {
+            "critical": 1,
+            "fixable_critical": 0,
+            "fixable_high": 0,
+            "unresolved_high": 0,
+            "total": 1,
+        },
+        "relevant_findings": [
+            {
+                "VulnerabilityID": "CVE-synthetic-header",
+                "PkgName": "linux-libc-dev",
+                "InstalledVersion": None,
+                "FixedVersion": "",
+                "Severity": "CRITICAL",
+            }
+        ],
+        "relevant_selection": "Critical or fixable high findings in linux-libc-dev/Jackson; complete severity totals include every package and finding.",
+        "production_accepted": False,
+        "scope": "Full OS and Java inventory; header findings do not identify the running host kernel.",
+    }
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"extra": "x"}, "invalid vendor descriptor"),
+        ({"platform": "linux/arm64"}, "invalid vendor descriptor"),
+        ({"manifest_digest": "sha256:short"}, "invalid vendor digest"),
+        ({"config_digest": "not-a-digest"}, "invalid vendor digest"),
+        ({"manifest_digest": 7}, "invalid vendor digest"),
+    ],
+)
+def test_the_vendor_descriptor_must_be_exact(change, message):
+    expected = {**EXPECTED, **change}
+    if "extra" in change:
+        expected = {**EXPECTED, "extra": "x"}
+    with pytest.raises(ValueError, match=message):
+        build(expected=expected)
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        "neo4j:4.4.0-community-trixie@sha256:" + "b" * 64,
+        "neo4j:5.26.32-community-trixie@sha256:" + "c" * 64,
+        "other:5.26.32-community-trixie@sha256:" + "b" * 64,
+    ],
+)
+def test_only_the_descriptor_reference_is_accepted(reference):
+    with pytest.raises(ValueError, match="unexpected vendor reference"):
+        build(reference=reference)
+
+
+def test_the_report_must_name_the_reference_and_a_matching_repo_digest():
+    value = report()
+    value["ArtifactName"] = "neo4j:5.26.32-community-trixie@sha256:" + "c" * 64
+    with pytest.raises(ValueError, match="provenance mismatch"):
+        build(value)
+    for digests in (None, "text", [], ["neo4j@sha256:" + "e" * 64], [7]):
+        value = report()
+        value["Metadata"]["RepoDigests"] = digests
+        with pytest.raises(ValueError, match="manifest chain mismatch"):
+            build(value)
+    value = report()
+    value["Metadata"]["RepoDigests"] = ["docker.io/library/neo4j@" + EXPECTED["manifest_digest"]]
+    assert build(value)["image_id"] == ID
+
+
+@pytest.mark.parametrize(
+    "scanner",
+    [
+        {},
+        {**SCANNER, "Version": "0.74.0"},
+        {**SCANNER, "JavaDB": None},
+        {**SCANNER, "VulnerabilityDB": {}},
+    ],
+)
+def test_scanner_provenance_is_required(scanner):
+    with pytest.raises(ValueError, match="missing scanner provenance"):
+        build(scanner=scanner)
+
+
+def test_package_and_finding_inventories_are_bounded():
+    value = report()
+    value["Results"][1]["Packages"] = [
+        {"Name": f"jackson-{index}", "Version": "1"} for index in range(101)
+    ]
+    with pytest.raises(ValueError, match="bounded Jackson package inventory required"):
+        build(value)
+    value = report()
+    value["Results"][0]["Vulnerabilities"] = [
+        {"VulnerabilityID": f"CVE-{index}", "PkgName": "linux-libc-dev", "Severity": "CRITICAL"}
+        for index in range(101)
+    ]
+    with pytest.raises(ValueError, match="unbounded relevant findings"):
+        build(value)
+
+
+def test_only_actionable_findings_of_relevant_packages_are_listed():
+    value = report()
+    value["Results"][0]["Vulnerabilities"] = [
+        {
+            "VulnerabilityID": "A",
+            "PkgName": "linux-libc-dev",
+            "Severity": "HIGH",
+            "FixedVersion": " ",
+        },
+        {
+            "VulnerabilityID": "B",
+            "PkgName": "linux-libc-dev",
+            "Severity": "HIGH",
+            "FixedVersion": "1.2",
+        },
+        {"VulnerabilityID": "C", "PkgName": "openssl", "Severity": "CRITICAL", "FixedVersion": "9"},
+        {"VulnerabilityID": "D", "PkgName": "Jackson-Databind", "Severity": "CRITICAL"},
+        {
+            "VulnerabilityID": "E",
+            "PkgName": "linux-libc-dev",
+            "Severity": "MEDIUM",
+            "FixedVersion": "3",
+        },
+    ]
+    ids = [item["VulnerabilityID"] for item in build(value)["relevant_findings"]]
+    assert ids == ["B", "D"]
