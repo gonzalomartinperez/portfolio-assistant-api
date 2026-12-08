@@ -29,6 +29,138 @@ app = create_app(provider_override=SlowFixture())
 """
 
 
+def run_command(
+    image: str,
+    port: int,
+    name: str,
+    directory: str,
+    database_url: str,
+    graph_uri: str,
+    *,
+    slow: bool,
+) -> list[str]:
+    """Build the `docker run` arguments for the hardened smoke container."""
+    command = [
+        "run",
+        "-d",
+        "--name",
+        name,
+        "--network",
+        "host",
+        "--read-only",
+        "--tmpfs",
+        "/tmp",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "-e",
+        f"DATABASE_URL={database_url}",
+        "-e",
+        f"NEO4J_URI={graph_uri}",
+        "-e",
+        "AI_PROVIDER=fixture",
+        "-e",
+        "ALLOW_PAID_AI=false",
+    ]
+    if slow:
+        command += [
+            "-v",
+            f"{directory}:/smoke:ro",
+            "-e",
+            "PYTHONPATH=/smoke:/app",
+        ]
+    command += [
+        image,
+        "uvicorn",
+        "smoke_app:app" if slow else "app.main:app",  # deprecated, still launched by vps-ops
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(port),
+        "--no-access-log",
+        "--timeout-graceful-shutdown",
+        "1" if slow else "15",
+    ]
+    return command
+
+
+def wait_until_ready(client: httpx.Client) -> None:
+    """Poll /health/ready for up to 40 seconds."""
+    deadline = time.monotonic() + 40
+    while True:
+        try:
+            ready = client.get("/health/ready")
+            if ready.status_code == 200:
+                return
+        except httpx.TransportError:
+            pass
+        if time.monotonic() >= deadline:
+            raise RuntimeError("container readiness timed out")
+        time.sleep(0.2)
+
+
+def check_runtime_image(name: str) -> str:
+    """Check the non-root user, licence files, absent tools and pinned lzma in the container."""
+    uid = docker("exec", name, "id", "-u")
+    assert uid == "65532"
+    docker(
+        "exec",
+        name,
+        "python",
+        "-c",
+        "from pathlib import Path; "
+        'assert Path("/app/LICENSE").read_text().startswith("MIT License\\n"); '
+        'assert "## Scope" in Path("/app/THIRD_PARTY_NOTICES.md").read_text()',
+    )
+    docker(
+        "exec",
+        name,
+        "python",
+        "-c",
+        'import shutil; assert not shutil.which("git"); '
+        'assert not shutil.which("uv"); assert not shutil.which("uvx")',
+    )
+    docker(
+        "exec",
+        name,
+        "/usr/local/bin/python",
+        "-c",
+        "import importlib.util; "
+        'assert importlib.util.find_spec("pip") is None; '
+        'assert importlib.util.find_spec("ensurepip") is None',
+    )
+    docker(
+        "exec",
+        name,
+        "python",
+        "-c",
+        "import lzma, subprocess; "
+        "version = subprocess.check_output("
+        '["dpkg-query", "-W", "-f=${Version}", "liblzma5"], text=True).strip(); '
+        'assert version == "5.8.1-1+deb13u2", version; '
+        'payload = b"runtime lzma security smoke"; '
+        "assert lzma.decompress(lzma.compress(payload)) == payload",
+    )
+    return uid
+
+
+def check_interrupted_run(database_url: str, run_id: str, cid: str) -> None:
+    """Require the SIGTERMed run to be recorded as interrupted, then clean up its session."""
+    with psycopg.connect(database_url) as conn:
+        row = conn.execute("SELECT state FROM runs WHERE id=%s", (run_id,)).fetchone()
+        assert row is not None
+        state = row[0]
+        assert state == "interrupted", state
+        # The test owns this synthetic session and its cleanup record.
+        conn.execute(
+            "INSERT INTO checkpoint_cleanup(thread_id) VALUES (%s) ON CONFLICT DO NOTHING",
+            (run_id,),
+        )
+        conn.execute(
+            "DELETE FROM sessions WHERE id=(SELECT session_id FROM conversations WHERE id=%s)",
+            (cid,),
+        )
+
+
 def docker(*args: str) -> str:
     """Run a docker command and return its stripped output."""
     return subprocess.check_output(["docker", *args], text=True).strip()
@@ -83,103 +215,15 @@ def main() -> None:
         with tempfile.TemporaryDirectory(prefix="assistant-smoke-") as directory:
             Path(directory).chmod(0o755)
             Path(directory, "smoke_app.py").write_text(SLOW_APP)
-            command = [
-                "run",
-                "-d",
-                "--name",
-                name,
-                "--network",
-                "host",
-                "--read-only",
-                "--tmpfs",
-                "/tmp",
-                "--cap-drop=ALL",
-                "--security-opt=no-new-privileges",
-                "-e",
-                f"DATABASE_URL={database_url}",
-                "-e",
-                f"NEO4J_URI={graph_uri}",
-                "-e",
-                "AI_PROVIDER=fixture",
-                "-e",
-                "ALLOW_PAID_AI=false",
-            ]
-            if slow:
-                command += [
-                    "-v",
-                    f"{directory}:/smoke:ro",
-                    "-e",
-                    "PYTHONPATH=/smoke:/app",
-                ]
-            command += [
-                args.image,
-                "uvicorn",
-                "smoke_app:app"
-                if slow
-                else "app.main:app",  # deprecated, still launched by vps-ops
-                "--host",
-                "127.0.0.1",
-                "--port",
-                str(args.port),
-                "--no-access-log",
-                "--timeout-graceful-shutdown",
-                "1" if slow else "15",
-            ]
+            command = run_command(
+                args.image, args.port, name, directory, database_url, graph_uri, slow=slow
+            )
             docker(*command)
             try:
                 with httpx.Client(base_url=f"http://localhost:{args.port}", timeout=20) as client:
-                    deadline = time.monotonic() + 40
-                    while True:
-                        try:
-                            ready = client.get("/health/ready")
-                            if ready.status_code == 200:
-                                break
-                        except httpx.TransportError:
-                            pass
-                        if time.monotonic() >= deadline:
-                            raise RuntimeError("container readiness timed out")
-                        time.sleep(0.2)
+                    wait_until_ready(client)
                     assert client.get("/health/live").status_code == 200
-                    uid = docker("exec", name, "id", "-u")
-                    assert uid == "65532"
-                    docker(
-                        "exec",
-                        name,
-                        "python",
-                        "-c",
-                        "from pathlib import Path; "
-                        'assert Path("/app/LICENSE").read_text().startswith("MIT License\\n"); '
-                        'assert "## Scope" in Path("/app/THIRD_PARTY_NOTICES.md").read_text()',
-                    )
-                    docker(
-                        "exec",
-                        name,
-                        "python",
-                        "-c",
-                        'import shutil; assert not shutil.which("git"); '
-                        'assert not shutil.which("uv"); assert not shutil.which("uvx")',
-                    )
-                    docker(
-                        "exec",
-                        name,
-                        "/usr/local/bin/python",
-                        "-c",
-                        "import importlib.util; "
-                        'assert importlib.util.find_spec("pip") is None; '
-                        'assert importlib.util.find_spec("ensurepip") is None',
-                    )
-                    docker(
-                        "exec",
-                        name,
-                        "python",
-                        "-c",
-                        "import lzma, subprocess; "
-                        "version = subprocess.check_output("
-                        '["dpkg-query", "-W", "-f=${Version}", "liblzma5"], text=True).strip(); '
-                        'assert version == "5.8.1-1+deb13u2", version; '
-                        'payload = b"runtime lzma security smoke"; '
-                        "assert lzma.decompress(lzma.compress(payload)) == payload",
-                    )
+                    uid = check_runtime_image(name)
                     response = client.post(
                         "/api/v1/session",
                         headers={
@@ -224,22 +268,7 @@ def main() -> None:
                         docker("stop", "--time", "20", name)
                     assert docker("inspect", "--format", "{{.State.ExitCode}}", name) == "0"
                     if slow:
-                        with psycopg.connect(database_url) as conn:
-                            row = conn.execute(
-                                "SELECT state FROM runs WHERE id=%s", (run_ids[0],)
-                            ).fetchone()
-                            assert row is not None
-                            state = row[0]
-                            assert state == "interrupted", state
-                            # The test owns this synthetic session and its cleanup record.
-                            conn.execute(
-                                "INSERT INTO checkpoint_cleanup(thread_id) VALUES (%s) ON CONFLICT DO NOTHING",
-                                (run_ids[0],),
-                            )
-                            conn.execute(
-                                "DELETE FROM sessions WHERE id=(SELECT session_id FROM conversations WHERE id=%s)",
-                                (cid,),
-                            )
+                        check_interrupted_run(database_url, run_ids[0], cid)
                     reports.append(
                         {
                             "mode": "active-stream SIGTERM" if slow else "normal SSE",

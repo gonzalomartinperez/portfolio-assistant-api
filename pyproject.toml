@@ -196,16 +196,9 @@ max-complexity = 10
 # Complexity ratchet (C901, limit 10): the offenders below keep their existing complexity and
 # the list only shrinks (tests/tooling/test_complexity_ratchet.py). Refactor a function under
 # the limit, then delete its file from this list. Never add a file here.
-"evals/harness/distill_full.py" = ["C901"]
-"scripts/check_architecture.py" = ["C901"]
 "scripts/ci_profile.py" = ["C901"]
-"scripts/container_smoke.py" = ["C901"]
-"scripts/database_security_receipt.py" = ["C901"]
-"scripts/evaluation_isolation.py" = ["C901"]
 "scripts/proxy_smoke.py" = ["C901"]
-"scripts/release_candidate.py" = ["C901"]
 "scripts/validate_skills.py" = ["C901"]
-"scripts/verify_project_databases.py" = ["C901"]
 
 [tool.ruff.lint.flake8-type-checking]
 runtime-evaluated-base-classes = ["pydantic.BaseModel", "typing.TypedDict"]
@@ -245,11 +238,6 @@ ignore_missing_imports = true
 module = [
     "scripts.benchmark_database_queries",
     "scripts.ci_profile",
-    "scripts.evaluate_assistant",
-    "scripts.readme_results",
-    "scripts.refresh_corpus",
-    "scripts.release_candidate",
-    "scripts.skill_activation_eval",
 ]
 ignore_errors = true
 

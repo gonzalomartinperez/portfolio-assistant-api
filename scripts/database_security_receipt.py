@@ -7,7 +7,7 @@ import re
 import urllib.request
 from datetime import datetime
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 from scripts.image_security import evaluate
 
@@ -104,21 +104,14 @@ def verify_registry(expected: dict[str, str]) -> None:
     )
 
 
-def receipt(
-    raw: str,
-    image_id: str,
-    reference: str,
-    scanner: dict[str, object],
-    expected: dict[str, str] | None = None,
-) -> VendorReceipt:
-    """Build a vendor image receipt from a scanner report."""
-    summary = evaluate(raw, image_id)
-    report = json.loads(raw)
-    expected = (
-        expected
-        if expected is not None
-        else json.loads((Path(__file__).parents[1] / "deploy/neo4j-image.json").read_text())
-    )
+# A Trivy report is an open-schema JSON document.
+Report = dict[str, Any]
+
+
+def _check_descriptor(
+    expected: dict[str, str], reference: str, image_id: str, report: Report
+) -> None:
+    """Bind the reviewed descriptor, the reference, the image ID and the report together."""
     if (
         set(expected) != {"reference", "platform", "manifest_digest", "config_digest"}
         or expected["platform"] != "linux/amd64"
@@ -149,12 +142,19 @@ def receipt(
     ):
         raise ValueError("vendor manifest chain mismatch")
 
+
+def _check_scanner(scanner: dict[str, object]) -> None:
+    """Require the pinned scanner version and both vulnerability databases."""
     if (
         scanner.get("Version") != "0.75.0"
         or not scanner.get("JavaDB")
         or not scanner.get("VulnerabilityDB")
     ):
         raise ValueError("missing scanner provenance")
+
+
+def _jackson_packages(report: Report) -> list[Report]:
+    """Return the bounded Jackson inventory of the Java results, which must exist."""
     java = [
         result
         for result in report["Results"]
@@ -170,6 +170,11 @@ def receipt(
     ]
     if not packages or len(packages) > 100:
         raise ValueError("bounded Jackson package inventory required")
+    return packages
+
+
+def _relevant_findings(report: Report) -> list[Report]:
+    """Return the critical or fixable high findings in linux-libc-dev and Jackson."""
     relevant = []
     for result in report["Results"]:
         for item in result.get("Vulnerabilities", []):
@@ -195,6 +200,28 @@ def receipt(
                 )
     if len(relevant) > 100:
         raise ValueError("unbounded relevant findings")
+    return relevant
+
+
+def receipt(
+    raw: str,
+    image_id: str,
+    reference: str,
+    scanner: dict[str, object],
+    expected: dict[str, str] | None = None,
+) -> VendorReceipt:
+    """Build a vendor image receipt from a scanner report."""
+    summary = evaluate(raw, image_id)
+    report = json.loads(raw)
+    expected = (
+        expected
+        if expected is not None
+        else json.loads((Path(__file__).parents[1] / "deploy/neo4j-image.json").read_text())
+    )
+    _check_descriptor(expected, reference, image_id, report)
+    _check_scanner(scanner)
+    packages = _jackson_packages(report)
+    relevant = _relevant_findings(report)
     return {
         "reference": reference,
         "source_descriptor": expected,

@@ -8,6 +8,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from typing import TypedDict
 
 from portfolio_assistant.adapters.portfolio.indexing import ALLOWED_REMOTES, ROOT_PATTERNS, git
 from portfolio_assistant.domain.portfolio_paths import canonical_key
@@ -17,14 +18,33 @@ MANIFEST = "manifest.json"
 REPOSITORY = "gonzalomartinperez/portfolio"
 
 
-def snapshot_id(files: list[dict]) -> str:
+class Entry(TypedDict):
+    """One file of the snapshot manifest."""
+
+    path: str
+    key: str
+    sha256: str
+    bytes: int
+
+
+class Manifest(TypedDict):
+    """The snapshot manifest stored next to the files."""
+
+    repository: str
+    commit: str
+    date: str
+    corpus_snapshot_id: str
+    files: list[Entry]
+
+
+def snapshot_id(files: list[Entry]) -> str:
     """Return a stable snapshot identifier derived from the file hashes."""
     pairs = sorted((item["path"], item["sha256"]) for item in files)
     digest = hashlib.sha256(json.dumps(pairs, separators=(",", ":")).encode())
     return "corpus-" + digest.hexdigest()[:12]
 
 
-def entry(path: str, data: bytes) -> dict:
+def entry(path: str, data: bytes) -> Entry:
     """Return the manifest entry for a file."""
     return {
         "path": path,
@@ -34,9 +54,10 @@ def entry(path: str, data: bytes) -> dict:
     }
 
 
-def read_manifest(root: Path) -> dict:
+def read_manifest(root: Path) -> Manifest:
     """Return the corpus manifest stored under the root."""
-    return json.loads((root / MANIFEST).read_text())
+    manifest: Manifest = json.loads((root / MANIFEST).read_text())
+    return manifest
 
 
 def verify(root: Path) -> list[str]:
@@ -68,12 +89,12 @@ def refresh(source: Path, ref: str, root: Path) -> None:
     remote = git(source, "remote", "get-url", "origin").decode().strip()
     if remote not in ALLOWED_REMOTES:
         raise SystemExit("only the public portfolio repository is allowed")
-    commit = git(source, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
-    commit = commit.decode().strip()
+    resolved = git(source, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
+    commit = resolved.decode().strip()
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise SystemExit("invalid commit")
     date = git(source, "show", "-s", "--format=%cI", commit).decode().strip()
-    files = []
+    files: list[Entry] = []
     for line in git(source, "ls-tree", "-r", "-z", commit).decode().split("\0"):
         if not line:
             continue
@@ -97,7 +118,7 @@ def refresh(source: Path, ref: str, root: Path) -> None:
         target = staging / item["path"]
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(git(source, "show", f"{commit}:{item['path']}"))
-    manifest = {
+    manifest: Manifest = {
         "repository": REPOSITORY,
         "commit": commit,
         "date": date,
