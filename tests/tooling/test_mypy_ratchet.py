@@ -15,11 +15,6 @@ CONFIG = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["mypy"]
 FROZEN_OFFENDERS = frozenset(
     {
         "scripts.ci_profile",
-        "scripts.evaluate_assistant",
-        "scripts.readme_results",
-        "scripts.refresh_corpus",
-        "scripts.release_candidate",
-        "scripts.skill_activation_eval",
     }
 )
 

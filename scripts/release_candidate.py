@@ -13,6 +13,7 @@ import json
 import re
 import tarfile
 from pathlib import Path
+from typing import IO, Any
 
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 INDEX_TYPES = {
@@ -24,13 +25,30 @@ PROVENANCE_PREDICATES = ("https://slsa.dev/provenance/v0.2", "https://slsa.dev/p
 ATTESTATION_KIND = "vnd.docker.reference.type"
 ATTESTED_DIGEST = "vnd.docker.reference.digest"
 JSON_LIMIT = 4 * 1024 * 1024
+# OCI manifests, configs and in-toto statements are open-schema JSON documents.
+Document = dict[str, Any]
 
 
 class CandidateError(ValueError):
     """The archive is not a verifiable release candidate."""
 
 
-def _read_archive(path: Path) -> tuple[dict, dict[str, bytes], set[str]]:
+def _hash_blob(handle: IO[bytes], name: str, expected: str, size: int) -> bytes | None:
+    """Stream one blob through SHA-256; return its bytes when it is a small JSON document."""
+    digest = hashlib.sha256()
+    chunks: list[bytes] | None = [] if size <= JSON_LIMIT else None
+    while chunk := handle.read(1024 * 1024):
+        digest.update(chunk)
+        if chunks is not None:
+            chunks.append(chunk)
+    if digest.hexdigest() != expected:
+        raise CandidateError(f"blob {name} does not match its digest")
+    if chunks and chunks[0][:1] == b"{":
+        return b"".join(chunks)
+    return None
+
+
+def _read_archive(path: Path) -> tuple[Document, dict[str, bytes], set[str]]:
     """Hash every blob while streaming; keep only the top index and small JSON blobs."""
     index = None
     documents: dict[str, bytes] = {}
@@ -49,29 +67,25 @@ def _read_archive(path: Path) -> tuple[dict, dict[str, bytes], set[str]]:
             match = re.fullmatch(r"blobs/sha256/([0-9a-f]{64})", name)
             if not match:
                 continue
-            digest = hashlib.sha256()
-            chunks: list[bytes] | None = [] if member.size <= JSON_LIMIT else None
-            while chunk := handle.read(1024 * 1024):
-                digest.update(chunk)
-                if chunks is not None:
-                    chunks.append(chunk)
-            if digest.hexdigest() != match.group(1):
-                raise CandidateError(f"blob {name} does not match its digest")
+            document = _hash_blob(handle, name, match.group(1), member.size)
             blobs.add("sha256:" + match.group(1))
-            if chunks and chunks[0][:1] == b"{":
-                documents["sha256:" + match.group(1)] = b"".join(chunks)
+            if document is not None:
+                documents["sha256:" + match.group(1)] = document
     if index is None:
         raise CandidateError("archive has no index.json")
     return index, documents, blobs
 
 
-def _document(digest: str, documents: dict[str, bytes]) -> dict:
+def _document(digest: str, documents: dict[str, bytes]) -> Document:
     if digest not in documents:
         raise CandidateError(f"referenced document {digest} is missing")
-    return json.loads(documents[digest])
+    document: Document = json.loads(documents[digest])
+    return document
 
 
-def _statement(manifest: dict, predicate_types: tuple[str, ...], documents: dict) -> dict:
+def _statement(
+    manifest: Document, predicate_types: tuple[str, ...], documents: dict[str, bytes]
+) -> Document:
     for layer in manifest.get("layers", []):
         annotation = layer.get("annotations", {}).get("in-toto.io/predicate-type")
         if annotation in predicate_types:
@@ -82,7 +96,7 @@ def _statement(manifest: dict, predicate_types: tuple[str, ...], documents: dict
     raise CandidateError(f"attestation missing: {' or '.join(predicate_types)}")
 
 
-def _reachable(manifest: dict, blobs: set[str]) -> None:
+def _reachable(manifest: Document, blobs: set[str]) -> None:
     """Every config and layer a manifest names must be a hash-verified blob of the archive."""
     for descriptor in [manifest["config"], *manifest.get("layers", [])]:
         if descriptor["digest"] not in blobs:
@@ -95,7 +109,7 @@ def verify(
     revision: str,
     tested_layers: list[str] | None = None,
     platform: str = "linux/amd64",
-) -> dict:
+) -> Document:
     """Return the verified identity of the archive or raise CandidateError."""
     try:
         return _verify(path, expected_digest, revision, tested_layers, platform)
@@ -105,13 +119,42 @@ def verify(
         raise CandidateError(f"malformed release candidate: {error!r}") from error
 
 
+def _split_manifests(image_index: Document, platform: str) -> tuple[list[Document], list[Document]]:
+    """Separate the platform's image entries from the attestation-manifest entries."""
+    os_name, arch = platform.split("/")
+    images: list[Document] = []
+    attestations: list[Document] = []
+    for entry in image_index.get("manifests", []):
+        if entry.get("annotations", {}).get(ATTESTATION_KIND) == "attestation-manifest":
+            attestations.append(entry)
+        elif (
+            entry.get("platform", {}).get("os"),
+            entry.get("platform", {}).get("architecture"),
+        ) == (os_name, arch):
+            images.append(entry)
+    return images, attestations
+
+
+def _check_statements(
+    attestation: Document, image_digest: str, documents: dict[str, bytes]
+) -> tuple[Document, Document]:
+    """Return the SBOM and provenance statements, each of which must name the image manifest."""
+    sbom = _statement(attestation, (SBOM_PREDICATE,), documents)
+    provenance = _statement(attestation, PROVENANCE_PREDICATES, documents)
+    for statement in (sbom, provenance):
+        subjects = {"sha256:" + s.get("digest", {}).get("sha256", "") for s in statement["subject"]}
+        if image_digest not in subjects:
+            raise CandidateError(f"{statement['predicateType']} does not name the image manifest")
+    return sbom, provenance
+
+
 def _verify(
     path: Path,
     expected_digest: str,
     revision: str,
     tested_layers: list[str] | None,
     platform: str,
-) -> dict:
+) -> Document:
     if not DIGEST.fullmatch(expected_digest):
         raise CandidateError("expected digest must be sha256:<64 hex>")
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
@@ -125,19 +168,7 @@ def _verify(
     image_index = _document(expected_digest, documents)
     if image_index.get("mediaType") not in INDEX_TYPES:
         raise CandidateError("built digest is not an image index; attestations are missing")
-    os_name, arch = platform.split("/")
-    images, attestations = [], []
-    for entry in image_index.get("manifests", []):
-        if entry.get("annotations", {}).get(ATTESTATION_KIND) == "attestation-manifest":
-            attestations.append(entry)
-        elif (
-            entry.get("platform", {}).get("os"),
-            entry.get("platform", {}).get("architecture"),
-        ) == (
-            os_name,
-            arch,
-        ):
-            images.append(entry)
+    images, attestations = _split_manifests(image_index, platform)
     if len(images) != 1:
         raise CandidateError(f"expected exactly one {platform} image, found {len(images)}")
     image_digest = images[0]["digest"]
@@ -155,12 +186,7 @@ def _verify(
         raise CandidateError("expected exactly one attestation manifest for the image")
     attestation = _document(bound[0]["digest"], documents)
     _reachable(attestation, blobs)
-    sbom = _statement(attestation, (SBOM_PREDICATE,), documents)
-    provenance = _statement(attestation, PROVENANCE_PREDICATES, documents)
-    for statement in (sbom, provenance):
-        subjects = {"sha256:" + s.get("digest", {}).get("sha256", "") for s in statement["subject"]}
-        if image_digest not in subjects:
-            raise CandidateError(f"{statement['predicateType']} does not name the image manifest")
+    sbom, provenance = _check_statements(attestation, image_digest, documents)
     packages = sbom.get("predicate", {}).get("packages", [])
     if not packages:
         raise CandidateError("SBOM lists no packages")

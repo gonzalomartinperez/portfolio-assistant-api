@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from urllib.parse import ParseResult
 
     from portfolio_assistant.bootstrap.config import Settings
 
@@ -67,6 +68,46 @@ def inspect_containers(names: tuple[str, str]) -> list[EvaluationContainer]:
         raise ValueError("cannot verify evaluation container identities") from None
 
 
+def _validate_service(
+    name: str,
+    container: EvaluationContainer,
+    service: str,
+    images: tuple[str, ...],
+    project: str,
+) -> None:
+    """Check one container's provenance, declared identity, state, image and Compose project."""
+    labels = container.config.labels or {}
+    if container.config.image.startswith("portfolio-assistant-postgres:") and (
+        labels.get("org.opencontainers.image.source")
+        != "https://github.com/gonzalomartinperez/portfolio-assistant-api"
+    ):
+        raise ValueError("evaluation database image provenance is missing")
+    if re.fullmatch(r"[a-f0-9]{64}", name) and name != container.identity:
+        raise ValueError("evaluation container does not match the declared ID")
+    if not container.state.running or not container.config.image.startswith(images):
+        raise ValueError("evaluation service identity is not an active database")
+    if project and (
+        labels.get("com.docker.compose.project") != project
+        or labels.get("com.docker.compose.service") != service
+    ):
+        raise ValueError("evaluation service belongs to a different Compose project")
+
+
+def _validate_ports(
+    container: EvaluationContainer, endpoint: ParseResult, internal_port: int
+) -> None:
+    """Require the endpoint to match a loopback publication of the container's service port."""
+    ports = container.network.ports.get(f"{internal_port}/tcp") or []
+    allowed_bindings = {"127.0.0.1", "::1"}
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        allowed_bindings |= {"0.0.0.0", "::"}
+    if any(port.host_ip not in allowed_bindings for port in ports) or not any(
+        port.host_ip in allowed_bindings and port.host_port == str(endpoint.port or internal_port)
+        for port in ports
+    ):
+        raise ValueError("evaluation endpoint does not match its owned container")
+
+
 def validate_targets(
     config: Settings,
     *,
@@ -102,28 +143,5 @@ def validate_targets(
         ),
         strict=True,
     ):
-        labels = container.config.labels or {}
-        if container.config.image.startswith("portfolio-assistant-postgres:") and (
-            labels.get("org.opencontainers.image.source")
-            != "https://github.com/gonzalomartinperez/portfolio-assistant-api"
-        ):
-            raise ValueError("evaluation database image provenance is missing")
-        if re.fullmatch(r"[a-f0-9]{64}", name) and name != container.identity:
-            raise ValueError("evaluation container does not match the declared ID")
-        if not container.state.running or not container.config.image.startswith(images):
-            raise ValueError("evaluation service identity is not an active database")
-        if project and (
-            labels.get("com.docker.compose.project") != project
-            or labels.get("com.docker.compose.service") != service
-        ):
-            raise ValueError("evaluation service belongs to a different Compose project")
-        ports = container.network.ports.get(f"{internal_port}/tcp") or []
-        allowed_bindings = {"127.0.0.1", "::1"}
-        if os.environ.get("GITHUB_ACTIONS") == "true":
-            allowed_bindings |= {"0.0.0.0", "::"}
-        if any(port.host_ip not in allowed_bindings for port in ports) or not any(
-            port.host_ip in allowed_bindings
-            and port.host_port == str(endpoint.port or internal_port)
-            for port in ports
-        ):
-            raise ValueError("evaluation endpoint does not match its owned container")
+        _validate_service(name, container, service, images, project)
+        _validate_ports(container, endpoint, internal_port)
