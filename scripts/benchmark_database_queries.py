@@ -7,16 +7,16 @@ import math
 import statistics
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import psycopg
 from neo4j import GraphDatabase, Query, Session
 from neo4j.exceptions import Neo4jError
 from psycopg.rows import DictRow, dict_row
 
+from portfolio_assistant.adapters.neo4j.read_queries import DIRECT_RELATIONSHIPS_QUERY
 from portfolio_assistant.adapters.postgres.ledger import MONTHLY_SPEND_SQL
 from portfolio_assistant.adapters.postgres.migrations import check_schema
-from portfolio_assistant.adapters.retrieval import DIRECT_RELATIONSHIPS_QUERY
 from portfolio_assistant.bootstrap.config import Settings
 from scripts.evaluation_isolation import validate_targets
 
@@ -30,7 +30,19 @@ VERSIONS = 100
 ENTITIES = 200
 
 
-def statistics_ms(samples: list[float]) -> dict[str, object]:
+# A benchmark report and a Neo4j query profile are open-schema JSON documents.
+Report = dict[str, Any]
+
+
+def one_row(cursor: psycopg.Cursor[DictRow]) -> DictRow:
+    """Return the single row of a cursor; a missing row means the query broke."""
+    row = cursor.fetchone()
+    if row is None:
+        raise RuntimeError("query returned no row")
+    return row
+
+
+def statistics_ms(samples: list[float]) -> Report:
     """Summarize timing samples as median, p95, minimum and maximum in milliseconds."""
     return {
         "median_ms": statistics.median(samples),
@@ -41,20 +53,22 @@ def statistics_ms(samples: list[float]) -> dict[str, object]:
     }
 
 
-def pg_measure(connection: psycopg.Connection[DictRow]) -> dict[str, object]:
+def pg_measure(connection: psycopg.Connection[DictRow]) -> Report:
     """Measure PostgreSQL read and write query timings and plans."""
     reads, writes = [], []
     for index in range(WARMUPS + REPEATS):
-        read = connection.execute(
-            "EXPLAIN (ANALYZE,BUFFERS,WAL,FORMAT JSON) " + MONTHLY_SPEND_SQL
-        ).fetchone()["QUERY PLAN"][0]
+        read = one_row(
+            connection.execute("EXPLAIN (ANALYZE,BUFFERS,WAL,FORMAT JSON) " + MONTHLY_SPEND_SQL)
+        )["QUERY PLAN"][0]
         connection.execute("SAVEPOINT benchmark_write")
-        write = connection.execute(
-            "EXPLAIN (ANALYZE,BUFFERS,WAL,FORMAT JSON) "
-            "INSERT INTO spend_ledger(id,kind,reserved_usd,actual_usd) "
-            "SELECT gen_random_uuid(),'fixture_database_benchmark',0.000010,0.000010 "
-            "FROM generate_series(1,1000)"
-        ).fetchone()["QUERY PLAN"][0]
+        write = one_row(
+            connection.execute(
+                "EXPLAIN (ANALYZE,BUFFERS,WAL,FORMAT JSON) "
+                "INSERT INTO spend_ledger(id,kind,reserved_usd,actual_usd) "
+                "SELECT gen_random_uuid(),'fixture_database_benchmark',0.000010,0.000010 "
+                "FROM generate_series(1,1000)"
+            )
+        )["QUERY PLAN"][0]
         connection.execute("ROLLBACK TO SAVEPOINT benchmark_write")
         connection.execute("RELEASE SAVEPOINT benchmark_write")
         if index >= WARMUPS:
@@ -65,33 +79,34 @@ def pg_measure(connection: psycopg.Connection[DictRow]) -> dict[str, object]:
         "write_1000": statistics_ms([item["Execution Time"] for item in writes]),
         "read_plan": reads[-1],
         "write_plan": writes[-1],
-        "index_bytes": connection.execute(
-            "SELECT pg_indexes_size('spend_ledger') AS bytes"
-        ).fetchone()["bytes"],
-        "amount": str(connection.execute(MONTHLY_SPEND_SQL).fetchone()["amount"]),
+        "index_bytes": one_row(
+            connection.execute("SELECT pg_indexes_size('spend_ledger') AS bytes")
+        )["bytes"],
+        "amount": str(one_row(connection.execute(MONTHLY_SPEND_SQL))["amount"]),
     }
 
 
-def graph_hits(profile: Mapping[str, object]) -> int:
+def graph_hits(profile: Mapping[str, Any]) -> int:
     """Sum the database hits of a Neo4j profile and its children."""
-    return profile["dbHits"] + sum(graph_hits(child) for child in profile.get("children", []))
+    return int(profile["dbHits"]) + sum(graph_hits(child) for child in profile.get("children", []))
 
 
 def execute_graph(graph: Session, query: str, **parameters: object) -> None:
     """Run a Neo4j query with a timeout and consume its result."""
-    graph.run(Query(query, timeout=60), **parameters).consume()
+    values: dict[str, Any] = dict(parameters)
+    graph.run(Query(query, timeout=60), values).consume()
 
 
-def graph_measure(graph: Session) -> dict[str, object]:
+def graph_measure(graph: Session) -> Report:
     """Measure Neo4j query timings and profiles."""
-    parameters = {
+    parameters: dict[str, Any] = {
         "version": "benchmark-v099",
         "names": ["entity-3", "entity-8", "entity-13", "entity-25", "entity-42"],
         "prefix": "src/content/en/",
         "root_prefix": "content/en/",
     }
     # Diagnostic planning is separate from the application's execution timeout.
-    graph.run(Query("EXPLAIN " + DIRECT_RELATIONSHIPS_QUERY, timeout=30), **parameters).consume()
+    graph.run(Query("EXPLAIN " + DIRECT_RELATIONSHIPS_QUERY, timeout=30), parameters).consume()
     samples, profiles, answers, warmups = [], [], [], []
     for index in range(WARMUPS + REPEATS):
         started = time.perf_counter()
@@ -100,10 +115,12 @@ def graph_measure(graph: Session) -> dict[str, object]:
                 "PROFILE " + DIRECT_RELATIONSHIPS_QUERY,
                 timeout=30 if index < WARMUPS else 2,
             ),
-            **parameters,
+            parameters,
         )
         answer = [record["id"] for record in result]
         profile = result.consume().profile
+        if profile is None:
+            raise RuntimeError("Neo4j returned no profile")
         if index < WARMUPS:
             warmups.append((time.perf_counter() - started) * 1000)
         else:
@@ -130,7 +147,7 @@ def benchmark(config: Settings, output: Path) -> None:
     ):
         raise ValueError("benchmark requires fixture-only configuration")
     validate_targets(config)
-    report = {
+    report: Report = {
         "schema_version": 1,
         "synthetic_only": True,
         "paid_calls": 0,
@@ -178,11 +195,12 @@ def benchmark(config: Settings, output: Path) -> None:
             "spend_ledger",
             "operational_executions",
         ):
-            if connection.execute(f"SELECT EXISTS(SELECT 1 FROM {table}) AS populated").fetchone()[  # noqa: S608, RUF100 - table comes from a hard-coded tuple
-                "populated"
-            ]:
+            if one_row(
+                connection.execute(f"SELECT EXISTS(SELECT 1 FROM {table}) AS populated")  # noqa: S608, RUF100 - table comes from a hard-coded tuple
+            )["populated"]:
                 raise ValueError("benchmark requires a fresh disposable database")
-        if graph.run("MATCH (n) RETURN count(n) AS count").single()["count"]:
+        counted = graph.run("MATCH (n) RETURN count(n) AS count").single()
+        if counted is None or counted["count"]:
             raise ValueError("benchmark requires an empty disposable graph")
         connection.execute("SELECT pg_advisory_xact_lock(472029)")
         connection.execute("DROP INDEX spend_ledger_created_at")
@@ -249,7 +267,7 @@ def main() -> None:
     args = parser.parse_args()
     if not args.seed_owned_fixtures:
         parser.error("explicit --seed-owned-fixtures is required")
-    config = Settings(_env_file=None)
+    config = Settings(_env_file=None)  # type: ignore[call-arg]  # pydantic-settings runtime option
     try:
         validate_targets(config)
         check_schema(

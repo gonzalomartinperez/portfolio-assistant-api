@@ -193,12 +193,9 @@ max-complexity = 10
 "src/portfolio_assistant/bootstrap/indexing.py" = ["T201"]
 "evals/**" = ["T201"]
 "scorecard/**" = ["T201"]
-# Complexity ratchet (C901, limit 10): the offenders below keep their existing complexity and
-# the list only shrinks (tests/tooling/test_complexity_ratchet.py). Refactor a function under
-# the limit, then delete its file from this list. Never add a file here.
-"scripts/ci_profile.py" = ["C901"]
-"scripts/proxy_smoke.py" = ["C901"]
-"scripts/validate_skills.py" = ["C901"]
+# Complexity gate (C901, limit 10) covers scripts, evals, scorecard and contracts too: the former
+# per-file offender list is empty, and tests/tooling/test_complexity_ratchet.py fails if a C901
+# per-file ignore is added for them.
 
 [tool.ruff.lint.flake8-type-checking]
 runtime-evaluated-base-classes = ["pydantic.BaseModel", "typing.TypedDict"]
@@ -231,15 +228,8 @@ module = ["yaml"]
 # types-pyyaml is not a locked dev dependency; PyYAML itself is pinned.
 ignore_missing_imports = true
 
-[[tool.mypy.overrides]]
-# Ratcheted offender list: these modules were brought under strict mypy with their existing
-# errors recorded, not hidden. The list only shrinks (tests/tooling/test_mypy_ratchet.py);
-# fix a module's errors, then delete its line. Never add a module here.
-module = [
-    "scripts.benchmark_database_queries",
-    "scripts.ci_profile",
-]
-ignore_errors = true
+# No module is exempt from strict mypy any more: the former ignore_errors offender list is empty
+# and tests/tooling/test_mypy_ratchet.py fails if an ignore_errors override is ever added.
 
 [tool.ruff.format]
 quote-style = "double"

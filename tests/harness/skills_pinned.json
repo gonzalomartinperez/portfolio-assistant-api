@@ -1,0 +1,173 @@
+{
+ "agents-missing": [
+  ".agents/skills/api-example/SKILL.md: missing or escaping reference",
+  "AGENTS.md: missing operating entry point"
+ ],
+ "agents-private-path": [
+  "AGENTS.md: suspected secret or machine-specific private path"
+ ],
+ "agents-secret": [
+  "AGENTS.md: suspected secret or machine-specific private path"
+ ],
+ "anchor-link": [],
+ "claude-missing": [
+  "CLAUDE.md: missing operating entry point"
+ ],
+ "claude-no-import": [
+  "CLAUDE.md must explicitly import the canonical AGENTS.md"
+ ],
+ "claude-secret": [
+  "CLAUDE.md: suspected secret or machine-specific private path"
+ ],
+ "client-broken": [
+  ".agents/skills/api-example/agents/openai.yaml: automatic skill selection must remain enabled"
+ ],
+ "client-disabled": [
+  ".agents/skills/api-example/agents/openai.yaml: automatic skill selection must remain enabled"
+ ],
+ "client-enabled": [],
+ "client-list": [
+  ".agents/skills/api-example/agents/openai.yaml: automatic skill selection must remain enabled"
+ ],
+ "client-policy-list": [
+  ".agents/skills/api-example/agents/openai.yaml: automatic skill selection must remain enabled"
+ ],
+ "command-duplicate": [
+  "Claude command duplicates a discovered skill name"
+ ],
+ "command-other": [],
+ "description-blank": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "description-long": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "discovery-extra": [
+  ".claude/skills/extra: invalid relative discovery link",
+  "Claude discovery entries differ from the canonical catalog"
+ ],
+ "discovery-missing-entry": [
+  "Claude discovery entries differ from the canonical catalog"
+ ],
+ "discovery-not-link": [
+  ".claude/skills/api-example: invalid relative discovery link"
+ ],
+ "discovery-wrong-target": [
+  ".claude/skills/api-example: invalid relative discovery link"
+ ],
+ "duplicate-key": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "duplicate-name": [
+  ".agents/skills/api-other: invalid or duplicate portable metadata"
+ ],
+ "empty-body": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "empty-catalog": [
+  ".claude/skills/api-example: invalid relative discovery link",
+  "Claude discovery entries differ from the canonical catalog",
+  "empty catalog"
+ ],
+ "empty-dir": [
+  ".agents/skills/api-example/empty: empty scaffolding directory"
+ ],
+ "encoded-link": [],
+ "escaping-link": [
+  ".agents/skills/api-example/SKILL.md: missing or escaping reference"
+ ],
+ "extra-key": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "fixme-word-only": [],
+ "folder-is-file": [
+  ".agents/skills/stray.txt: expected a canonical directory with SKILL.md",
+  "Claude discovery entries differ from the canonical catalog"
+ ],
+ "folder-without-skill": [
+  ".agents/skills/empty: expected a canonical directory with SKILL.md",
+  "Claude discovery entries differ from the canonical catalog"
+ ],
+ "good": [],
+ "https-link": [],
+ "invalid-yaml": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "mail-link": [
+  ".agents/skills/api-example/SKILL.md: missing or escaping reference"
+ ],
+ "metadata-complete": [],
+ "metadata-empty-value": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "metadata-missing-key": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "metadata-not-dict": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "missing-canonical": [
+  "missing canonical or discovery directory"
+ ],
+ "missing-command": [
+  ".agents/skills/api-example/SKILL.md: missing Python command module"
+ ],
+ "missing-description": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "missing-discovery": [
+  "missing canonical or discovery directory"
+ ],
+ "missing-link": [
+  ".agents/skills/api-example/SKILL.md: missing or escaping reference"
+ ],
+ "name-mismatch": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "name-not-string": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "name-uppercase": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "nested-skill": [
+  ".agents/skills/api-example/sub/SKILL.md: missing or escaping reference",
+  ".agents/skills/api-example/sub/SKILL.md: nested skill creates ambiguous discovery"
+ ],
+ "no-front-matter": [
+  ".agents/skills/api-example: invalid or duplicate portable metadata"
+ ],
+ "private-path": [
+  ".agents/skills/api-example/SKILL.md: private path or unfinished scaffolding"
+ ],
+ "resource-symlink": [
+  ".agents/skills/api-example/link: canonical resources must not be symlinks"
+ ],
+ "scheme-link": [
+  ".agents/skills/api-example/SKILL.md: missing or escaping reference"
+ ],
+ "secret": [
+  ".agents/skills/api-example/SKILL.md: suspected secret (value redacted)"
+ ],
+ "secret-in-resource": [
+  ".agents/skills/api-example/notes.txt: suspected secret (value redacted)"
+ ],
+ "shared-name": [],
+ "shell-executable": [],
+ "shell-not-executable": [
+  ".agents/skills/api-example/SKILL.md: referenced shell resource is not executable"
+ ],
+ "todo": [
+  ".agents/skills/api-example/SKILL.md: private path or unfinished scaffolding"
+ ],
+ "two-skills-both-bad": [
+  ".agents/skills/api-example/SKILL.md: private path or unfinished scaffolding",
+  ".agents/skills/api-two/SKILL.md: private path or unfinished scaffolding"
+ ],
+ "unlisted-name": [
+  ".agents/skills/unlisted: invalid or duplicate portable metadata"
+ ],
+ "windows-path": [
+  ".agents/skills/api-example/SKILL.md: private path or unfinished scaffolding"
+ ]
+}
