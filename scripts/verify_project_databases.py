@@ -61,8 +61,8 @@ def user_count(connection: psycopg.Connection[Any]) -> int:
     return int(row[0])
 
 
-def verify_image(target: ProjectPostgres, image: str) -> dict[str, object]:
-    """Verify the fixture image is the explicitly built local backoffice image."""
+def _inspect_backoffice_image(target: ProjectPostgres, image: str) -> FixtureImage:
+    """Return the metadata of the explicitly built, non-root backoffice image or raise."""
     if not re.fullmatch(r"portfolio-backoffice:[a-zA-Z0-9_.-]+", image):
         raise ValueError("expected an explicitly built local backoffice image")
     target.port()
@@ -75,6 +75,49 @@ def verify_image(target: ProjectPostgres, image: str) -> dict[str, object]:
         != "https://github.com/gonzalomartinperez/portfolio-backoffice"
     ):
         raise ValueError("backoffice image provenance or non-root identity is invalid")
+    return metadata
+
+
+def _published_port(name: str) -> str:
+    """Return the host port docker published for the container's 3000/tcp, validated."""
+    port = (
+        docker(
+            "inspect",
+            "--format",
+            '{{(index (index .NetworkSettings.Ports "3000/tcp") 0).HostPort}}',
+            name,
+        )
+        .decode()
+        .strip()
+    )
+    if not port.isdecimal() or not 1024 <= int(port) <= 65535:
+        raise ValueError("backoffice fixture port is invalid")
+    return port
+
+
+def _wait_ready(port: str) -> str:
+    """Poll /api/ready until it answers ready and no-store; return its Cache-Control header."""
+    deadline = time.monotonic() + 30
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    while True:
+        try:
+            with opener.open("http://127.0.0.1:" + port + "/api/ready", timeout=3) as response:
+                assert response.status == 200
+                assert json.load(response) == {"status": "ready"}
+                cache_control = response.headers["Cache-Control"]
+                directives = {value.strip().lower() for value in cache_control.split(",")}
+                if "no-store" not in directives:
+                    raise AssertionError("readiness response must be no-store")
+            return str(cache_control)
+        except OSError, urllib.error.URLError:
+            if time.monotonic() >= deadline:
+                raise ValueError("restricted backoffice image did not become ready") from None
+            time.sleep(0.2)
+
+
+def verify_image(target: ProjectPostgres, image: str) -> dict[str, object]:
+    """Verify the fixture image is the explicitly built local backoffice image."""
+    metadata = _inspect_backoffice_image(target, image)
     network = "portfolio-project-pg-" + target.fixture[:12]
     with ExitStack() as cleanup:
         directory = Path(cleanup.enter_context(tempfile.TemporaryDirectory()))
@@ -150,34 +193,7 @@ def verify_image(target: ProjectPostgres, image: str) -> dict[str, object]:
         name = "portfolio-project-bo-" + target.fixture[:12]
         create(name, "portfolio_iam_runtime", publish=True)
         docker("start", name)
-        port = (
-            docker(
-                "inspect",
-                "--format",
-                '{{(index (index .NetworkSettings.Ports "3000/tcp") 0).HostPort}}',
-                name,
-            )
-            .decode()
-            .strip()
-        )
-        if not port.isdecimal() or not 1024 <= int(port) <= 65535:
-            raise ValueError("backoffice fixture port is invalid")
-        deadline = time.monotonic() + 30
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        while True:
-            try:
-                with opener.open("http://127.0.0.1:" + port + "/api/ready", timeout=3) as response:
-                    assert response.status == 200
-                    assert json.load(response) == {"status": "ready"}
-                    cache_control = response.headers["Cache-Control"]
-                    directives = {value.strip().lower() for value in cache_control.split(",")}
-                    if "no-store" not in directives:
-                        raise AssertionError("readiness response must be no-store")
-                break
-            except OSError, urllib.error.URLError:
-                if time.monotonic() >= deadline:
-                    raise ValueError("restricted backoffice image did not become ready") from None
-                time.sleep(0.2)
+        cache_control = _wait_ready(_published_port(name))
         return {
             "image_id": metadata.identity,
             "two_migrations_and_restricted_runtime_readiness": True,

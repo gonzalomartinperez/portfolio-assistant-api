@@ -15,11 +15,9 @@ FROZEN_OFFENDERS = frozenset(
     {
         "evals/harness/distill_full.py",
         "scripts/ci_profile.py",
-        "scripts/container_smoke.py",
         "scripts/database_security_receipt.py",
         "scripts/proxy_smoke.py",
         "scripts/validate_skills.py",
-        "scripts/verify_project_databases.py",
     }
 )
 TOOLING_ROOTS = ("scripts/", "evals/", "scorecard/", "contracts/")
