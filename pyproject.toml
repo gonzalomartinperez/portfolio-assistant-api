@@ -199,7 +199,6 @@ max-complexity = 10
 # the limit, then delete its file from this list. Never add a file here.
 "evals/harness/distill_full.py" = ["C901"]
 "scripts/ci_profile.py" = ["C901"]
-"scripts/database_security_receipt.py" = ["C901"]
 "scripts/proxy_smoke.py" = ["C901"]
 "scripts/validate_skills.py" = ["C901"]
 

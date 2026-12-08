@@ -15,7 +15,6 @@ FROZEN_OFFENDERS = frozenset(
     {
         "evals/harness/distill_full.py",
         "scripts/ci_profile.py",
-        "scripts/database_security_receipt.py",
         "scripts/proxy_smoke.py",
         "scripts/validate_skills.py",
     }
