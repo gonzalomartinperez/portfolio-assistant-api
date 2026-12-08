@@ -203,7 +203,6 @@ max-complexity = 10
 "scripts/ci_profile.py" = ["C901"]
 "scripts/container_smoke.py" = ["C901"]
 "scripts/database_security_receipt.py" = ["C901"]
-"scripts/evaluation_isolation.py" = ["C901"]
 "scripts/proxy_smoke.py" = ["C901"]
 "scripts/release_candidate.py" = ["C901"]
 "scripts/validate_skills.py" = ["C901"]
