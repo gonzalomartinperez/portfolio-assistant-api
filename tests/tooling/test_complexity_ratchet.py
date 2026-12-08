@@ -22,7 +22,6 @@ FROZEN_OFFENDERS = frozenset(
         "scripts/evaluation_isolation.py",
         "scripts/proxy_smoke.py",
         "scripts/release_candidate.py",
-        "scripts/validate_skills.py",
         "scripts/verify_project_databases.py",
     }
 )
