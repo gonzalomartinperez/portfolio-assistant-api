@@ -4,15 +4,15 @@
   "break": 60,
   "groups": {
     "domain": {
-      "ratchet": 93.0,
+      "ratchet": 97.0,
       "target": 75
     },
     "application": {
-      "ratchet": 82.0,
+      "ratchet": 96.0,
       "target": 75
     },
     "ai": {
-      "ratchet": 81.0,
+      "ratchet": 97.5,
       "target": 75
     },
     "graders": {
@@ -64,5 +64,19 @@
   },
   "module_targets": {
     "src/portfolio_assistant/domain/budget.py": 85
+  },
+  "hosted_measurement": {
+    "date": "2026-12-07",
+    "run": "47853934308",
+    "workflow": "Weekly mutation tests (schedule, ubuntu hosted runner)",
+    "develop_sha_note": "develop after the mutation-pin PRs #269-#272",
+    "groups": {
+      "domain": "918/930 = 98.71 (2 timeouts)",
+      "application": "680/695 = 97.84",
+      "ai": "834/840 = 99.29",
+      "graders": "747/758 = 98.55"
+    },
+    "total": "3179/3223 = 98.63 (2 timeouts, 1 no tests)",
+    "note": "First hosted measurement after the mutation-pin tests; it reproduces the local survivor re-runs exactly. Ratchets are set to the measured score minus about 1.5 points (domain 97, application 96, ai 97.5); graders measured 98.55 against 98.0, under the 2-point rule, so it is unchanged. The first hosted run of the old domain floor (93) passed with 5.7 points of margin."
   }
 }
