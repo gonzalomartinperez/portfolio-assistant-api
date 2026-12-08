@@ -44,15 +44,16 @@ def read_json(path: Path) -> object:
 def measured(scorecard: Scorecard, key: str) -> int | float | None:
     """Return a metric value, or None when the snapshot did not measure it."""
     entry = scorecard.get("metrics", {}).get(key)
-    if entry is None or entry["status"] != "ok":
+    # A snapshot is a committed file: tolerate malformed entries by reporting "not measured".
+    if not isinstance(entry, dict) or entry.get("status") != "ok":
         return None
-    return entry["value"]
+    return entry.get("value")
 
 
 def bound(scorecard: Scorecard, key: str, label: str) -> str:
     """` (label `sha`)` when the metric came from a CI artifact bound to a commit, else empty."""
     entry = scorecard.get("metrics", {}).get(key)
-    sha = entry.get("sha") if entry else None
+    sha = entry.get("sha") if isinstance(entry, dict) else None
     return f" ({label} `{str(sha)[:7]}`)" if sha else ""
 
 
