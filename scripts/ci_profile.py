@@ -29,7 +29,6 @@ NAMES = {
     "mutation": "Mutation tests",
     "contract": "Contract checks",
     "ci-gate": "ci-gate",
-    "checks": "Required checks",
 }
 # Jobs whose execution classify decides; secrets always runs. `security` is gated but
 # belongs to the base profile, so classify always selects it.
@@ -321,10 +320,8 @@ def _gate_errors(jobs: Doc) -> list[str]:
     gate = jobs.get("ci-gate", {})
     if gate.get("if") not in ("always()", "${{ always() }}") or gate.get("permissions") != {}:
         errors.append("ci-gate: must always run without permissions")
-    if sorted(as_list(gate.get("needs"))) != sorted(
-        key for key in jobs if key not in ("checks", "ci-gate")
-    ):
-        errors.append("ci-gate: must need every job except checks (mutation included)")
+    if sorted(as_list(gate.get("needs"))) != sorted(key for key in jobs if key != "ci-gate"):
+        errors.append("ci-gate: must need every other job (mutation included)")
     if "ci-gate" in as_list(gate.get("needs")):
         errors.append("ci-gate: cannot need itself")
     gate_steps = gate.get("steps", [])
@@ -340,27 +337,6 @@ def _gate_errors(jobs: Doc) -> list[str]:
     gate_pin = PINNED.fullmatch(gate_uses)
     if not classify_pin or not gate_pin or classify_pin[1] != gate_pin[1]:
         errors.append("classify and ci-gate must pin the same shared SHA")
-    return errors
-
-
-def _alias_errors(jobs: Doc) -> list[str]:
-    """The transitional Required checks alias must only mirror ci-gate."""
-    errors = []
-    checks = jobs.get("checks", {})
-    check_steps = checks.get("steps", [])
-    if (
-        checks.get("if") not in ("always()", "${{ always() }}")
-        or checks.get("permissions") != {}
-        or as_list(checks.get("needs")) != ["ci-gate"]
-    ):
-        errors.append("checks: transitional alias must always run and need only ci-gate")
-    if (
-        len(check_steps) != 1
-        or check_steps[0].get("env") != {"CI_GATE_RESULT": "${{ needs.ci-gate.result }}"}
-        or "${{" in check_steps[0].get("run", "")
-        or "CI_GATE_RESULT" not in check_steps[0].get("run", "")
-    ):
-        errors.append("checks: must inspect only the ci-gate result through env")
     return errors
 
 
@@ -427,7 +403,6 @@ def profile_errors(workflow: Doc, profile_map: Doc) -> list[str]:
         errors.append("pull_request_target is forbidden")
     errors += _topology_errors(jobs)
     errors += _gate_errors(jobs)
-    errors += _alias_errors(jobs)
     errors += _verification_errors(jobs)
     errors += _postgres_scan_errors(jobs)
     errors += image_check_errors(jobs.get("container", {}).get("steps", []))

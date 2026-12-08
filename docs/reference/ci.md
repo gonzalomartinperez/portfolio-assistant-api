@@ -26,7 +26,6 @@ GitHub-managed and are recorded by Actions.
 | database / Database tests | Real PostgreSQL/Neo4j migrations, snapshot indexing, integration and bilingual fixture evaluation | classify, static |
 | container / Container verification | Own isolated databases/corpus, hadolint on both Dockerfiles, explicit api and worker builds (`VERSION`, `REVISION`, `CREATED` build args), container-structure-test and Dockle on both images, size ratchet (`infra/docker/app/image.json`), full Trivy scans of api, worker and PostgreSQL, non-root streaming/SIGTERM/proxy and tested image identity | classify, static |
 | ci-gate / ci-gate | Always-evaluated fail-closed aggregate: every job classify selected must succeed; unselected jobs may be skipped | Every other job |
-| checks / Required checks | Transitional alias that passes only when `ci-gate` succeeds. Nothing requires it any more (the `standard-develop` ruleset requires `ci-gate`, read 2026-12-06), so the job can be deleted, but deleting it also needs `scripts/ci_profile.py` (the `"checks": "Required checks"` entry at line 29), its negative fixtures, the stale comment above the job in `ci.yml`, and the `implement-task` and `verify-release` skills under `.agents/skills/` updated together | ci-gate |
 
 The workflow invariants are enforced by scripts/ci_profile.py and its negative
 fixtures. Pushes to develop/main, merge-group, manual and reusable events always run
@@ -54,8 +53,8 @@ runs (no PR event), run every job. A broken profile map fails `classify`, so the
 
 `ci-gate` is the single required check going forward. It needs every other job, requires every
 selected job to succeed, and tolerates a skip only for unselected jobs. The
-`standard-develop` ruleset already requires `ci-gate` (strict), so the transitional `checks` job that
-mirrors its result is no longer required by anything and can be removed (see reference/repo-settings.md).
+`standard-develop` and `standard-main` rulesets require `ci-gate` (strict) and nothing else; the
+transitional `Required checks` alias job was removed once no ruleset or classic protection named it.
 
 Static checks compile the authored bilingual question bank and reject generated
 drift. The real-service job exercises ten development cases spanning all topics and
@@ -197,7 +196,7 @@ they are not a controlled claim of a fixed percentage speedup.
 ## Main promotion gate
 
 Promote through a `develop` → `main` PR after explicit owner authorization. Wait
-for all five prerequisite jobs and the `Required checks` aggregate on that PR’s current head; do not
+for all five prerequisite jobs and `ci-gate` on that PR’s current head; do not
 reuse a check from an earlier head or bypass reviews. The same workflow runs without
 path filters on both target branches. This promotes the verified fixture candidate;
 production/live-model limitations in the release checklist remain in force.
@@ -410,13 +409,12 @@ inputs fail before identity is reported. IDs are not published registry digests.
 Only redacted synthetic database receipts may be uploaded; no env files, session
 artifacts, prompts/answers, backups or raw telemetry are included.
 
-The required context changes from checks to Required checks. First obtain the
-new actual GitHub Actions context in green, add it alongside the old requirement,
-verify both remain required and then remove only the obsolete context. Preserve
-strict freshness, producing app identity, admin enforcement and all other rules.
-Never disable protection, add a green legacy placeholder or bypass a pending gate.
-Actual protection and post-merge execution evidence must be recorded after this
-transition; YAML/test success alone does not establish remote enforcement.
+The only required context is `ci-gate`. When a required context changes, first obtain the new
+actual GitHub Actions context in green, add it alongside the old requirement, verify both remain
+required and then remove only the obsolete context. Preserve strict freshness, producing app
+identity, admin enforcement and all other rules. Never disable protection, add a green legacy
+placeholder or bypass a pending gate. Actual protection and post-merge execution evidence must be
+recorded after such a change; YAML/test success alone does not establish remote enforcement.
 
 Official references checked:
 [GitHub required-check semantics](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks),

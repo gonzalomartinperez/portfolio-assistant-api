@@ -739,18 +739,3 @@ jobs:
       with:
         needs: ${{ toJSON(needs) }}
         expected: ${{ needs.classify.outputs.jobs }}
-  # Transitional: branch protection still requires "Required checks". Remove this job after the
-  # owner switches the required check to `ci-gate` (docs/reference/repo-settings.md).
-  checks:
-    name: Required checks
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    permissions: {}
-    if: always()
-    needs:
-    - ci-gate
-    steps:
-    - name: Require the ci-gate job to succeed
-      run: test "${CI_GATE_RESULT}" = success
-      env:
-        CI_GATE_RESULT: ${{ needs.ci-gate.result }}

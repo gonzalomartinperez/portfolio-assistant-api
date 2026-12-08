@@ -59,7 +59,6 @@ def mutations():
         "gate-if": lambda w: w["jobs"]["ci-gate"].update({"if": "success()"}),
         "gate-needs": lambda w: w["jobs"]["ci-gate"].update(needs=["classify"]),
         "gate-step": lambda w: w["jobs"]["ci-gate"]["steps"][0].update({"with": {}}),
-        "alias-env": lambda w: w["jobs"]["checks"]["steps"][0].update(env={}),
         "verification-absent": lambda w: w["jobs"]["contract"].update(steps=[]),
         "postgres-scan-bypass": lambda w: step(
             w, "container", "Inventory PostgreSQL and reject critical or fixable high findings"
