@@ -39,6 +39,8 @@ Before: 662.5 MB. Expected `api` about 560 MB (Git layer removed, lingua stays).
 set to the first measured value of the new `api` image in CI and recorded later in
 `image.json`. Replacing the detector needs its own ADR and the golden language set.
 
+Update (2026-12-07): lingua was replaced by a function-word detector in [ADR031](031-replace-lingua-with-function-word-detector.md); the 500 MB budget is no longer blocked by the detector.
+
 ## PostgreSQL
 
 PostgreSQL stays on the Alpine 3.24 pgvector image per [ADR008](008-supported-postgres-base.md)

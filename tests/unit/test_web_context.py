@@ -365,7 +365,8 @@ def test_external_documentation_cannot_acquire_career_source_marker_ids():
     ("question", "expected"),
     [
         ("What is the weather tomorrow in Buenos Aires?", "en"),
-        ("Tell me about Gonzalo and his work in Bahia Blanca.", None),
+        # The place name must not flip the language: an English question stays English.
+        ("Tell me about Gonzalo and his work in Bahia Blanca.", "en"),
         ("Cuéntame sobre Gonzalo y su trabajo en Bahía Blanca.", "es"),
         ("Bonjour, expliquez son expérience professionnelle.", None),
         ("Gonzalo trabalhou em projetos de software para empresas.", None),
