@@ -36,3 +36,4 @@ The dated decision log that preceded the ADRs is archived at
 | 028 | [Adopt the src layout and rename the application package](028-src-layout-package-rename.md) | Accepted |
 | 029 | [Keep blocking I/O off the event loop with an async boundary ratchet](029-async-io-boundary.md) | Accepted |
 | 030 | [RFC 9457 problem documents as an additive v1.1 error contract](030-rfc-9457-problem-documents.md) | Accepted |
+| 031 | [Replace lingua with a function-word detector to meet the image budget](031-replace-lingua-with-function-word-detector.md) | Accepted |

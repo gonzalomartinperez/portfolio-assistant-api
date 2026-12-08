@@ -167,7 +167,7 @@ Order follows ecosystem 12.2.
 
 | # | Grader | Rule |
 |---|---|---|
-| 1 | `language_is` | The answer language equals the resolved visitor language (lingua, EN or ES only); unsupported input languages still get EN or ES |
+| 1 | `language_is` | The answer language equals the resolved visitor language (the offline function-word detector, EN or ES only; was lingua before ADR031); unsupported input languages still get EN or ES |
 | 2 | `citations_in_retrieved` | Every `[n]` marker maps to a source of that turn; no marker without a source; no bibliography numbering for external links |
 | 3 | `citation_urls_allowlisted` | Every URL is a canonical URL of a retrieved source (pinned portfolio commit) or an approved documentation URL; no invented links |
 | 4 | `numbers_grounded` | Every number, date or percentage in the answer exists in the cited evidence or the question; es-ES `1.299,00` and en `1,299.00` normalized; qualifiers "estimated" and "reported" preserved |
