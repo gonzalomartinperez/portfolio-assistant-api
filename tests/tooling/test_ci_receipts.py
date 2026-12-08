@@ -62,7 +62,7 @@ def artifacts():
         ("7", "coverage-integration"): {"integration.xml": JUNIT, "coverage-integration.xml": "x"},
         ("7", "image-sizes"): {"image-sizes.json": '{"api_bytes": 5, "worker_bytes": 6}'},
         ("9", "mutation-results"): {
-            "mutants/mutmut-cicd-stats.json": '{"killed": 2707, "total": 3206}'
+            "mutants/mutmut-cicd-stats.json": '{"killed": 3179, "total": 3223}'
         },
     }
 
@@ -77,7 +77,7 @@ def test_artifacts_of_the_exact_commit_become_inputs_with_receipts(tmp_path):
     assert receipts["coverage.xml"]["sha"] == SHA
     assert receipts["image-sizes.json"]["run"] == RUN_URL
     assert receipts["mutation.json"]["sha"] == OTHER  # weekly run keeps its own commit
-    assert json.loads((tmp_path / "mutation.json").read_text()) == {"score": 84.43}
+    assert json.loads((tmp_path / "mutation.json").read_text()) == {"score": 98.63}
     assert json.loads((tmp_path / "receipts.json").read_text()) == receipts
 
 
