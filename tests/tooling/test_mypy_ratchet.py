@@ -14,16 +14,8 @@ CONFIG = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["mypy"]
 # Removing a module here (after fixing its errors) is the only allowed edit.
 FROZEN_OFFENDERS = frozenset(
     {
-        "scorecard.collect",
-        "scorecard.ratchet",
-        "scorecard.__main__",
         "scripts.benchmark_database_queries",
         "scripts.ci_profile",
-        "scripts.evaluate_assistant",
-        "scripts.readme_results",
-        "scripts.refresh_corpus",
-        "scripts.release_candidate",
-        "scripts.skill_activation_eval",
     }
 )
 
