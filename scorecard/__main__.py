@@ -4,14 +4,19 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from scorecard.collect import collect
 from scorecard.ratchet import check, format_table, tighten
 
+if TYPE_CHECKING:
+    from scorecard.schema import Scorecard
 
-def load(path: Path) -> dict:
-    """Load a JSON file into a dictionary."""
-    return json.loads(path.read_text())
+
+def load(path: Path) -> Scorecard:
+    """Load a scorecard JSON file written by `collect`."""
+    scorecard: Scorecard = json.loads(path.read_text())
+    return scorecard
 
 
 def main(argv: list[str] | None = None) -> int:

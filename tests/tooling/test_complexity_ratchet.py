@@ -14,7 +14,6 @@ RUFF = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["ruff"]["lin
 FROZEN_OFFENDERS = frozenset(
     {
         "evals/harness/distill_full.py",
-        "scorecard/collect.py",
         "scripts/check_architecture.py",
         "scripts/ci_profile.py",
         "scripts/container_smoke.py",
