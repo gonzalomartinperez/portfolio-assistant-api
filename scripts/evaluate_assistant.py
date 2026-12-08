@@ -12,7 +12,7 @@ import time
 from collections import defaultdict, deque
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 import httpx
@@ -28,12 +28,14 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 MAX_REPORT_BYTES = 64 * 1024 * 1024
+# Bank cases, progress state and case reports are open-schema JSON documents.
+JsonObject = dict[str, Any]
 
 
 class EvaluationProgress:
     """Own a new private report and atomically retain bounded local progress."""
 
-    def __init__(self, path: Path, metadata: dict) -> None:
+    def __init__(self, path: Path, metadata: JsonObject) -> None:
         """Start the progress report at the given path with the run metadata."""
         self.path = path
         self.state = {
@@ -47,7 +49,7 @@ class EvaluationProgress:
             self.identity = os.fstat(reserved.fileno())
         self.write(self.state)
 
-    def write(self, state: dict) -> None:
+    def write(self, state: JsonObject) -> None:
         """Atomically write the state as the private report file."""
         data = (json.dumps(state, ensure_ascii=False, indent=2) + "\n").encode()
         # Keep enough space to mark even a full running snapshot interrupted.
@@ -84,7 +86,7 @@ class EvaluationProgress:
         """Mark a case as the active one."""
         self.write({**self.state, "active_case_id": case_id})
 
-    def record(self, sample: dict) -> None:
+    def record(self, sample: JsonObject) -> None:
         """Append a sample to the report."""
         self.write({**self.state, "samples": [*self.state["samples"], sample]})
 
@@ -138,14 +140,14 @@ def configuration(mode: str, allow_paid: bool) -> Settings:
         raise ValueError("paid evaluation requires explicit --allow-paid and owner authorization")
     if mode == "fixture":
         config = Settings(
-            _env_file=None,
+            _env_file=None,  # type: ignore[call-arg]  # pydantic-settings runtime option
             ai_provider="fixture",
             embeddings_provider="fixture",
             allow_paid_ai=False,
             openai_api_key=None,
         )
     else:
-        config = Settings(_env_file=None)
+        config = Settings(_env_file=None)  # type: ignore[call-arg]  # pydantic-settings runtime option
         if (
             not config.allow_paid_ai
             or config.ai_provider != "openai"
@@ -160,12 +162,12 @@ def configuration(mode: str, allow_paid: bool) -> Settings:
 
 def evaluate(
     config: Settings,
-    cases: list[dict],
+    cases: list[JsonObject],
     url: str,
     progress: EvaluationProgress | None = None,
-) -> list[dict]:
+) -> list[JsonObject]:
     """Run each case against the server and return the case reports."""
-    reports = []
+    reports: list[JsonObject] = []
     for index, case in enumerate(cases):
         if progress is not None:
             progress.start_case(case["id"])
@@ -236,11 +238,11 @@ def evaluate(
     return reports
 
 
-def select_cases(bank: dict, split: str, limit: int) -> list[dict]:
+def select_cases(bank: JsonObject, split: str, limit: int) -> list[JsonObject]:
     """Select a balanced subset of cases for the split, up to the limit."""
     pool = bank["adversarial"] if split == "adversarial" else bank["cases"]
-    queues = defaultdict(deque)
-    topics = []
+    queues: defaultdict[tuple[str, str], deque[JsonObject]] = defaultdict(deque)
+    topics: list[str] = []
     for case in pool:
         if split != "all" and case["split"] != split:
             continue
@@ -250,7 +252,7 @@ def select_cases(bank: dict, split: str, limit: int) -> list[dict]:
         queues[topic, case["locale"]].append(case)
     first = [(topic, "en" if index % 2 == 0 else "es") for index, topic in enumerate(topics)]
     order = first + [(topic, "es" if locale == "en" else "en") for topic, locale in first]
-    selected = []
+    selected: list[JsonObject] = []
     while len(selected) < limit:
         batch = [queues[key].popleft() for key in order if queues[key]]
         if not batch:

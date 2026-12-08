@@ -133,6 +133,12 @@ def test_merge_without_a_previous_file_uses_the_new_numbers_twice():
     assert tool.merge(None, fresh)["skills"]["a"] == {"first": 1, "final": 1}
 
 
+def test_merge_tolerates_an_earlier_file_without_skills():
+    fresh = {"skills": {"a": {"first": 1, "final": 1}}}
+    merged = tool.merge({"note": "hand-edited"}, fresh)
+    assert merged["skills"]["a"] == {"first": 1, "final": 1}
+
+
 def test_table_shows_first_and_final_and_an_overall_row():
     empty_split = {"validation": {"accuracy": 0.5, "precision": 1.0, "recall": None, "queries": 2}}
     final_split = {"validation": {"accuracy": 1.0, "precision": 1.0, "recall": 1.0, "queries": 2}}
