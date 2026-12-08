@@ -233,7 +233,6 @@ ignore_missing_imports = true
 # errors recorded, not hidden. The list only shrinks (tests/tooling/test_mypy_ratchet.py);
 # fix a module's errors, then delete its line. Never add a module here.
 module = [
-    "scripts.benchmark_database_queries",
 ]
 ignore_errors = true
 

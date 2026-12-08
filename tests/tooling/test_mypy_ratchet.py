@@ -14,7 +14,6 @@ CONFIG = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["mypy"]
 # Removing a module here (after fixing its errors) is the only allowed edit.
 FROZEN_OFFENDERS = frozenset(
     {
-        "scripts.benchmark_database_queries",
     }
 )
 
