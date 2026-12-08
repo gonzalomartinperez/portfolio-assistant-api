@@ -522,7 +522,7 @@ def test_committed_baseline_carries_the_false_positive_breakdown():
     row = committed["hybrid"]["sweep"][0]
     abstain = row["by_family"]["abstain"]
     assert abstain["total"] == 21
-    assert abstain["with_evidence"] <= 10  # a ratchet: never above the pre-rule count
+    assert abstain["with_evidence"] == 5  # the committed baseline count (was 10 before the rule)
     assert sum(c["total"] for c in row["by_class"].values()) == 21
     assert not abstention_gate(committed, committed)["failed"]
 
