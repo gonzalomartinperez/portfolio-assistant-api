@@ -14,7 +14,6 @@ RUFF = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["ruff"]["lin
 FROZEN_OFFENDERS = frozenset(
     {
         "scripts/proxy_smoke.py",
-        "scripts/validate_skills.py",
     }
 )
 TOOLING_ROOTS = ("scripts/", "evals/", "scorecard/", "contracts/")

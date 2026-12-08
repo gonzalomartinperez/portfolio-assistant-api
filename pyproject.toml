@@ -197,7 +197,6 @@ max-complexity = 10
 # the list only shrinks (tests/tooling/test_complexity_ratchet.py). Refactor a function under
 # the limit, then delete its file from this list. Never add a file here.
 "scripts/proxy_smoke.py" = ["C901"]
-"scripts/validate_skills.py" = ["C901"]
 
 [tool.ruff.lint.flake8-type-checking]
 runtime-evaluated-base-classes = ["pydantic.BaseModel", "typing.TypedDict"]
