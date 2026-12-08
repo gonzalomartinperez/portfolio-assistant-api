@@ -1,0 +1,134 @@
+{
+ "alias-env": [
+  "checks: must inspect only the ci-gate result through env"
+ ],
+ "baseline": [],
+ "build-not-loaded": [
+  "container: worker build options"
+ ],
+ "concurrency": [
+  "cancel superseded pull request runs only"
+ ],
+ "container-shell": [
+  "container: scan steps cannot override bash pipefail"
+ ],
+ "default-permissions": [
+  "default token permissions",
+  "database: elevated permissions",
+  "container: elevated permissions"
+ ],
+ "dockle-widened": [
+  "container: 'Lint the API image with Dockle' widens the documented Dockle exceptions"
+ ],
+ "events-filtered": [
+  "required events cannot be filtered"
+ ],
+ "gate-condition": [
+  "static: must be gated on its own id in classify jobs"
+ ],
+ "gate-if": [
+  "ci-gate: must always run without permissions"
+ ],
+ "gate-needs": [
+  "ci-gate: must need every job except checks (mutation included)"
+ ],
+ "gate-step": [
+  "ci-gate: single shared action step with needs and expected"
+ ],
+ "image-check-filtered": [
+  "container: image check 'Verify pinned Dockle' absent or weakened",
+  "container: image check 'Verify pinned Dockle' filters findings",
+  "container: download in 'Verify pinned Dockle' lacks checksum check"
+ ],
+ "job-continue": [
+  "static: required work cannot be skipped"
+ ],
+ "job-inventory": [
+  "exact job inventory",
+  "mutation: name",
+  "mutation: isolated hosted runner",
+  "mutation: timeout",
+  "mutation: independent PR-only job with 60-minute budget",
+  "ci-gate: must need every job except checks (mutation included)"
+ ],
+ "job-name": [
+  "static: name"
+ ],
+ "job-permissions": [
+  "static: elevated permissions"
+ ],
+ "job-runner": [
+  "static: isolated hosted runner"
+ ],
+ "job-timeout": [
+  "database: timeout"
+ ],
+ "mutation-timeout": [
+  "mutation: independent PR-only job with 60-minute budget"
+ ],
+ "needs-graph": [
+  "database: dependency graph"
+ ],
+ "postgres-scan-bypass": [
+  "container: complete PostgreSQL inventory and all-critical gate required"
+ ],
+ "profile-map": [
+  "profile map: required check must be ci-gate"
+ ],
+ "pull-request-target": [
+  "pull_request_target is forbidden"
+ ],
+ "secrets-gated": [
+  "secrets: must run unconditionally"
+ ],
+ "standalone-nightly": [],
+ "standalone-nightly-loose": [
+  "nightly: top-level permissions must be empty",
+  "nightly: no pull request triggers",
+  "nightly.scorecard: explicit job permissions",
+  "nightly.scorecard: step failure hidden",
+  "nightly.scorecard: step failure hidden",
+  "nightly.scorecard: step failure hidden",
+  "nightly.scorecard: step failure hidden",
+  "nightly.scorecard: step failure hidden",
+  "nightly.scorecard: step failure hidden",
+  "nightly.scorecard: step failure hidden",
+  "nightly.scorecard: step failure hidden",
+  "nightly.scorecard: step failure hidden",
+  "nightly.scorecard: step failure hidden"
+ ],
+ "standalone-scorecard": [],
+ "standalone-scorecard-loose": [
+  "scorecard: top-level permissions must be empty",
+  "scorecard: no pull request triggers",
+  "scorecard.analysis: explicit job permissions",
+  "scorecard.analysis: step failure hidden",
+  "scorecard.analysis: step failure hidden",
+  "scorecard.analysis: step failure hidden",
+  "scorecard.analysis: step failure hidden"
+ ],
+ "standalone-vuln-daily": [],
+ "standalone-vuln-daily-loose": [
+  "vuln-daily: top-level permissions must be empty",
+  "vuln-daily: no pull request triggers",
+  "vuln-daily.vuln: explicit job permissions"
+ ],
+ "step-hidden": [
+  "static: step failure hidden"
+ ],
+ "step-unpinned": [
+  "static: unpinned action"
+ ],
+ "verification-absent": [
+  "contract: meaningful application verification absent"
+ ],
+ "worker-cache": [
+  "container: worker build cannot export cache"
+ ],
+ "workflow-name": [
+  "workflow name"
+ ],
+ "workflow-shell": [
+  "runtime gates require the explicit bash pipefail shell"
+ ]
+}

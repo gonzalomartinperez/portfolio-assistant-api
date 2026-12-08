@@ -18,7 +18,6 @@ FROZEN_OFFENDERS = frozenset(
         "scorecard.ratchet",
         "scorecard.__main__",
         "scripts.benchmark_database_queries",
-        "scripts.ci_profile",
         "scripts.evaluate_assistant",
         "scripts.readme_results",
         "scripts.refresh_corpus",
