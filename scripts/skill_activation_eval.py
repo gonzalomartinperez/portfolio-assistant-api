@@ -258,7 +258,7 @@ def overall(skills: dict[str, SkillScore], split: str) -> Summary:
 def merge(existing: Results | None, fresh: Results) -> Results:
     """Merge a new run into an earlier file: keep each skill's `first`, replace `final`."""
     skills: dict[str, Entry] = {}
-    previous: dict[str, Entry] = existing["skills"] if existing else {}
+    previous: dict[str, Entry] = existing.get("skills", {}) if existing else {}
     for name, entry in fresh["skills"].items():
         first = previous[name]["first"] if name in previous else entry["final"]
         skills[name] = {"first": first, "final": entry["final"]}
