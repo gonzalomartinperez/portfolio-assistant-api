@@ -96,8 +96,9 @@ the intent of that test, that a place name does not flip the language, holds.
 - Bad: function words cannot tell Spanish from Portuguese or Italian when a text has almost none of the
   distinguishing ones; the margin requirement returns `None` instead of guessing.
 - Supply chain: no new package; `uv.lock` only loses `lingua-language-detector`.
-- The image ratchet in `infra/docker/app/image.json` is tightened only from a CI-measured size, in a
-  follow-up commit to the pull request that introduces this change.
+- Image size, measured by the CI container job on this pull request (run 47920793916): `api` 564,638,440 ->
+  268,962,097 bytes (below the 500 MB budget), `worker` 663,049,794 -> 367,379,926 bytes. The ratchet in
+  `infra/docker/app/image.json` is lowered to 275,000,000 and 375,000,000 bytes (measured plus about 2%).
 
 ## Confirmation
 
