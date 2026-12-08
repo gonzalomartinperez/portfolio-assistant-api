@@ -330,13 +330,19 @@ def test_the_full_receipt_for_the_reviewed_report_is_stable():
         "created_at": "2026-10-17T00:00:00Z",
         "scanner": {
             "Version": "0.75.0",
-            "VulnerabilityDB": result["scanner"]["VulnerabilityDB"],
-            "JavaDB": result["scanner"]["JavaDB"],
+            "VulnerabilityDB": {"Version": 2, "UpdatedAt": "2026-10-17T01:00:00Z"},
+            "JavaDB": {"Version": 1, "UpdatedAt": "2026-10-17T01:00:00Z"},
         },
         "jackson_packages": [
             {"Name": "com.fasterxml.jackson.core:jackson-core", "Version": "2.22.3"}
         ],
-        "counts": result["counts"],
+        "counts": {
+            "critical": 1,
+            "fixable_critical": 0,
+            "fixable_high": 0,
+            "unresolved_high": 0,
+            "total": 1,
+        },
         "relevant_findings": [
             {
                 "VulnerabilityID": "CVE-synthetic-header",
