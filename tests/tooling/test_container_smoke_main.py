@@ -154,7 +154,7 @@ def run(monkeypatch, tmp_path, scenario, capsys):
     try:
         tool.main()
         outcome = "ok"
-    except BaseException as error:  # noqa: BLE001 - the scenario outcome is the exception itself
+    except BaseException as error:  # noqa: BLE001, RUF100 - the scenario outcome is the exception itself
         outcome = f"{type(error).__name__}: {error}"
     return world, outcome, capsys.readouterr().out
 
