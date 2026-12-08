@@ -216,8 +216,10 @@ def test_first_delta_is_taken_from_the_provider_not_the_buffered_body():
         return recorder.first_text_at[0] - started
 
     first = asyncio.run(go())
-    assert 0.04 < first < 0.15  # well before the end of the stream
-    assert stamps[-1] > first + 0.15
+    # Sleeps only ever last longer under load, so assert orderings that hold at any speed: the first
+    # text is stamped after the first sleep, and the stream ends at least the second sleep later.
+    assert first >= 0.04
+    assert stamps[-1] - first >= 0.18  # a buffered body would stamp the first text at the end
 
 
 def test_item_context_approves_allowlisted_hosts_and_canonical_urls():
