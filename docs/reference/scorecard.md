@@ -25,8 +25,9 @@ Criteria without a collector yet (guard violations and negative fixtures in D1, 
 
 Collected from the nightly's own artifacts (criteria only, no ratchet): `D1.import_linter` passes with 0 broken and at
 least 5 kept contracts, `D2.max_cc` and `D2.dead_code` pass at 0 findings. `D3.mutation_score` compares the receipt-bound
-`mutation.score` (the weekly campaign's killed share) with the strictest per-group `target` in
-`tests/mutation-baseline.json`; an unreadable baseline, a missing score or a score without a receipt stays `unmet`.
+`mutation.score` (the aggregate killed share of the weekly campaign) with the strictest per-group `target` in
+`tests/mutation-baseline.json` (85, graders). It is a coarse aggregate check: the per-group floors and ratchets are enforced
+by `scripts/mutation_gate.py` against that same file, not by the scorecard; an unreadable baseline, a missing score or a score without a receipt stays `unmet`.
 A tool that did not finish (no `Contracts:` line, no `exit=` line, invalid JSON) is `missing`, never zero findings.
 
 ## CI artifacts bound to a commit

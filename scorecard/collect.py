@@ -95,6 +95,14 @@ def read_json(path: Path) -> object:
         return None
 
 
+def read_text(path: Path) -> str | None:
+    """Return the file text (undecodable bytes replaced), or None when it is unreadable."""
+    try:
+        return path.read_text(errors="replace")
+    except OSError:
+        return None
+
+
 def ruff_findings(path: Path) -> float | None:
     """Count the findings in a Ruff JSON report, or None when unavailable."""
     data = read_json(path)
@@ -103,9 +111,8 @@ def ruff_findings(path: Path) -> float | None:
 
 def mypy_errors(path: Path) -> float | None:
     """Extract the mypy error count from its text output, or None when unavailable."""
-    try:
-        text = path.read_text()
-    except OSError:
+    text = read_text(path)
+    if text is None:
         return None
     if match := re.search(r"^Found (\d+) errors? in", text, re.MULTILINE):
         return int(match[1])
@@ -114,9 +121,8 @@ def mypy_errors(path: Path) -> float | None:
 
 def import_linter_contracts(path: Path) -> tuple[float, float] | None:
     """Return (kept, broken) from `lint-imports` output, or None when it did not finish."""
-    try:
-        text = path.read_text()
-    except OSError:
+    text = read_text(path)
+    if text is None:
         return None
     if match := re.search(r"^Contracts: (\d+) kept, (\d+) broken\.", text, re.MULTILINE):
         return int(match[1]), int(match[2])
@@ -125,14 +131,15 @@ def import_linter_contracts(path: Path) -> tuple[float, float] | None:
 
 def vulture_findings(path: Path) -> float | None:
     """Count vulture findings; the file must end with `exit=N` where 0 is clean and 3 is findings."""
-    try:
-        text = path.read_text()
-    except OSError:
+    text = read_text(path)
+    if text is None:
         return None
     status = re.search(r"^exit=(\d+)\s*$", text, re.MULTILINE)
     if status is None or int(status[1]) not in (0, 3):
         return None
-    return len(re.findall(r"^\S+:\d+: .+\(\d+% confidence\)\s*$", text, re.MULTILINE))
+    count = len(re.findall(r"^\S+:\d+: .+\(\d+% confidence\)\s*$", text, re.MULTILINE))
+    # Exit 3 means findings and exit 0 means none: a count that disagrees is an unparsed report.
+    return count if (count > 0) == (int(status[1]) == 3) else None
 
 
 def junit_totals(path: Path) -> dict[str, int] | None:
@@ -348,7 +355,7 @@ def build_criteria(m: Metrics, root: Path) -> dict[str, Criterion]:
                 "mutation_score",
                 val("mutation.score") if threshold is not None else None,
                 lambda v: v >= (threshold or 0),
-                f">= {threshold} (strictest group target in tests/mutation-baseline.json)",
+                f">= {threshold} (aggregate score vs the strictest group target; per-group floors: tests/mutation-baseline.json)",
             ),
             criterion("D3", "tests_failing", val("tests.unit.failures"), lambda v: v == 0, "== 0"),
             criterion(

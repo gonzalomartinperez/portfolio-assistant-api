@@ -50,6 +50,8 @@ def test_import_linter_output_is_parsed_or_missing(tmp_path, text, expected):
         (FINDING, None),  # no exit line: the tool did not finish
         ("Traceback\nexit=1\n", None),  # a crash is not a finding count
         ("", None),
+        ("exit=3\n", None),  # findings reported but none parsed
+        (FINDING + "exit=0\n", None),  # clean exit with findings in the text
     ],
 )
 def test_vulture_output_needs_its_exit_line(tmp_path, text, expected):
@@ -164,3 +166,26 @@ def test_the_nightly_writes_every_artifact_the_collectors_read():
     assert workflow.index("artifacts/vulture.txt") < workflow.index("scorecard collect")
     assert "lint.extend-select=[]" in workflow  # only C901 counts, not the whole extended ruleset
     assert "--select C901" in workflow
+
+
+@pytest.mark.parametrize(
+    ("name", "criterion"),
+    [
+        ("import-linter.txt", "D1.import_linter"),
+        ("vulture.txt", "D2.dead_code"),
+        ("mypy.txt", "D2.mypy_errors"),
+    ],
+)
+def test_non_utf8_text_inputs_are_unmet_and_never_crash_collect(tmp_path, name, criterion):
+    art = tmp_path / "artifacts"
+    art.mkdir()
+    (art / name).write_bytes(b"\xff\xfe\x00garbage \xfa")
+
+    assert status(tmp_path, criterion, art) == "unmet"
+
+
+def test_a_valid_report_with_stray_bytes_is_still_parsed(tmp_path):
+    path = tmp_path / "import-linter.txt"
+    path.write_bytes(b"\xff noise\nContracts: 5 kept, 0 broken.\n")
+
+    assert import_linter_contracts(path) == (5, 0)
