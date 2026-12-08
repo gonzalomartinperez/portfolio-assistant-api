@@ -30,7 +30,7 @@ Hybrid (the production strategy) by family:
 
 - Hybrid Recall@5 is 0.810, below the 0.90 target; lexical alone (0.836) beats hybrid in the fixture lane, and the graph marginal contribution (hybrid minus hybrid without graph) is -0.0115 Recall@5. Both feed the H1 to H5 ablations and the Neo4j decision (PAA-D12); they are fixture-lane numbers until the semantic lane exists.
 - EN−ES gap on hybrid is -0.033 (paired -0.037): 3.3 pp, slightly above the 3 pp target, with Spanish ahead of English. The vector lane gap (-0.191) reflects the fixture hash embeddings, not the production model.
-- Abstention experiment (hybrid, lexical-score proxy): no threshold removes spurious evidence without losing answerable Recall@5 (best harmless threshold 0, 0 spurious sources removed; 10 of 21 no-answer queries return evidence at threshold 0). A score threshold is not a viable abstention signal on this corpus; `evidence_sufficient` needs a different signal (follow-up).
+- Abstention experiment (hybrid, lexical-score proxy): no threshold removes spurious evidence without losing answerable Recall@5 (best harmless threshold 0, 0 spurious sources removed; 5 of 21 no-answer queries return evidence at threshold 0 after the personal-data rule, down from 10 of 21; remaining: the hiring-commitment, news, code and medical requests). A score threshold is not a viable abstention signal on this corpus; `evidence_sufficient` needs a different signal (follow-up).
 
 ## Ablations H1 to H5
 
