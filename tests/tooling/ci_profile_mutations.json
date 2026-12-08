@@ -1,7 +1,4 @@
 {
- "alias-env": [
-  "checks: must inspect only the ci-gate result through env"
- ],
  "baseline": [],
  "build-not-loaded": [
   "container: worker build options"
@@ -30,7 +27,7 @@
   "ci-gate: must always run without permissions"
  ],
  "gate-needs": [
-  "ci-gate: must need every job except checks (mutation included)"
+  "ci-gate: must need every other job (mutation included)"
  ],
  "gate-step": [
   "ci-gate: single shared action step with needs and expected"
@@ -49,7 +46,7 @@
   "mutation: isolated hosted runner",
   "mutation: timeout",
   "mutation: independent PR-only job with 60-minute budget",
-  "ci-gate: must need every job except checks (mutation included)"
+  "ci-gate: must need every other job (mutation included)"
  ],
  "job-name": [
   "static: name"

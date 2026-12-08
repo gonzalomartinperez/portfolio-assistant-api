@@ -26,7 +26,7 @@ Private vps-ops owns production composition, shared resources and Coolify execut
 
 1. Release profile: `.github/ci-profile.json` maps `develop -> main` to the `release` profile, which runs every job
    (secrets, security, workflows, static, database, container, contract; [CI profiles](../../../docs/reference/ci.md)). Read
-   `gh pr checks <n>`: `Required checks` and `ci-gate` must be green on the current head. Also read what sits
+   `gh pr checks <n>`: `ci-gate` must be green on the current head. Also read what sits
    outside `ci-gate`: the advisory PR `mutation` job and `mutation-weekly.yml` (`scripts.mutation_gate`, ratchets in
    `tests/mutation-baseline.json`), `load-nightly.yml` (budgets in `evals/baselines/budgets.json`), the nightly
    scorecard and `cross-repo.yml`. Coverage floors (`tests/coverage-floors.json`) and the contract job
