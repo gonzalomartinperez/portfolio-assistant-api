@@ -148,3 +148,52 @@ def test_application_database_image_requires_repository_provenance(containers, t
     else:
         with pytest.raises(ValueError, match="provenance"):
             validate_targets(config(), inspect=inspect(containers))
+
+
+@pytest.mark.parametrize(
+    ("fault", "message"),
+    [
+        ("wrong-project", "evaluation service belongs to a different Compose project"),
+        ("wrong-service", "evaluation service belongs to a different Compose project"),
+        ("wrong-port", "evaluation endpoint does not match its owned container"),
+        ("stopped", "evaluation service identity is not an active database"),
+        ("public-binding", "evaluation endpoint does not match its owned container"),
+        ("wrong-image", "evaluation service identity is not an active database"),
+        ("no-binding", "evaluation endpoint does not match its owned container"),
+    ],
+)
+def test_each_fault_reports_its_own_message(fault, message, containers):
+    data = deepcopy(containers)
+    target = data[0]
+    ports = next(iter(target["NetworkSettings"]["Ports"].values()))
+    if fault == "wrong-project":
+        target["Config"]["Labels"]["com.docker.compose.project"] = "another-agent"
+    elif fault == "wrong-service":
+        target["Config"]["Labels"]["com.docker.compose.service"] = "neo4j"
+    elif fault == "wrong-port":
+        ports[0]["HostPort"] = "1"
+    elif fault == "stopped":
+        target["State"]["Running"] = False
+    elif fault == "public-binding":
+        ports.append({"HostIp": "0.0.0.0", "HostPort": "55444"})
+    elif fault == "no-binding":
+        ports.clear()
+    else:
+        target["Config"]["Image"] = "unrelated:latest"
+    with pytest.raises(ValueError, match=message):
+        validate_targets(config(), inspect=inspect(data))
+
+
+def test_github_actions_may_publish_on_all_interfaces(containers, monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    data = deepcopy(containers)
+    next(iter(data[0]["NetworkSettings"]["Ports"].values())).append(
+        {"HostIp": "0.0.0.0", "HostPort": "55444"}
+    )
+    validate_targets(config(), inspect=inspect(data))
+
+
+def test_invalid_container_identifiers_are_rejected(containers, monkeypatch):
+    monkeypatch.setenv("EVALUATION_POSTGRES_CONTAINER", "bad name; rm -rf")
+    with pytest.raises(ValueError, match="invalid evaluation container identifiers"):
+        validate_targets(config(), inspect=inspect(containers))

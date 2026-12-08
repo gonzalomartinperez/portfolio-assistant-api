@@ -29,40 +29,44 @@ WALL_CLOCK_READS = {
 }
 
 
-def wall_clock_errors(module: str, source: str) -> list[str]:
-    """Ban wall-clock reads (calls, references and aliases) outside the clock adapter."""
-    if module == CLOCK_MODULE:
-        return []
-    tree = ast.parse(source)
+def _import_aliases(tree: ast.AST, module: str) -> tuple[dict[str, str], list[str]]:
+    """Map imported names to their qualified names and flag wall-clock `from` imports."""
     qualified: dict[str, str] = {}
-    errors = []
+    errors: list[str] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.asname:
-                    qualified[alias.asname] = alias.name
-                else:
-                    root = alias.name.split(".")[0]
-                    qualified[root] = root
+                root = alias.name.split(".")[0]
+                qualified[alias.asname or root] = alias.name if alias.asname else root
         elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
             for alias in node.names:
                 full = f"{node.module}.{alias.name}"
                 qualified[alias.asname or alias.name] = full
                 if full in WALL_CLOCK_READS:
                     errors.append(f"{module}: wall-clock import {full}; inject Clock")
+    return qualified, errors
 
-    def resolve(node: ast.expr) -> str | None:
-        if isinstance(node, ast.Name):
-            return qualified.get(node.id)
-        if isinstance(node, ast.Attribute):
-            base = resolve(node.value)
-            return f"{base}.{node.attr}" if base else None
-        return None
 
+def _resolve(node: ast.expr, qualified: dict[str, str]) -> str | None:
+    """Resolve a name or attribute chain to its qualified dotted name, when it is imported."""
+    if isinstance(node, ast.Name):
+        return qualified.get(node.id)
+    if isinstance(node, ast.Attribute):
+        base = _resolve(node.value, qualified)
+        return f"{base}.{node.attr}" if base else None
+    return None
+
+
+def wall_clock_errors(module: str, source: str) -> list[str]:
+    """Ban wall-clock reads (calls, references and aliases) outside the clock adapter."""
+    if module == CLOCK_MODULE:
+        return []
+    tree = ast.parse(source)
+    qualified, errors = _import_aliases(tree, module)
     errors.extend(
-        f"{module}: wall-clock read {resolve(node)}; inject Clock"
+        f"{module}: wall-clock read {_resolve(node, qualified)}; inject Clock"
         for node in ast.walk(tree)
-        if isinstance(node, ast.Attribute) and resolve(node) in WALL_CLOCK_READS
+        if isinstance(node, ast.Attribute) and _resolve(node, qualified) in WALL_CLOCK_READS
     )
     return errors
 

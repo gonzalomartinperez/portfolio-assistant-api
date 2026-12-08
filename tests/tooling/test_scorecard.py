@@ -324,3 +324,23 @@ def test_the_recruiter_lens_is_read_as_a_judged_axis(tmp_path):
     result = collect(tmp_path, tmp_path)
     assert result["metrics"]["judged.Recruiter"]["value"] == 83
     assert result["judged"]["scores"]["Recruiter"] == 83
+
+
+def test_wrong_typed_json_fields_read_as_missing_not_as_numbers(tmp_path):
+    (tmp_path / "golden.json").write_text('{"passed": "9", "total": 10}')
+    (tmp_path / "flaky.json").write_text('{"flaky": "0", "pr_ci": {"p50_minutes": true}}')
+    (tmp_path / "image-sizes.json").write_text('{"api_bytes": "5", "worker_bytes": 6}')
+    (tmp_path / "ruff-backlog.json").write_text('{"total": "1", "by_family": {"D": "2"}}')
+    metrics = collect(tmp_path, tmp_path)["metrics"]
+    assert metrics["eval.golden_pass_rate"]["status"] == "missing"
+    assert metrics["tests.flaky_30d"]["status"] == "missing"
+    assert metrics["ci.pr_p50_minutes"]["status"] == "missing"
+    assert metrics["image.api_bytes"]["status"] == "missing"
+    assert metrics["image.worker_bytes"]["value"] == 6
+    assert metrics["static.ruff_backlog_total"]["status"] == "missing"
+    assert metrics["static.ruff_backlog.D"]["status"] == "missing"
+
+
+def test_a_golden_total_of_zero_is_not_a_rate(tmp_path):
+    (tmp_path / "golden.json").write_text('{"passed": 0, "total": 0}')
+    assert collect(tmp_path, tmp_path)["metrics"]["eval.golden_pass_rate"]["status"] == "missing"
