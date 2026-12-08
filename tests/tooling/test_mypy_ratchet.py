@@ -16,9 +16,6 @@ FROZEN_OFFENDERS = frozenset(
     {
         "scripts.benchmark_database_queries",
         "scripts.ci_profile",
-        "scripts.evaluate_assistant",
-        "scripts.refresh_corpus",
-        "scripts.skill_activation_eval",
     }
 )
 
