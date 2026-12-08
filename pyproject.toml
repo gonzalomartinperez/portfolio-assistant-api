@@ -196,7 +196,6 @@ max-complexity = 10
 # Complexity ratchet (C901, limit 10): the offenders below keep their existing complexity and
 # the list only shrinks (tests/tooling/test_complexity_ratchet.py). Refactor a function under
 # the limit, then delete its file from this list. Never add a file here.
-"scripts/proxy_smoke.py" = ["C901"]
 
 [tool.ruff.lint.flake8-type-checking]
 runtime-evaluated-base-classes = ["pydantic.BaseModel", "typing.TypedDict"]

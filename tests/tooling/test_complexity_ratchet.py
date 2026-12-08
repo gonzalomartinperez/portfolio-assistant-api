@@ -13,7 +13,6 @@ RUFF = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["ruff"]["lin
 # Frozen on 2026-12-05 when C901 started covering scripts, evals, scorecard and contracts.
 FROZEN_OFFENDERS = frozenset(
     {
-        "scripts/proxy_smoke.py",
     }
 )
 TOOLING_ROOTS = ("scripts/", "evals/", "scorecard/", "contracts/")
