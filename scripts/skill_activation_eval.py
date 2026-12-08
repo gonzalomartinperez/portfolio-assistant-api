@@ -21,6 +21,81 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, NotRequired, TypedDict
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+
+class Query(TypedDict):
+    """One trigger query of a skill's `triggers.json`."""
+
+    query: str
+    split: str
+    should_trigger: bool
+
+
+class Scored(TypedDict):
+    """What a summary needs from a scored query."""
+
+    should_trigger: bool
+    triggered_fraction: float | None
+
+
+class Row(Scored):
+    """One scored query with its router picks."""
+
+    query: str
+    split: str
+    picks: list[str]
+    errors: int
+    passed: bool | None
+
+
+class Summary(TypedDict):
+    """Confusion counts and ratios for one split."""
+
+    queries: int
+    errored: int
+    tp: int
+    fp: int
+    fn: int
+    tn: int
+    precision: float | None
+    recall: float | None
+    accuracy: float | None
+
+
+class SkillScore(TypedDict):
+    """The scored queries of one skill and their per-split summaries."""
+
+    errors: int
+    splits: dict[str, Summary]
+    queries: list[Row]
+    description_sha256: NotRequired[str]
+
+
+class Entry(TypedDict):
+    """A skill's first and final scores (`first` is set when the run is merged)."""
+
+    final: SkillScore
+    first: NotRequired[SkillScore]
+
+
+class Results(TypedDict):
+    """The evaluation file."""
+
+    generated: str
+    router_model: str
+    split: str
+    runs_override: int | None
+    threshold: float
+    errors: int
+    skills: dict[str, Entry]
+    overall_first: NotRequired[dict[str, Summary]]
+    overall_final: NotRequired[dict[str, Summary]]
+    errors_in_file: NotRequired[int]
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / ".agents" / "skills"
@@ -108,18 +183,23 @@ def judge(should_trigger: bool, share: float) -> bool:
     return (share >= THRESHOLD) == should_trigger
 
 
-def summarize(rows: list[dict]) -> dict:
+def summarize(rows: Sequence[Scored]) -> Summary:
     """Confusion counts and precision, recall, accuracy for one set of scored queries.
 
     Queries whose every router call failed have no fraction; they are counted in `errored` and
     left out of every ratio instead of being scored as "not triggered".
     """
     errored = sum(r["triggered_fraction"] is None for r in rows)
+    shares = [
+        (r["should_trigger"], r["triggered_fraction"])
+        for r in rows
+        if r["triggered_fraction"] is not None
+    ]
     rows = [r for r in rows if r["triggered_fraction"] is not None]
-    tp = sum(r["should_trigger"] and r["triggered_fraction"] >= THRESHOLD for r in rows)
-    fn = sum(r["should_trigger"] and r["triggered_fraction"] < THRESHOLD for r in rows)
-    fp = sum(not r["should_trigger"] and r["triggered_fraction"] >= THRESHOLD for r in rows)
-    tn = sum(not r["should_trigger"] and r["triggered_fraction"] < THRESHOLD for r in rows)
+    tp = sum(want and share >= THRESHOLD for want, share in shares)
+    fn = sum(want and share < THRESHOLD for want, share in shares)
+    fp = sum(not want and share >= THRESHOLD for want, share in shares)
+    tn = sum(not want and share < THRESHOLD for want, share in shares)
 
     def ratio(top: int, bottom: int) -> float | None:
         return round(top / bottom, 4) if bottom else None
@@ -137,9 +217,9 @@ def summarize(rows: list[dict]) -> dict:
     }
 
 
-def score_skill(skill: str, queries: list[dict], picks: dict[str, list[str]]) -> dict:
+def score_skill(skill: str, queries: list[Query], picks: dict[str, list[str]]) -> SkillScore:
     """Score every query of one skill and summarize per split."""
-    rows = []
+    rows: list[Row] = []
     for item in queries:
         runs = picks[item["query"]]
         share = fraction(runs, skill)
@@ -161,9 +241,9 @@ def score_skill(skill: str, queries: list[dict], picks: dict[str, list[str]]) ->
     }
 
 
-def overall(skills: dict[str, dict], split: str) -> dict:
+def overall(skills: dict[str, SkillScore], split: str) -> Summary:
     """Pool the counts of every skill for one split."""
-    pooled = [
+    pooled: list[Scored] = [
         {
             "should_trigger": row["should_trigger"],
             "triggered_fraction": row["triggered_fraction"],
@@ -175,10 +255,10 @@ def overall(skills: dict[str, dict], split: str) -> dict:
     return summarize(pooled)
 
 
-def merge(existing: dict | None, fresh: dict) -> dict:
+def merge(existing: Results | None, fresh: Results) -> Results:
     """Merge a new run into an earlier file: keep each skill's `first`, replace `final`."""
-    skills: dict[str, dict] = {}
-    previous = (existing or {}).get("skills", {})
+    skills: dict[str, Entry] = {}
+    previous: dict[str, Entry] = existing.get("skills", {}) if existing else {}
     for name, entry in fresh["skills"].items():
         first = previous[name]["first"] if name in previous else entry["final"]
         skills[name] = {"first": first, "final": entry["final"]}
@@ -223,7 +303,7 @@ def ask_router(prompt: str, timeout: int = 180, attempts: int = 2) -> str:
     return ERROR
 
 
-def load_queries(skill: str, root: Path = SKILLS) -> tuple[list[dict], int]:
+def load_queries(skill: str, root: Path = SKILLS) -> tuple[list[Query], int]:
     """Read one skill's trigger queries and its runs_per_query."""
     data = json.loads((root / skill / "evals" / "triggers.json").read_text())
     if data["skill"] != skill:
@@ -231,7 +311,7 @@ def load_queries(skill: str, root: Path = SKILLS) -> tuple[list[dict], int]:
     return data["queries"], int(data["runs_per_query"])
 
 
-def run(args: argparse.Namespace) -> dict:
+def run(args: argparse.Namespace) -> Results:
     """Evaluate skill activation for the selected skills and split and return the results."""
     catalog = load_catalog()
     names = list(catalog)
@@ -241,7 +321,7 @@ def run(args: argparse.Namespace) -> dict:
         raise SystemExit(f"unknown skills: {', '.join(unknown)}")
     wanted = SPLITS if args.split == "all" else (args.split,)
     jobs: list[tuple[str, str, int]] = []
-    queries: dict[str, list[dict]] = {}
+    queries: dict[str, list[Query]] = {}
     for skill in chosen:
         items, runs = load_queries(skill)
         queries[skill] = [i for i in items if i["split"] in wanted]
@@ -261,7 +341,7 @@ def run(args: argparse.Namespace) -> dict:
     picks: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     for (skill, query, _), answer in zip(jobs, answers, strict=True):
         picks[skill][query].append(answer)
-    skills = {}
+    skills: dict[str, Entry] = {}
     for skill in chosen:
         scored = score_skill(skill, queries[skill], picks[skill])
         digest = hashlib.sha256(catalog[skill].encode()).hexdigest()[:12]
@@ -278,7 +358,7 @@ def run(args: argparse.Namespace) -> dict:
     }
 
 
-def table(results: dict, split: str = "validation") -> str:
+def table(results: Results, split: str = "validation") -> str:
     """Markdown table of first and final numbers for one split."""
 
     def fmt(value: float | None) -> str:
@@ -305,16 +385,18 @@ def table(results: dict, split: str = "validation") -> str:
     return "\n".join(lines) + "\n"
 
 
-def finish(fresh: dict, out: Path) -> dict:
+def finish(fresh: Results, out: Path) -> Results:
     """Merge with an existing file, add overall numbers and write the JSON."""
-    existing = json.loads(out.read_text()) if out.exists() else None
+    existing: Results | None = json.loads(out.read_text()) if out.exists() else None
     for entry in fresh["skills"].values():
         entry["first"] = entry["final"]
     merged = merge(existing, fresh)
-    for label in ("first", "final"):
-        merged[f"overall_{label}"] = {
-            s: overall({n: e[label] for n, e in merged["skills"].items()}, s) for s in SPLITS
-        }
+    merged["overall_first"] = {
+        s: overall({n: e["first"] for n, e in merged["skills"].items()}, s) for s in SPLITS
+    }
+    merged["overall_final"] = {
+        s: overall({n: e["final"] for n, e in merged["skills"].items()}, s) for s in SPLITS
+    }
     merged["errors_in_file"] = sum(
         entry["final"].get("errors", 0) for entry in merged["skills"].values()
     )

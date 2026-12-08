@@ -5,7 +5,9 @@ import re
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+
+from scorecard.schema import Criterion, Judged, Metric, Scorecard
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -48,14 +50,19 @@ AXES = (
 )
 
 
-def metric(value: float | None, source: str) -> dict:
+def metric(value: float | None, source: str) -> Metric:
     """Build a metric record, marking it missing when there is no value."""
     if value is None:
         return {"value": None, "status": "missing", "source": source}
     return {"value": value, "status": "ok", "source": source}
 
 
-def usable(receipts: dict | None, file: str, sha: str | None) -> bool:
+def number(value: object) -> float | None:
+    """Return a JSON number as a float-compatible value, or None for anything else."""
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def usable(receipts: dict[str, object] | None, file: str, sha: str | None) -> bool:
     """Whether a CI-fed input may be read: with receipts present it needs its own receipt.
 
     `receipts` is None for a local collect (no `receipts.json`), where every input is read as
@@ -70,7 +77,7 @@ def usable(receipts: dict | None, file: str, sha: str | None) -> bool:
     return file == "mutation.json" or sha is None or found.get("sha") == sha
 
 
-def with_receipt(record: dict, receipts: dict, file: str) -> dict:
+def with_receipt(record: Metric, receipts: dict[str, object], file: str) -> Metric:
     """Attach the producing commit and run to a metric that came from a CI artifact."""
     found = receipts.get(file)
     if record["status"] == "ok" and isinstance(found, dict):
@@ -148,34 +155,37 @@ def judged_scores(root: Path) -> tuple[str | None, dict[str, int]]:
     return latest.name, scores
 
 
-def collect(artifacts: Path, root: Path = Path(), sha: str | None = None) -> dict:
-    """Aggregate the build artifacts and repository evidence into scorecard metrics."""
-    m: dict[str, dict] = {}
-    loaded_receipts = read_json(artifacts / "receipts.json")
-    # A receipts file that exists but cannot be parsed trusts nothing, never the local mode.
-    receipts_present = (artifacts / "receipts.json").exists()
-    fed = (
-        loaded_receipts if isinstance(loaded_receipts, dict) else ({} if receipts_present else None)
-    )
-    receipts = fed or {}
+Metrics = dict[str, Metric]
 
-    def ci_input(name: str) -> Path:
-        """Path of a CI-fed input, or a path that does not exist when it is not trusted."""
-        return artifacts / name if usable(fed, name, sha) else artifacts / "untrusted" / name
 
-    m["static.ruff_findings"] = metric(
-        ruff_findings(artifacts / "ruff.json"), "artifacts/ruff.json"
+def static_metrics(artifacts: Path) -> Metrics:
+    """Lint, type-check and ruff backlog measurements."""
+    m: Metrics = {
+        "static.ruff_findings": metric(
+            ruff_findings(artifacts / "ruff.json"), "artifacts/ruff.json"
+        ),
+        "static.mypy_errors": metric(mypy_errors(artifacts / "mypy.txt"), "artifacts/mypy.txt"),
+        "static.mypy_strict_app_errors": metric(
+            mypy_errors(artifacts / "mypy-strict-app.txt"), "artifacts/mypy-strict-app.txt"
+        ),
+    }
+    loaded = read_json(artifacts / "ruff-backlog.json")
+    backlog = loaded if isinstance(loaded, dict) else {}
+    m["static.ruff_backlog_total"] = metric(
+        number(backlog.get("total")), "artifacts/ruff-backlog.json"
     )
-    m["static.mypy_errors"] = metric(mypy_errors(artifacts / "mypy.txt"), "artifacts/mypy.txt")
-    m["static.mypy_strict_app_errors"] = metric(
-        mypy_errors(artifacts / "mypy-strict-app.txt"), "artifacts/mypy-strict-app.txt"
-    )
-    backlog = read_json(artifacts / "ruff-backlog.json")
-    backlog = backlog if isinstance(backlog, dict) else {}
-    m["static.ruff_backlog_total"] = metric(backlog.get("total"), "artifacts/ruff-backlog.json")
-    for name, count in (backlog.get("by_family") or {}).items():
-        m[f"static.ruff_backlog.{name}"] = metric(count, "artifacts/ruff-backlog.json")
-    lanes = {}
+    families = backlog.get("by_family")
+    for name, count in (families if isinstance(families, dict) else {}).items():
+        m[f"static.ruff_backlog.{name}"] = metric(number(count), "artifacts/ruff-backlog.json")
+    return m
+
+
+def lane_metrics(
+    artifacts: Path, ci_input: Callable[[str], Path], receipts: dict[str, object]
+) -> Metrics:
+    """Unit and integration junit totals and the integration share."""
+    m: Metrics = {}
+    lanes: dict[str, dict[str, int] | None] = {}
     for lane in ("unit", "integration"):
         totals = junit_totals(
             ci_input(f"{lane}.xml") if lane == "integration" else artifacts / f"{lane}.xml"
@@ -189,82 +199,97 @@ def collect(artifacts: Path, root: Path = Path(), sha: str | None = None) -> dic
             )
     # The unit lane is this run's own junit; the integration lane is the trusted CI input (or the
     # local one), so the share is measured whenever both exist and the gate can actually run.
-    both = lanes["unit"] and lanes["integration"]
+    unit, integration = lanes["unit"], lanes["integration"]
     share = None
-    if both:
-        all_tests = lanes["unit"]["total"] + lanes["integration"]["total"]
-        share = lanes["integration"]["total"] / all_tests if all_tests else None
+    if unit and integration:
+        all_tests = unit["total"] + integration["total"]
+        share = integration["total"] / all_tests if all_tests else None
     m["tests.integration_share"] = metric(share, "unit.xml and integration.xml")
+    return m
+
+
+def ci_metrics(
+    artifacts: Path, ci_input: Callable[[str], Path], receipts: dict[str, object]
+) -> Metrics:
+    """Coverage, mutation, flake, duration and image measurements from CI artifacts."""
+    m: Metrics = {}
     cov = coverage_rates(ci_input("coverage.xml"))
-    m["coverage.line_rate"] = with_receipt(
-        metric(cov["line"] if cov else None, "coverage.xml (CI artifact coverage-combined)"),
-        receipts,
-        "coverage.xml",
-    )
-    m["coverage.branch_rate"] = with_receipt(
-        metric(cov["branch"] if cov else None, "coverage.xml (CI artifact coverage-combined)"),
-        receipts,
-        "coverage.xml",
-    )
+    source = "coverage.xml (CI artifact coverage-combined)"
+    for key, field in (("line_rate", "line"), ("branch_rate", "branch")):
+        m[f"coverage.{key}"] = with_receipt(
+            metric(cov[field] if cov else None, source), receipts, "coverage.xml"
+        )
     mutation = read_json(ci_input("mutation.json"))
-    score = mutation.get("score") if isinstance(mutation, dict) else None
+    score = number(mutation.get("score")) if isinstance(mutation, dict) else None
     m["mutation.score"] = with_receipt(
         metric(score, "artifacts/mutation.json (weekly mutation run)"), receipts, "mutation.json"
     )
     flaky = read_json(artifacts / "flaky.json")
-    flaky_count = flaky.get("flaky") if isinstance(flaky, dict) else None
-    m["tests.flaky_30d"] = metric(flaky_count, "artifacts/flaky.json")
-    pr_ci = flaky.get("pr_ci") if isinstance(flaky, dict) else None
-    pr_ci = pr_ci if isinstance(pr_ci, dict) else {}
-    m["ci.pr_p50_minutes"] = metric(pr_ci.get("p50_minutes"), "artifacts/flaky.json")
-    m["ci.pr_p95_minutes"] = metric(pr_ci.get("p95_minutes"), "artifacts/flaky.json")
-    sizes = read_json(ci_input("image-sizes.json"))
-    sizes = sizes if isinstance(sizes, dict) else {}
+    report = flaky if isinstance(flaky, dict) else {}
+    m["tests.flaky_30d"] = metric(number(report.get("flaky")), "artifacts/flaky.json")
+    pr_ci = report.get("pr_ci")
+    durations = pr_ci if isinstance(pr_ci, dict) else {}
+    m["ci.pr_p50_minutes"] = metric(number(durations.get("p50_minutes")), "artifacts/flaky.json")
+    m["ci.pr_p95_minutes"] = metric(number(durations.get("p95_minutes")), "artifacts/flaky.json")
+    loaded = read_json(ci_input("image-sizes.json"))
+    sizes = loaded if isinstance(loaded, dict) else {}
     for name in ("api", "worker"):
         m[f"image.{name}_bytes"] = with_receipt(
-            metric(sizes.get(f"{name}_bytes"), "artifacts/image-sizes.json"),
+            metric(number(sizes.get(f"{name}_bytes")), "artifacts/image-sizes.json"),
             receipts,
             "image-sizes.json",
         )
+    return m
+
+
+def eval_metrics(artifacts: Path) -> Metrics:
+    """Golden replay pass rate."""
     golden = read_json(artifacts / "golden.json")
     rate = None
     if isinstance(golden, dict) and golden.get("total"):
-        rate = golden.get("passed", 0) / golden["total"]
-    m["eval.golden_pass_rate"] = metric(rate, "artifacts/golden.json")
-    source, scores = judged_scores(root)
-    for axis in AXES:
-        m[f"judged.{axis}"] = metric(
+        passed, total = number(golden.get("passed", 0)), number(golden["total"])
+        if passed is not None and total:
+            rate = passed / total
+    return {"eval.golden_pass_rate": metric(rate, "artifacts/golden.json")}
+
+
+def judged_metrics(source: str | None, scores: dict[str, int]) -> Metrics:
+    """One metric per judged axis from the latest score file."""
+    return {
+        f"judged.{axis}": metric(
             scores.get(axis),
             f"docs/evidence/scores/{source}" if source else "not yet scored",
         )
+        for axis in AXES
+    }
+
+
+def criterion(
+    axis: str, name: str, value: float | None, ok: Callable[[float], bool], rule: str
+) -> tuple[str, Criterion]:
+    """Judge one criterion: `unmet` without a value, else `pass` or `fail`."""
+    status = "unmet" if value is None else ("pass" if ok(value) else "fail")
+    return f"{axis}.{name}", {"axis": axis, "status": status, "value": value, "rule": rule}
+
+
+def build_criteria(m: Metrics, root: Path) -> dict[str, Criterion]:
+    """Evaluate the criteria that have a collector, then list the pending ones as unmet."""
 
     def val(key: str) -> float | None:
         return m[key]["value"]
 
-    def criterion(
-        axis: str, name: str, value: float | None, ok: Callable[[Any], bool], rule: str
-    ) -> tuple[str, dict]:
-        status = "unmet" if value is None else ("pass" if ok(value) else "fail")
-        return f"{axis}.{name}", {
-            "axis": axis,
-            "status": status,
-            "value": value,
-            "rule": rule,
-        }
-
-    unit_failures = val("tests.unit.failures")
     image = image_within_cap(root, m)
+    image_criterion: Criterion = {
+        "axis": "D6",
+        "status": "unmet" if image is None else ("pass" if image else "fail"),
+        "value": image,
+        "rule": "bytes <= infra/docker/app/image.json",
+    }
     criteria = dict(
         [
             criterion("D2", "mypy_errors", val("static.mypy_errors"), lambda v: v == 0, "== 0"),
-            criterion(
-                "D2",
-                "ruff_findings",
-                val("static.ruff_findings"),
-                lambda v: v == 0,
-                "== 0",
-            ),
-            criterion("D3", "tests_failing", unit_failures, lambda v: v == 0, "== 0"),
+            criterion("D2", "ruff_findings", val("static.ruff_findings"), lambda v: v == 0, "== 0"),
+            criterion("D3", "tests_failing", val("tests.unit.failures"), lambda v: v == 0, "== 0"),
             criterion(
                 "D3",
                 "branch_coverage",
@@ -287,19 +312,9 @@ def collect(artifacts: Path, root: Path = Path(), sha: str | None = None) -> dic
                 f"<= {PR_P95_MINUTES} min",
             ),
             criterion("D3", "flaky_30d", val("tests.flaky_30d"), lambda v: v == 0, "== 0"),
+            ("D6.image_within_ratchet", image_criterion),
             criterion(
-                "D6",
-                "image_within_ratchet",
-                image,
-                lambda v: v,
-                "bytes <= infra/docker/app/image.json",
-            ),
-            criterion(
-                "P3",
-                "golden_pass",
-                val("eval.golden_pass_rate"),
-                lambda v: v == 1,
-                "== 1.0",
+                "P3", "golden_pass", val("eval.golden_pass_rate"), lambda v: v == 1, "== 1.0"
             ),
         ]
     )
@@ -311,28 +326,54 @@ def collect(artifacts: Path, root: Path = Path(), sha: str | None = None) -> dic
                 "value": None,
                 "rule": "no collector yet",
             }
+    return criteria
+
+
+def collect(artifacts: Path, root: Path = Path(), sha: str | None = None) -> Scorecard:
+    """Aggregate the build artifacts and repository evidence into scorecard metrics."""
+    loaded_receipts = read_json(artifacts / "receipts.json")
+    # A receipts file that exists but cannot be parsed trusts nothing, never the local mode.
+    receipts_present = (artifacts / "receipts.json").exists()
+    fed = (
+        loaded_receipts if isinstance(loaded_receipts, dict) else ({} if receipts_present else None)
+    )
+    receipts = fed or {}
+
+    def ci_input(name: str) -> Path:
+        """Path of a CI-fed input, or a path that does not exist when it is not trusted."""
+        return artifacts / name if usable(fed, name, sha) else artifacts / "untrusted" / name
+
+    source, scores = judged_scores(root)
+    m: Metrics = {
+        **static_metrics(artifacts),
+        **lane_metrics(artifacts, ci_input, receipts),
+        **ci_metrics(artifacts, ci_input, receipts),
+        **eval_metrics(artifacts),
+        **judged_metrics(source, scores),
+    }
+    judged: Judged = {
+        "source": source,
+        "scores": scores or None,
+        "status": "present" if source else "not yet scored",
+    }
     return {
         "schema": 1,
         "generated": datetime.now(UTC).isoformat(timespec="seconds"),
         "sha": sha,
         "receipts": receipts or None,
         "metrics": m,
-        "criteria": criteria,
-        "judged": {
-            "source": source,
-            "scores": scores or None,
-            "status": "present" if source else "not yet scored",
-        },
+        "criteria": build_criteria(m, root),
+        "judged": judged,
     }
 
 
-def image_within_cap(root: Path, m: dict) -> bool | None:
+def image_within_cap(root: Path, m: Metrics) -> bool | None:
     """True when every measured image is within the committed size ratchet."""
     loaded = read_json(root / "infra/docker/app/image.json")
     config = loaded if isinstance(loaded, dict) else {}
     checks = []
     for name in ("api", "worker"):
-        size, cap = m[f"image.{name}_bytes"]["value"], config.get(f"{name}_max_bytes")
+        size, cap = m[f"image.{name}_bytes"]["value"], number(config.get(f"{name}_max_bytes"))
         if size is None or cap is None:
             return None
         checks.append(size <= cap)
