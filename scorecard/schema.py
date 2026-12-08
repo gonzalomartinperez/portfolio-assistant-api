@@ -36,7 +36,7 @@ class Scorecard(TypedDict):
     schema: int
     generated: str
     sha: str | None
-    receipts: dict[str, dict[str, object]] | None
+    receipts: dict[str, object] | None
     metrics: dict[str, Metric]
     criteria: dict[str, Criterion]
     judged: Judged

@@ -247,7 +247,9 @@ def eval_metrics(artifacts: Path) -> Metrics:
     golden = read_json(artifacts / "golden.json")
     rate = None
     if isinstance(golden, dict) and golden.get("total"):
-        rate = (number(golden.get("passed", 0)) or 0) / golden["total"]
+        passed, total = number(golden.get("passed", 0)), number(golden["total"])
+        if passed is not None and total:
+            rate = passed / total
     return {"eval.golden_pass_rate": metric(rate, "artifacts/golden.json")}
 
 
