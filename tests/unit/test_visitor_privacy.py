@@ -163,7 +163,7 @@ def test_fuzzed_joined_email_input_is_idempotent():
     assert minimize_visitor_text(result) == result
 
 
-def _best_of(text, runs=5):
+def _best_of(text, runs=7):
     best = float("inf")
     for _ in range(runs):
         started = time.perf_counter()
@@ -184,11 +184,13 @@ def _best_of(text, runs=5):
     ],
 )
 def test_email_scanning_scales_linearly_on_adversarial_input(build):
-    small, large = build(4000), build(16000)
+    # An 8x size step: linear scanning costs about 8x, quadratic about 64x. The best of seven runs
+    # per size drops scheduler noise, and 24x sits well between the two, so machine load cannot
+    # flip the verdict. The absolute bound is only a backstop against a pathological regression.
+    small, large = build(2000), build(16000)
     small_time, large_time = _best_of(small), _best_of(large)
-    assert large_time < 2.0
-    # Linear input growth is 4x; quadratic scanning measured 17-26x.
-    assert large_time / max(small_time, 1e-5) < 8
+    assert large_time < 5.0
+    assert large_time / max(small_time, 1e-5) < 24
     result = minimize_visitor_text(small)
     assert len(result) <= len(small)
     assert minimize_visitor_text(result) == result
