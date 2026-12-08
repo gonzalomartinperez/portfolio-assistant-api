@@ -51,6 +51,11 @@ jobs:
           uv run mypy > artifacts/mypy.txt 2>&1 || [ $? -eq 1 ]  # 0 clean, 1 errors; other codes fail
           uv run mypy --strict src > artifacts/mypy-strict-app.txt 2>&1 || [ $? -eq 1 ]
           uv run python -m scripts.ruff_backlog --out artifacts/ruff-backlog.json
+          # Architecture, complexity and dead-code evidence; each file is parsed by scorecard.collect and a
+          # missing or unfinished file leaves its criterion unmet. The exit code is kept, never trusted alone.
+          uv run lint-imports > artifacts/import-linter.txt 2>&1 || [ $? -eq 1 ]  # 0 kept, 1 broken; other codes fail
+          uv run ruff check --select C901 --config 'lint.extend-select=[]' src scripts evals scorecard contracts --output-format json > artifacts/ruff-cc.json || [ $? -eq 1 ]
+          uv run vulture > artifacts/vulture.txt 2>&1 && echo "exit=0" >> artifacts/vulture.txt || echo "exit=$?" >> artifacts/vulture.txt
       - name: Thirty-day flake report from run history
         env:
           GH_TOKEN: ${{ github.token }}

@@ -14,14 +14,20 @@ uv run python -m scorecard check --current artifacts/scorecard.json --ratchets s
 uv run python -m scorecard tighten --current artifacts/scorecard.json --ratchets scorecard/ratchets
 ```
 
-Inputs in `artifacts/` (each optional): `ruff.json` (`ruff check --output-format json`), `mypy.txt`, `mypy-strict-app.txt` (`mypy --strict src`, the M3-5 typing ratchet), `ruff-backlog.json` (`python -m scripts.ruff_backlog`: findings of the full standards.md ruleset by family; every family is at zero and the same ruleset is enforced by `extend-select`, so the backlog ceilings only guard against drift),
+Inputs in `artifacts/` (each optional): `ruff.json` (`ruff check --output-format json`), `mypy.txt`, `mypy-strict-app.txt` (`mypy --strict src`, the M3-5 typing ratchet), `import-linter.txt` (`lint-imports` output, parsed for `Contracts: N kept, M broken.`), `ruff-cc.json` (`ruff check --select C901` with `lint.extend-select=[]`, so only complexity over 10 counts, over `src scripts evals scorecard contracts`), `vulture.txt` (`vulture` output ending in an `exit=N` line, 0 clean or 3 findings), `ruff-backlog.json` (`python -m scripts.ruff_backlog`: findings of the full standards.md ruleset by family; every family is at zero and the same ruleset is enforced by `extend-select`, so the backlog ceilings only guard against drift),
 `unit.xml` and `integration.xml` (junit), `coverage.xml`, `mutation.json` (`{"score": 84.43}`, the killed share of the last weekly campaign),
 `image-sizes.json` (`{"api_bytes": 0, "worker_bytes": 0}`), `golden.json` (`{"passed": 0, "total": 0}`), `receipts.json` (see below).
 `coverage.xml`, `integration.xml`, `image-sizes.json` and `mutation.json` are not produced by the nightly itself: `scripts/ci_receipts.py` downloads them from CI.
 Judged axes come from the latest `docs/evidence/scores/<date>.md`, else `not yet scored`.
 
 A missing input is recorded as `null` with status `missing`, and its criterion is `unmet`, never `pass`.
-Criteria without a collector yet (most of D1, D4, D5, D7, D8) are listed as `unmet`.
+Criteria without a collector yet (guard violations and negative fixtures in D1, diff coverage in D3, and most of D4, D5, D7, D8) are listed as `unmet`.
+
+Collected from the nightly's own artifacts (criteria only, no ratchet): `D1.import_linter` passes with 0 broken and at
+least 5 kept contracts, `D2.max_cc` and `D2.dead_code` pass at 0 findings. `D3.mutation_score` compares the receipt-bound
+`mutation.score` (the weekly campaign's killed share) with the strictest per-group `target` in
+`tests/mutation-baseline.json`; an unreadable baseline, a missing score or a score without a receipt stays `unmet`.
+A tool that did not finish (no `Contracts:` line, no `exit=` line, invalid JSON) is `missing`, never zero findings.
 
 ## CI artifacts bound to a commit
 
