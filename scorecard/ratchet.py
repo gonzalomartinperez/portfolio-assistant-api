@@ -6,12 +6,16 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from scorecard.schema import RatchetEntry, RatchetFile, Row, Scorecard
+
 DIRECTIONS = ("lower", "higher")
 
 
-def load_ratchets(directory: Path) -> dict[Path, dict]:
+def load_ratchets(directory: Path) -> dict[Path, RatchetFile]:
     """Load the ratchet JSON files in a directory and validate each metric direction."""
-    loaded = {p: json.loads(p.read_text()) for p in sorted(directory.glob("*.json"))}
+    loaded: dict[Path, RatchetFile] = {
+        p: json.loads(p.read_text()) for p in sorted(directory.glob("*.json"))
+    }
     for path, ratchets in loaded.items():
         for key, entry in ratchets["metrics"].items():
             if entry.get("direction") not in DIRECTIONS:
@@ -22,13 +26,19 @@ def load_ratchets(directory: Path) -> dict[Path, dict]:
     return loaded
 
 
-def limit(entry: dict, root: Path) -> float | None:
+def limit(entry: RatchetEntry, root: Path) -> float | None:
     """Return the ratchet value, resolving a `pointer` into another JSON file."""
     pointer = entry.get("pointer")
     if pointer:
-        data = json.loads((root / pointer["file"]).read_text())
+        data: dict[str, float | None] = json.loads((root / pointer["file"]).read_text())
         return data.get(pointer["key"])
     return entry.get("value")
+
+
+def measured_value(current: Scorecard, key: str) -> float | None:
+    """Return a metric's measured value, or None when the scorecard has no such metric."""
+    found = current.get("metrics", {}).get(key)
+    return found["value"] if found else None
 
 
 def worse(direction: str, current: float, bound: float) -> bool:
@@ -36,13 +46,13 @@ def worse(direction: str, current: float, bound: float) -> bool:
     return current > bound if direction == "lower" else current < bound
 
 
-def check(current: dict, directory: Path, root: Path) -> list[dict]:
+def check(current: Scorecard, directory: Path, root: Path) -> list[Row]:
     """Compare current metrics with every ratchet and return one status row per metric."""
-    rows = []
+    rows: list[Row] = []
     for ratchets in load_ratchets(directory).values():
         for key, entry in ratchets["metrics"].items():
             bound = limit(entry, root)
-            value = current.get("metrics", {}).get(key, {}).get("value")
+            value = measured_value(current, key)
             if value is None and entry.get("required"):
                 status = "regressed"  # a required metric must always be produced
             elif bound is None:
@@ -65,7 +75,7 @@ def check(current: dict, directory: Path, root: Path) -> list[dict]:
     return rows
 
 
-def format_table(rows: list[dict]) -> str:
+def format_table(rows: list[Row]) -> str:
     """Render ratchet rows as a fixed-width text table."""
     lines = [f"{'metric':38} {'dir':6} {'ratchet':>12} {'current':>12}  status"]
     lines.extend(
@@ -76,7 +86,7 @@ def format_table(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def tighten(current: dict, directory: Path, root: Path) -> list[str]:  # noqa: ARG001, RUF100 - kept for symmetry with check()
+def tighten(current: Scorecard, directory: Path, root: Path) -> list[str]:  # noqa: ARG001, RUF100 - kept for symmetry with check()
     """Rewrite ratchets only where the measured value is better or newly seeded."""
     changes = []
     for path, ratchets in load_ratchets(directory).items():
@@ -84,7 +94,7 @@ def tighten(current: dict, directory: Path, root: Path) -> list[str]:  # noqa: A
         for key, entry in ratchets["metrics"].items():
             if "pointer" in entry:
                 continue  # owned by the file it points to
-            value = current.get("metrics", {}).get(key, {}).get("value")
+            value = measured_value(current, key)
             bound = entry.get("value")
             if value is None or (bound is not None and not worse(entry["direction"], bound, value)):
                 continue
