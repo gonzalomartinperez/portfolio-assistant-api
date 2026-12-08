@@ -197,7 +197,6 @@ max-complexity = 10
 # Complexity ratchet (C901, limit 10): the offenders below keep their existing complexity and
 # the list only shrinks (tests/tooling/test_complexity_ratchet.py). Refactor a function under
 # the limit, then delete its file from this list. Never add a file here.
-"evals/harness/distill_full.py" = ["C901"]
 "scripts/ci_profile.py" = ["C901"]
 "scripts/proxy_smoke.py" = ["C901"]
 "scripts/validate_skills.py" = ["C901"]

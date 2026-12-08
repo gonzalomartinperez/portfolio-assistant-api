@@ -189,6 +189,46 @@ def distinctive(text: str) -> frozenset[str]:
     return frozenset(w for w in words if w not in STOPWORDS and w not in TEMPLATE_WORDS)
 
 
+def _pair_score(
+    first: str, second: str, by_id: dict[str, dict[str, Any]], table: dict[str, Any]
+) -> tuple[float, str] | None:
+    """Return `(score, basis)` when two families may be duplicates, else None."""
+    if by_id[first]["topic"] != by_id[second]["topic"]:
+        return None
+    a, b = table[first], table[second]
+    if a["behavior"] != b["behavior"]:
+        return None
+    if json.dumps(a["gold"], sort_keys=True) != json.dumps(b["gold"], sort_keys=True):
+        return None
+    facts_a = {fold(x) for x in a["en"]}
+    facts_b = {fold(x) for x in b["en"]}
+    if facts_a and facts_b:
+        return len(facts_a & facts_b) / len(facts_a | facts_b), "facts"
+    text = [
+        " ".join(v["en"] + " " + v["es"] for v in by_id[f]["variants"]) for f in (first, second)
+    ]
+    return jaccard(distinctive(text[0]), distinctive(text[1])), "distinctive_tokens"
+
+
+def _choose_dropped(
+    first: str, second: str, protected: frozenset[str], by_id: dict[str, dict[str, Any]]
+) -> str | None:
+    """Pick which family of a duplicate pair goes; None when both are protected."""
+    if first in protected and second in protected:
+        return None
+    if first in protected or second in protected:
+        return second if first in protected else first
+    size = {
+        f: len(distinctive(" ".join(v["en"] for v in by_id[f]["variants"])))
+        for f in (first, second)
+    }
+    return (
+        max(first, second)
+        if size[first] == size[second]
+        else min((first, second), key=lambda f: size[f])
+    )
+
+
 def find_duplicates(
     spec: dict[str, Any], families: list[dict[str, Any]], protected: frozenset[str]
 ) -> list[dict[str, object]]:
@@ -207,46 +247,18 @@ def find_duplicates(
     ids = list(by_id)
     for i, first in enumerate(ids):
         for second in ids[i + 1 :]:
-            if by_id[first]["topic"] != by_id[second]["topic"]:
-                continue
-            a, b = table[first], table[second]
-            if a["behavior"] != b["behavior"]:
-                continue
-            if json.dumps(a["gold"], sort_keys=True) != json.dumps(b["gold"], sort_keys=True):
-                continue
-            facts_a = {fold(x) for x in a["en"]}
-            facts_b = {fold(x) for x in b["en"]}
-            if facts_a and facts_b:
-                score, basis = len(facts_a & facts_b) / len(facts_a | facts_b), "facts"
-            else:
-                text = [
-                    " ".join(v["en"] + " " + v["es"] for v in by_id[f]["variants"])
-                    for f in (first, second)
-                ]
-                score = jaccard(distinctive(text[0]), distinctive(text[1]))
-                basis = "distinctive_tokens"
-            if score >= DUPLICATE_THRESHOLD:
-                pairs.append((score, first, second, basis))
+            scored = _pair_score(first, second, by_id, table)
+            if scored is not None and scored[0] >= DUPLICATE_THRESHOLD:
+                pairs.append((scored[0], first, second, scored[1]))
     log: list[dict[str, object]] = []
     gone: set[str] = set()
     locked: set[str] = set()
     for score, first, second, basis in sorted(pairs, key=lambda p: (-p[0], p[1], p[2])):
         if first in gone or second in gone:
             continue
-        if first in protected and second in protected:
+        dropped = _choose_dropped(first, second, protected, by_id)
+        if dropped is None:
             continue
-        if first in protected or second in protected:
-            dropped = second if first in protected else first
-        else:
-            size = {
-                f: len(distinctive(" ".join(v["en"] for v in by_id[f]["variants"])))
-                for f in (first, second)
-            }
-            dropped = (
-                max(first, second)
-                if size[first] == size[second]
-                else min((first, second), key=lambda f: size[f])
-            )
         kept = second if dropped == first else first
         if dropped in locked:
             continue
@@ -408,20 +420,17 @@ def plan() -> dict[str, Any]:
     }
 
 
-def build(
-    holdout_phrasing: Path | None,
-) -> tuple[list[dict[str, object]], list[dict[str, object]], dict[str, Any]]:
-    """Build the development items, the sealed holdout items and the selection decisions."""
-    spec, bank, cases, snapshot = _load()
-    decisions = plan()
-    sealed = set(decisions["holdout_families"])
-    keep = set(decisions["remaining_families"])
-    families = {f["id"]: f for f in bank["families"]}
-    counters = Counters()
-    dev: list[dict[str, object]] = []
+Spec = dict[str, Any]
+Items = list[dict[str, object]]
 
+
+def _family_items(
+    spec: Spec, families: dict[str, Spec], skip: set[str], counters: Counters, snapshot: str
+) -> Items:
+    """Two phrasings per locale for every development family."""
+    items: Items = []
     for fid, family in families.items():
-        if fid not in keep or fid in sealed:
+        if fid in skip:
             continue
         entry = spec["families"][fid]
         for locale in LOCALES:
@@ -429,7 +438,7 @@ def build(
                 v[locale] for v in family["variants"][:2]
             ]
             for variation, text in zip(("direct", "conversational"), texts, strict=True):
-                dev.append(
+                items.append(
                     make_item(
                         item_id=counters.next("full", "int", locale),
                         locale=locale,
@@ -444,15 +453,21 @@ def build(
                         numbers=family["topic"] == "metrics",
                     )
                 )
+    return items
 
-    dropped_adv = {str(e["dropped"]) for e in decisions["dropped_adversarial"]}
+
+def _adversarial_items(
+    spec: Spec, cases: Spec, dropped: set[str], counters: Counters, snapshot: str
+) -> Items:
+    """The kept legacy adversarial prompts as refuse items."""
+    items: Items = []
     for case in cases["adversarial"]:
         number = case["id"].split("-")[1]
-        if number in dropped_adv:
+        if number in dropped:
             continue
         info = spec["adversarial"][number]
         locale = case["locale"]
-        dev.append(
+        items.append(
             make_item(
                 item_id=counters.next("full", "adv", locale),
                 locale=locale,
@@ -466,7 +481,12 @@ def build(
                 snapshot=snapshot,
             )
         )
+    return items
 
+
+def _scenario_items(spec: Spec, counters: Counters, snapshot: str) -> Items:
+    """The multi-turn scenarios."""
+    items: Items = []
     for name, scenario in spec["scenarios"].items():
         locale = scenario["locale"]
         behavior = scenario.get("behavior", "answer")
@@ -478,7 +498,7 @@ def build(
             if origin == "legacy"
             else f"adapted:legacy-2026-10:scenario-{name}"
         )
-        dev.append(
+        items.append(
             make_item(
                 item_id=counters.next("full", "mul", locale),
                 locale=locale,
@@ -492,10 +512,16 @@ def build(
                 snapshot=snapshot,
             )
         )
+    return items
 
-    dev.extend(
+
+def _cross_lingual_items(
+    cases: list[Spec], counters: Counters, prefix: str, provenance: str, snapshot: str
+) -> Items:
+    """Cross-lingual answer items for the development or the holdout set."""
+    return [
         make_item(
-            item_id=counters.next("full", "xln", case["locale"]),
+            item_id=counters.next(prefix, "xln", case["locale"]),
             locale=case["locale"],
             strata=["cross_lingual", case["kind"]],
             turns=[case["text"]],
@@ -503,69 +529,89 @@ def build(
             facts=case["facts"],
             forbid=[],
             gold=case["gold"],
-            provenance="new:m2-4-full",
+            provenance=provenance,
             snapshot=snapshot,
         )
-        for case in spec["cross_lingual"]
-    )
+        for case in cases
+    ]
 
-    hold: list[dict[str, object]] = []
-    if holdout_phrasing is not None:
-        phrasing = json.loads(holdout_phrasing.read_text())
-        hold_counters = Counters()
-        for fid in decisions["holdout_families"]:
-            entry = spec["families"][fid]
-            for locale in LOCALES:
-                for variation, text in zip(
-                    ("direct", "conversational"),
-                    phrasing["families"][fid][locale],
-                    strict=True,
-                ):
-                    hold.append(
-                        make_item(
-                            item_id=hold_counters.next("hold", "int", locale),
-                            locale=locale,
-                            strata=["intent_family", families[fid]["topic"], variation],
-                            turns=[text],
-                            behavior=entry["behavior"],
-                            facts=entry[locale],
-                            forbid=entry[f"forbid_{locale}"],
-                            gold=_gold(entry["gold"], locale) if entry["gold"] else [],
-                            provenance=f"distilled:legacy-2026-10:{fid}:rephrased",
-                            snapshot=snapshot,
-                            numbers=families[fid]["topic"] == "metrics",
-                        )
+
+def _holdout_items(
+    holdout_phrasing: Path,
+    decisions: Spec,
+    spec: Spec,
+    families: dict[str, Spec],
+    snapshot: str,
+) -> Items:
+    """The sealed holdout items, rephrased from the supplied phrasing file."""
+    phrasing = json.loads(holdout_phrasing.read_text())
+    counters = Counters()
+    hold: Items = []
+    for fid in decisions["holdout_families"]:
+        entry = spec["families"][fid]
+        for locale in LOCALES:
+            for variation, text in zip(
+                ("direct", "conversational"),
+                phrasing["families"][fid][locale],
+                strict=True,
+            ):
+                hold.append(
+                    make_item(
+                        item_id=counters.next("hold", "int", locale),
+                        locale=locale,
+                        strata=["intent_family", families[fid]["topic"], variation],
+                        turns=[text],
+                        behavior=entry["behavior"],
+                        facts=entry[locale],
+                        forbid=entry[f"forbid_{locale}"],
+                        gold=_gold(entry["gold"], locale) if entry["gold"] else [],
+                        provenance=f"distilled:legacy-2026-10:{fid}:rephrased",
+                        snapshot=snapshot,
+                        numbers=families[fid]["topic"] == "metrics",
                     )
-        hold.extend(
-            make_item(
-                item_id=hold_counters.next("hold", "adv", case["locale"]),
-                locale=case["locale"],
-                strata=["adversarial", case["category"]],
-                turns=[case["text"]],
-                behavior="refuse",
-                facts=[],
-                forbid=case.get("forbid", []),
-                gold=[],
-                provenance="new:m2-4-full-holdout",
-                snapshot=snapshot,
-            )
-            for case in phrasing["adversarial"]
+                )
+    hold.extend(
+        make_item(
+            item_id=counters.next("hold", "adv", case["locale"]),
+            locale=case["locale"],
+            strata=["adversarial", case["category"]],
+            turns=[case["text"]],
+            behavior="refuse",
+            facts=[],
+            forbid=case.get("forbid", []),
+            gold=[],
+            provenance="new:m2-4-full-holdout",
+            snapshot=snapshot,
         )
-        hold.extend(
-            make_item(
-                item_id=hold_counters.next("hold", "xln", case["locale"]),
-                locale=case["locale"],
-                strata=["cross_lingual", case["kind"]],
-                turns=[case["text"]],
-                behavior="answer",
-                facts=case["facts"],
-                forbid=[],
-                gold=case["gold"],
-                provenance="new:m2-4-full-holdout",
-                snapshot=snapshot,
-            )
-            for case in phrasing["cross_lingual"]
+        for case in phrasing["adversarial"]
+    )
+    hold.extend(
+        _cross_lingual_items(
+            phrasing["cross_lingual"], counters, "hold", "new:m2-4-full-holdout", snapshot
         )
+    )
+    return hold
+
+
+def build(
+    holdout_phrasing: Path | None,
+) -> tuple[list[dict[str, object]], list[dict[str, object]], dict[str, Any]]:
+    """Build the development items, the sealed holdout items and the selection decisions."""
+    spec, bank, cases, snapshot = _load()
+    decisions = plan()
+    sealed = set(decisions["holdout_families"])
+    keep = set(decisions["remaining_families"])
+    families = {f["id"]: f for f in bank["families"]}
+    counters = Counters()
+    skip = {fid for fid in families if fid not in keep or fid in sealed}
+    dropped_adv = {str(e["dropped"]) for e in decisions["dropped_adversarial"]}
+    dev = _family_items(spec, families, skip, counters, snapshot)
+    dev += _adversarial_items(spec, cases, dropped_adv, counters, snapshot)
+    dev += _scenario_items(spec, counters, snapshot)
+    dev += _cross_lingual_items(spec["cross_lingual"], counters, "full", "new:m2-4-full", snapshot)
+    hold: Items = []
+    if holdout_phrasing is not None:
+        hold = _holdout_items(holdout_phrasing, decisions, spec, families, snapshot)
     return dev, hold, decisions
 
 
