@@ -26,7 +26,7 @@ Read-only `gh api` calls on 2026-12-06. Newer than both tables below.
 | Setting | Live value (2026-12-06) | Status against target |
 |---|---|---|
 | Rulesets | `standard-develop`, `standard-main` (branch), `standard-release-tags` (tag), all active; `standard-develop` requires `ci-gate`, strict | met |
-| Classic branch protection on `develop` | none (404); the ruleset is the only gate, so the `Required checks` alias in `ci.yml` is no longer required by anything | met, alias removable |
+| Classic branch protection on `develop` | none (404); the rulesets are the only gate and name only `ci-gate` | met |
 | Secret scanning / push protection | enabled / enabled | met |
 | CodeQL default setup | configured | met |
 | Dependabot security updates | disabled | met (OD-22) |
@@ -105,7 +105,7 @@ Settings ▸ General ▸ Releases:
 
 Later, when the matching task lands (an agent records the request in the PR):
 
-- [x] M1-3: the `standard-develop` ruleset requires `ci-gate` (strict); only removing the transitional `Required checks` job from `ci.yml` is left (a repository change, no owner toggle).
+- [x] M1-3: the `standard-develop` and `standard-main` rulesets require `ci-gate` (strict); the transitional `Required checks` job was removed from `ci.yml`.
 - [x] Rulesets: `standard-develop`, `standard-main` and `standard-release-tags` are active.
 - [ ] Create environments `eval-live` (M2 recording) and `production` (MV).
 
@@ -115,5 +115,5 @@ Later, when the matching task lands (an agent records the request in the PR):
 |---|---|
 | D5 secret scanning, push protection and CodeQL on | Set (2026-12-06); no longer blocking |
 | D5 full-SHA pinning enforced by policy | Actions pinning toggle (already true in every workflow, checked by zizmor) |
-| D4 single required check `ci-gate` | Met by the ruleset; dropping the `Required checks` alias job is the remaining repository cleanup |
+| D4 single required check `ci-gate` | Met by the rulesets and by the workflow: the `Required checks` alias job no longer exists |
 | D5 immutable releases | Immutable releases toggle (needed by M7) |

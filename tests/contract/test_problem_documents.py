@@ -316,7 +316,9 @@ def test_body_limit_oversize_is_a_problem_document():
     assert headers["content-type"] == PROBLEM_MEDIA_TYPE
     assert headers["x-request-id"] == body["request_id"]
     error_body_validator().validate(body)
-    assert "aaaa" not in json.dumps(body)
+    # The random request id is hex and may itself contain "aaaa": take it out before looking for echoed input.
+    echoed = json.dumps(body).replace(body["request_id"], "")
+    assert "aaaa" not in echoed
 
 
 def test_body_limit_timeout_is_a_retryable_problem_document():

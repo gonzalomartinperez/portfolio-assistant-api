@@ -1,7 +1,6 @@
 """Dynamic CI profiles, the fail-closed gate and the profile map stay consistent."""
 
 import json
-import os
 import re
 import subprocess
 from copy import deepcopy
@@ -174,16 +173,10 @@ def test_ci_gate_must_always_run():
     assert profile_errors(value, profile_map())
 
 
-@pytest.mark.parametrize("dropped", [k for k in NAMES if k not in ("ci-gate", "checks")])
+@pytest.mark.parametrize("dropped", [k for k in NAMES if k != "ci-gate"])
 def test_ci_gate_must_need_every_other_job(dropped):
     value = workflow()
     value["jobs"]["ci-gate"]["needs"].remove(dropped)
-    assert profile_errors(value, profile_map())
-
-
-def test_checks_alias_needs_only_ci_gate():
-    value = workflow()
-    value["jobs"]["checks"]["needs"] = ["ci-gate", "static"]
     assert profile_errors(value, profile_map())
 
 
@@ -205,7 +198,7 @@ def test_profile_map_cannot_name_missing_jobs_or_weaken_the_gate():
     value["profiles"]["code"]["adds"].append("missing-job")
     assert profile_errors(workflow(), value)
     value = profile_map()
-    value["required"] = "checks"
+    value["required"] = "static"
     assert profile_errors(workflow(), value)
     value = profile_map()
     value["profiles"]["release"]["adds"] = ["static"]
@@ -241,22 +234,6 @@ def test_checkouts_never_persist_credentials():
         for step in job.get("steps", []):
             if step.get("uses", "").startswith("actions/checkout@"):
                 assert step["with"]["persist-credentials"] is False, key
-
-
-def test_actual_transitional_alias_requires_ci_gate_success():
-    gate = workflow()["jobs"]["checks"]["steps"][0]
-    assert gate["env"] == {"CI_GATE_RESULT": "${{ needs.ci-gate.result }}"}
-    base = {k: v for k, v in os.environ.items() if k != "CI_GATE_RESULT"}
-
-    def run(outcome):
-        env = base if outcome is None else {**base, "CI_GATE_RESULT": outcome}
-        return subprocess.run(
-            ["bash", "-e", "-c", gate["run"]], env=env, capture_output=True, check=False
-        ).returncode
-
-    assert run("success") == 0
-    for outcome in ("failure", "cancelled", "skipped", "pending", "", None):
-        assert run(outcome) != 0
 
 
 def test_identity_rejects_other_candidate_and_records_no_environment_values(tmp_path, monkeypatch):
