@@ -153,7 +153,7 @@ def run(monkeypatch, capsys, scenario="ok", web_image=False):
     try:
         tool.main()
         outcome = "ok"
-    except BaseException as error:  # noqa: BLE001 - the outcome is the exception itself
+    except BaseException as error:  # noqa: BLE001, RUF100 - the outcome is the exception itself
         outcome = f"{type(error).__name__}: {error}"
     return log, outcome, capsys.readouterr().out
 

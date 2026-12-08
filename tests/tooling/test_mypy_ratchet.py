@@ -12,10 +12,7 @@ CONFIG = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["mypy"]
 
 # Frozen on 2026-12-05 when scripts, scorecard and contracts joined the mypy gate.
 # Removing a module here (after fixing its errors) is the only allowed edit.
-FROZEN_OFFENDERS = frozenset(
-    {
-    }
-)
+FROZEN_OFFENDERS = frozenset[str]()
 
 
 def offenders() -> set[str]:
