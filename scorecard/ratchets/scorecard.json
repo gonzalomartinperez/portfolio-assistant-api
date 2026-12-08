@@ -3,73 +3,73 @@
   "metrics": {
     "judged.D1": {
       "direction": "higher",
-      "value": 94,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 95,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 94"
     },
     "judged.D2": {
       "direction": "higher",
-      "value": 88,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 90,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 88"
     },
     "judged.D3": {
       "direction": "higher",
-      "value": 89,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 88,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 89"
     },
     "judged.D4": {
       "direction": "higher",
-      "value": 84,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 82,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 84"
     },
     "judged.D5": {
       "direction": "higher",
       "value": 88,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 88"
     },
     "judged.D6": {
       "direction": "higher",
-      "value": 85,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 87,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 85"
     },
     "judged.D7": {
       "direction": "higher",
-      "value": 90,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 92,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 90"
     },
     "judged.D8": {
       "direction": "higher",
-      "value": 88,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 89,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 88"
     },
     "judged.P1": {
       "direction": "higher",
-      "value": 94,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 95,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 94"
     },
     "judged.P2": {
       "direction": "higher",
-      "value": 90,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 87,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 90"
     },
     "judged.P3": {
       "direction": "higher",
-      "value": 72,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 65,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 72"
     },
     "judged.P4": {
       "direction": "higher",
-      "value": 93,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 95,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 93"
     },
     "judged.P5": {
       "direction": "higher",
-      "value": 80,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 76,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 80"
     },
     "judged.P6": {
       "direction": "higher",
-      "value": 84,
-      "source": "last accepted axis score; unseeded until the first independent evaluator score (M3), planner baselines in docs/master-plan/scorecard.md are not measurements"
+      "value": 79,
+      "source": "independent re-score 2026-12-08 on 05b78b9 (docs/evidence/scores/2026-12-08.md); was 84"
     }
   }
 }
