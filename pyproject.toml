@@ -196,7 +196,6 @@ max-complexity = 10
 # Complexity ratchet (C901, limit 10): the offenders below keep their existing complexity and
 # the list only shrinks (tests/tooling/test_complexity_ratchet.py). Refactor a function under
 # the limit, then delete its file from this list. Never add a file here.
-"scripts/ci_profile.py" = ["C901"]
 "scripts/proxy_smoke.py" = ["C901"]
 "scripts/validate_skills.py" = ["C901"]
 
@@ -237,7 +236,6 @@ ignore_missing_imports = true
 # fix a module's errors, then delete its line. Never add a module here.
 module = [
     "scripts.benchmark_database_queries",
-    "scripts.ci_profile",
 ]
 ignore_errors = true
 

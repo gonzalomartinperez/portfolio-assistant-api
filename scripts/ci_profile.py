@@ -3,13 +3,16 @@
 import json
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 import yaml
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
+# A parsed workflow or profile map: open-schema YAML/JSON, validated by the checks below.
+# YAML 1.1 reads the `on:` key as the boolean True, hence the bool keys.
+Doc = dict[str | bool, Any]
 WORKFLOW_PATH = Path(".github/workflows/ci.yml")
 SCORECARD_PATH = Path(".github/workflows/scorecard.yml")
 VULN_DAILY_PATH = Path(".github/workflows/vuln-daily.yml")
@@ -108,7 +111,13 @@ PROFILE_NAMES = {
 }
 
 
-def as_list(value: str | Iterable[object] | None) -> list:
+def _events(workflow: Doc) -> Doc:
+    """The workflow triggers; YAML 1.1 parses the `on:` key as the boolean True."""
+    # Same lookup as before the typing change, so a malformed workflow fails the same way.
+    return cast("Doc", workflow.get("on", workflow.get(True, {})))
+
+
+def as_list(value: str | Iterable[object] | None) -> list[Any]:
     """Normalize a missing, single or iterable value to a list."""
     if value is None:
         return []
@@ -128,7 +137,7 @@ RC_VERIFY = "Verify release-candidate digests, SBOM and provenance"
 RC_STEP_IDS = {"api": "rc-api", "worker": "rc-worker"}
 
 
-def release_candidate_errors(candidates: list[dict], steps: list[dict]) -> list[str]:
+def release_candidate_errors(candidates: list[Doc], steps: list[Doc]) -> list[str]:
     """Check the release candidates (M6-6).
 
     OCI archives with a pinned SBOM generator and full provenance, built once per target,
@@ -184,7 +193,7 @@ def release_candidate_errors(candidates: list[dict], steps: list[dict]) -> list[
     return errors
 
 
-def profile_map_errors(jobs: dict, profile_map: dict) -> list[str]:
+def profile_map_errors(jobs: Doc, profile_map: Doc) -> list[str]:
     """Return the errors found in the CI profile map for the workflow jobs."""
     errors = []
     if not isinstance(profile_map, dict) or set(profile_map) != PROFILE_KEYS:
@@ -216,14 +225,13 @@ def profile_map_errors(jobs: dict, profile_map: dict) -> list[str]:
     return errors
 
 
-def profile_errors(workflow: dict, profile_map: dict) -> list[str]:
-    """Return the errors found in the CI workflow against its profile map."""
+def _header_errors(workflow: Doc, events: Doc) -> list[str]:
+    """Workflow name, unfiltered required events, default token permissions and concurrency."""
     errors = []
-    events = workflow.get("on", workflow.get(True, {}))
     if workflow.get("name") != "CI":
         errors.append("workflow name")
     for event in ("pull_request", "push"):
-        expected = {"branches": ["develop", "main"]}
+        expected: Doc = {"branches": ["develop", "main"]}
         if event == "pull_request":
             expected["types"] = [
                 "opened",
@@ -242,39 +250,50 @@ def profile_errors(workflow: dict, profile_map: dict) -> list[str]:
         "${{ github.event_name == 'pull_request' }}"
     ):
         errors.append("cancel superseded pull request runs only")
-    jobs = workflow.get("jobs", {})
-    if set(jobs) != set(NAMES):
-        errors.append("exact job inventory")
-    for key, name in NAMES.items():
-        job = jobs.get(key, {})
-        reusable = "uses" in job
-        if job.get("name") != name:
-            errors.append(f"{key}: name")
-        if job.get("continue-on-error"):
-            errors.append(f"{key}: required work cannot be skipped")
-        if not reusable and job.get("runs-on") != "ubuntu-24.04":
-            errors.append(f"{key}: isolated hosted runner")
-        if not reusable and not isinstance(job.get("timeout-minutes"), int):
-            errors.append(f"{key}: timeout")
-        if reusable and not PINNED.fullmatch(job["uses"]):
-            errors.append(f"{key}: unpinned reusable workflow")
-        permissions = job.get("permissions", workflow.get("permissions", {}))
-        if any(value != "read" for value in permissions.values()):
-            errors.append(f"{key}: elevated permissions")
-        if key == "container" and job.get("defaults", {}).get("run", {}).get("shell") not in (
-            None,
-            "bash",
-        ):
-            errors.append("container: scan pipelines cannot override bash pipefail")
-        for step in job.get("steps", []):
-            if key == "container" and step.get("shell") not in (None, "bash"):
-                errors.append("container: scan steps cannot override bash pipefail")
-            if step.get("continue-on-error"):
-                errors.append(f"{key}: step failure hidden")
-            if "uses" in step and not PINNED.fullmatch(step["uses"]):
-                errors.append(f"{key}: unpinned action")
-    if "pull_request_target" in events:
-        errors.append("pull_request_target is forbidden")
+    return errors
+
+
+def _step_hygiene_errors(key: str, job: Doc) -> list[str]:
+    """Shell override, hidden failures and unpinned actions in a job's steps."""
+    errors = []
+    for step in job.get("steps", []):
+        if key == "container" and step.get("shell") not in (None, "bash"):
+            errors.append("container: scan steps cannot override bash pipefail")
+        if step.get("continue-on-error"):
+            errors.append(f"{key}: step failure hidden")
+        if "uses" in step and not PINNED.fullmatch(step["uses"]):
+            errors.append(f"{key}: unpinned action")
+    return errors
+
+
+def _job_hygiene_errors(key: str, name: str, job: Doc, workflow: Doc) -> list[str]:
+    """Name, runner, timeout, pinning, permissions and hidden failures of one job."""
+    errors = []
+    reusable = "uses" in job
+    if job.get("name") != name:
+        errors.append(f"{key}: name")
+    if job.get("continue-on-error"):
+        errors.append(f"{key}: required work cannot be skipped")
+    if not reusable and job.get("runs-on") != "ubuntu-24.04":
+        errors.append(f"{key}: isolated hosted runner")
+    if not reusable and not isinstance(job.get("timeout-minutes"), int):
+        errors.append(f"{key}: timeout")
+    if reusable and not PINNED.fullmatch(job["uses"]):
+        errors.append(f"{key}: unpinned reusable workflow")
+    permissions = cast("Doc", job.get("permissions", workflow.get("permissions", {})))
+    if any(value != "read" for value in permissions.values()):
+        errors.append(f"{key}: elevated permissions")
+    if key == "container" and job.get("defaults", {}).get("run", {}).get("shell") not in (
+        None,
+        "bash",
+    ):
+        errors.append("container: scan pipelines cannot override bash pipefail")
+    return errors + _step_hygiene_errors(key, job)
+
+
+def _topology_errors(jobs: Doc) -> list[str]:
+    """Gating, dependency graph and root jobs, including the independent mutation job."""
+    errors = []
     for key in GATED:
         job = jobs.get(key, {})
         needs = as_list(job.get("needs"))
@@ -293,6 +312,12 @@ def profile_errors(workflow: dict, profile_map: dict) -> list[str]:
         or mutation.get("timeout-minutes") != 60
     ):
         errors.append("mutation: independent PR-only job with 60-minute budget")
+    return errors
+
+
+def _gate_errors(jobs: Doc) -> list[str]:
+    """The aggregate ci-gate job and the shared SHA it pins with classify."""
+    errors = []
     gate = jobs.get("ci-gate", {})
     if gate.get("if") not in ("always()", "${{ always() }}") or gate.get("permissions") != {}:
         errors.append("ci-gate: must always run without permissions")
@@ -315,6 +340,12 @@ def profile_errors(workflow: dict, profile_map: dict) -> list[str]:
     gate_pin = PINNED.fullmatch(gate_uses)
     if not classify_pin or not gate_pin or classify_pin[1] != gate_pin[1]:
         errors.append("classify and ci-gate must pin the same shared SHA")
+    return errors
+
+
+def _alias_errors(jobs: Doc) -> list[str]:
+    """The transitional Required checks alias must only mirror ci-gate."""
+    errors = []
     checks = jobs.get("checks", {})
     check_steps = checks.get("steps", [])
     if (
@@ -330,6 +361,11 @@ def profile_errors(workflow: dict, profile_map: dict) -> list[str]:
         or "CI_GATE_RESULT" not in check_steps[0].get("run", "")
     ):
         errors.append("checks: must inspect only the ci-gate result through env")
+    return errors
+
+
+def _verification_errors(jobs: Doc) -> list[str]:
+    """Each gated job must run its meaningful application verification command."""
     required = {
         "workflows": "scripts/check_workflows.sh",
         "secrets": "scripts.scan_secrets",
@@ -338,9 +374,15 @@ def profile_errors(workflow: dict, profile_map: dict) -> list[str]:
         "container": "scripts.container_smoke",
         "contract": "scripts.contract_diff",
     }
-    for key, command in required.items():
-        if not any(command in step.get("run", "") for step in jobs.get(key, {}).get("steps", [])):
-            errors.append(f"{key}: meaningful application verification absent")
+    return [
+        f"{key}: meaningful application verification absent"
+        for key, command in required.items()
+        if not any(command in step.get("run", "") for step in jobs.get(key, {}).get("steps", []))
+    ]
+
+
+def _postgres_scan_errors(jobs: Doc) -> list[str]:
+    """The PostgreSQL image inventory step must be complete and unfiltered."""
     database_scans = [
         step.get("run", "")
         for step in jobs.get("container", {}).get("steps", [])
@@ -368,7 +410,26 @@ def profile_errors(workflow: dict, profile_map: dict) -> list[str]:
             )
         )
     ):
-        errors.append("container: complete PostgreSQL inventory and all-critical gate required")
+        return ["container: complete PostgreSQL inventory and all-critical gate required"]
+    return []
+
+
+def profile_errors(workflow: Doc, profile_map: Doc) -> list[str]:
+    """Return the errors found in the CI workflow against its profile map."""
+    events = _events(workflow)
+    errors = _header_errors(workflow, events)
+    jobs = workflow.get("jobs", {})
+    if set(jobs) != set(NAMES):
+        errors.append("exact job inventory")
+    for key, name in NAMES.items():
+        errors += _job_hygiene_errors(key, name, jobs.get(key, {}), workflow)
+    if "pull_request_target" in events:
+        errors.append("pull_request_target is forbidden")
+    errors += _topology_errors(jobs)
+    errors += _gate_errors(jobs)
+    errors += _alias_errors(jobs)
+    errors += _verification_errors(jobs)
+    errors += _postgres_scan_errors(jobs)
     errors += image_check_errors(jobs.get("container", {}).get("steps", []))
     if workflow.get("defaults", {}).get("run", {}).get("shell") != "bash":
         errors.append("runtime gates require the explicit bash pipefail shell")
@@ -391,10 +452,9 @@ DOCKLE_ACCEPT_FLAGS = (
 )
 
 
-def image_check_errors(steps: list) -> list[str]:
-    """The container job must lint, build, test, scan and size-check both images."""
+def _dockle_errors(by_name: dict[Any, Doc]) -> list[str]:
+    """The Dockle steps may only ignore the documented exceptions and accept nothing."""
     errors = []
-    by_name = {step.get("name"): step for step in steps}
     for name, allowed in DOCKLE_EXCEPTIONS.items():
         text = by_name.get(name, {}).get("run", "")
         ignored = set(re.findall(r"(?<!\S)-i\s+(\S+)", text))
@@ -402,23 +462,24 @@ def image_check_errors(steps: list) -> list[str]:
             re.search(rf"(?<!\S){re.escape(flag)}(?!\S)", text) for flag in DOCKLE_ACCEPT_FLAGS
         ):
             errors.append(f"container: {name!r} widens the documented Dockle exceptions")
+    return errors
+
+
+def _image_step_errors(by_name: dict[Any, Doc]) -> list[str]:
+    """Every required image check step must exist, keep its fragments and filter nothing."""
+    errors = []
     for name, fragments in IMAGE_CHECKS.items():
         text = by_name.get(name, {}).get("run", "")
         if not text or any(fragment not in text for fragment in fragments):
             errors.append(f"container: image check {name!r} absent or weakened")
         if any(bypass in text for bypass in IMAGE_SCAN_BYPASSES):
             errors.append(f"container: image check {name!r} filters findings")
-    app_builds = [
-        step
-        for step in steps
-        if step.get("uses", "").startswith("docker/build-push-action@")
-        and step.get("with", {}).get("file") == "infra/docker/app/Dockerfile"
-    ]
-    builds = {
-        step["with"].get("target"): step for step in app_builds if "outputs" not in step["with"]
-    }
-    candidates = [step for step in app_builds if "outputs" in step["with"]]
-    errors += release_candidate_errors(candidates, steps)
+    return errors
+
+
+def _build_errors(builds: dict[Any, Doc]) -> list[str]:
+    """Both application targets are built, loaded and never pushed, with the build arguments."""
+    errors = []
     expected_tags = {
         "api": "portfolio-assistant-api:ci",
         "worker": "portfolio-assistant-api-worker:ci",
@@ -436,6 +497,26 @@ def image_check_errors(steps: list) -> list[str]:
             errors.append(f"container: {target} build options")
         if target == "worker" and "cache-to" in options:
             errors.append("container: worker build cannot export cache")
+    return errors
+
+
+def image_check_errors(steps: list[Doc]) -> list[str]:
+    """The container job must lint, build, test, scan and size-check both images."""
+    by_name = {step.get("name"): step for step in steps}
+    errors = _dockle_errors(by_name)
+    errors += _image_step_errors(by_name)
+    app_builds = [
+        step
+        for step in steps
+        if step.get("uses", "").startswith("docker/build-push-action@")
+        and step.get("with", {}).get("file") == "infra/docker/app/Dockerfile"
+    ]
+    builds = {
+        step["with"].get("target"): step for step in app_builds if "outputs" not in step["with"]
+    }
+    candidates = [step for step in app_builds if "outputs" in step["with"]]
+    errors += release_candidate_errors(candidates, steps)
+    errors += _build_errors(builds)
     for step in steps:
         text = step.get("run", "")
         if "curl" in text and "sha256sum --check" not in text:
@@ -443,10 +524,27 @@ def image_check_errors(steps: list) -> list[str]:
     return errors
 
 
-def standalone_errors(name: str, workflow: dict) -> list[str]:
+def _standalone_job_errors(name: str, key: str, job: Doc) -> list[str]:
+    """Pinning, runner, explicit permissions and hidden failures of one scheduled job."""
+    errors = []
+    if "uses" in job and not PINNED.fullmatch(job["uses"]):
+        errors.append(f"{name}.{key}: unpinned reusable workflow")
+    if "uses" not in job and job.get("runs-on") != "ubuntu-24.04":
+        errors.append(f"{name}.{key}: isolated hosted runner")
+    if not isinstance(job.get("permissions"), dict):
+        errors.append(f"{name}.{key}: explicit job permissions")
+    for step in job.get("steps", []):
+        if "uses" in step and not PINNED.fullmatch(step["uses"]):
+            errors.append(f"{name}.{key}: unpinned action")
+        if step.get("continue-on-error"):
+            errors.append(f"{name}.{key}: step failure hidden")
+    return errors
+
+
+def standalone_errors(name: str, workflow: Doc) -> list[str]:
     """Scheduled security workflows: pinned, token-less by default, never privileged triggers."""
     errors = []
-    events = workflow.get("on", workflow.get(True, {}))
+    events = _events(workflow)
     if workflow.get("name") != name:
         errors.append(f"{name}: workflow name")
     if workflow.get("permissions") != {}:
@@ -456,17 +554,7 @@ def standalone_errors(name: str, workflow: dict) -> list[str]:
     if "schedule" not in events or "workflow_dispatch" not in events:
         errors.append(f"{name}: schedule and manual dispatch required")
     for key, job in workflow.get("jobs", {}).items():
-        if "uses" in job and not PINNED.fullmatch(job["uses"]):
-            errors.append(f"{name}.{key}: unpinned reusable workflow")
-        if "uses" not in job and job.get("runs-on") != "ubuntu-24.04":
-            errors.append(f"{name}.{key}: isolated hosted runner")
-        if not isinstance(job.get("permissions"), dict):
-            errors.append(f"{name}.{key}: explicit job permissions")
-        for step in job.get("steps", []):
-            if "uses" in step and not PINNED.fullmatch(step["uses"]):
-                errors.append(f"{name}.{key}: unpinned action")
-            if step.get("continue-on-error"):
-                errors.append(f"{name}.{key}: step failure hidden")
+        errors += _standalone_job_errors(name, key, job)
     return errors
 
 
