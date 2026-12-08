@@ -99,9 +99,13 @@ def cases() -> dict[str, list[dict[str, object]]]:
         "b": entry("e", ["one", "five", "six", "seven"]),
     }
     cases["facts_below_threshold"] = run(f_low, [family("a", "t", "q"), family("b", "t", "q")])
-    # both protected: nobody drops; one facts-empty side falls back to tokens
+    # both protected: nobody drops
     spec2 = {"a": entry("e", ["x"]), "b": entry("e", ["x"])}
     cases["both_protected"] = run(spec2, [family("a", "t", "q"), family("b", "t", "q")], ["a", "b"])
+    # exactly one protected: its partner goes, whichever side it is on
+    cases["first_protected"] = run(spec2, [family("a", "t", "q"), family("b", "t", "q")], ["a"])
+    cases["second_protected"] = run(spec2, [family("a", "t", "q"), family("b", "t", "q")], ["b"])
+    # one facts-empty side falls back to the distinctive-token score
     spec3 = {"a": entry("e", ["x"]), "b": entry("e", [])}
     cases["mixed_facts_empty_side_uses_tokens"] = run(
         spec3, [family("a", "t", "rampy agno pipeline"), family("b", "t", "rampy agno pipeline")]
@@ -136,6 +140,8 @@ def cases() -> dict[str, list[dict[str, object]]]:
 EXPECTED = {
     "behavior_gold_topic_filters": [],
     "both_protected": [],
+    "first_protected": [{"basis": "facts", "dropped": "b", "kept": "a", "score": 1.0}],
+    "second_protected": [{"basis": "facts", "dropped": "a", "kept": "b", "score": 1.0}],
     "chain_of_three": [
         {"basis": "facts", "dropped": "b", "kept": "a", "score": 1.0},
         {"basis": "facts", "dropped": "c", "kept": "a", "score": 1.0},
