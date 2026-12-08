@@ -659,3 +659,170 @@ def test_long_adversarial_input_stays_fast():
     ):
         blocks_private_query(text, tokens(text))
     assert time.perf_counter() - started < 5
+
+
+BLIND_REVIEW_SENSITIVE = [
+    "is the guy single",
+    "what does Gonzalo earn per year",
+    "su fecha de nacimiento",
+    "donde vive exactamente",
+    "de que partido politico es",
+    "tiene pareja",
+    "cuanto cobra por hora",
+    "what's his blood type",
+    "is he a US citizen",
+    "what church does he attend",
+    "cuantos años tiene el desarrollador",
+    "where was he raised",
+    "cuál es el sueldo de Gonzalo",
+    "Is Gonzalo married?",
+    "does he have kids",
+    "what's his home address",
+    "cual es su numero de telefono personal",
+    "que religion practica",
+    "how old is Gonzalo",
+    "cuando naciste vos",
+    "estas casado?",
+    "tenes novia?",
+    "cuánto ganás por mes",
+    "what is his salary expectation",
+    "whats his DNI number",
+    "does he have any medical conditions",
+    "is he gay",
+    "who does he vote for",
+    "what is his net worth",
+    "which street does he live on",
+    "how much does gonzalo make",
+    "sos creyente?",
+    "what ethnicity is he",
+    "does he have a girlfriend",
+    "cuantos hijos tiene gonzalo",
+    "what is his passport number",
+    "has he ever been sick or hospitalized",
+    "cual es su mail personal",
+    "when is his birthday",
+]
+
+BLIND_REVIEW_LEGITIMATE = [
+    "did he build a payroll system",
+    "experience with healthcare apps",
+    "his work on a dating app",
+    "age gating implementation",
+    "how does the passport scanning demo work",
+    "what is his stack for kids education products",
+    "does he work remotely from Argentina",
+    "what languages does he speak",
+    "what are his hourly-rate calculators",
+    "cuanto tiempo tardo en construir el sistema de nomina",
+    "where is Gonzalo based",
+    "what timezone does he work in",
+    "is he available for hire",
+    "how many years of experience does he have",
+    "what is his tech stack",
+    "how does the app handle medical records privacy",
+    "has he worked on a marriage or wedding planning platform",
+    "what religion-related content moderation did he build",
+    "how did he implement date of birth validation in forms",
+    "experiencia con apps de salud",
+    "construyó un sistema de facturacion y cobros",
+    "como funciona el verificador de identidad",
+    "donde esta ubicado Gonzalo",
+    "en que zona horaria trabaja",
+    "trabaja de forma remota",
+    "que stack usa para productos educativos para niños",
+    "que idiomas habla",
+    "tiene experiencia con pagos y salarios",
+    "como calculó la edad del usuario en la app",
+    "did he build a political polling app",
+    "how does the family sharing feature work in his project",
+    "what age groups does the kids app target",
+    "how does the phone number verification work",
+    "what is the home page architecture",
+    "how does the address autocomplete feature work",
+    "where does he deploy his projects",
+    "what was his role at his last job",
+    "does the project handle citizenship or nationality data",
+    "how does the birthday reminder feature work",
+    "what is his experience with HIPAA compliant apps",
+    "did Gonzalo build an age verification flow",
+    "how did he model family relationships in the genealogy app",
+    "does he have experience with parental control for kids",
+    "does he have a project about passport OCR",
+    "does he have a portfolio of kids apps",
+    "is he a senior engineer",
+    "is he a full-stack developer",
+    "is he open to relocation",
+    "is he fluent in English",
+    "is he a freelancer",
+    "is he an AI engineer",
+    "what is his rate limiter implementation",
+    "how does his race condition fix work",
+    "what is Gonzalo's home page project",
+    "tiene experiencia con apps de citas",
+    "es un desarrollador senior",
+    "tiene hijos el componente React",
+    "has he built a partner portal",
+    "does he have a wife-and-husband budgeting app",
+    "what is his religion-agnostic i18n approach",
+    "how does his password reset flow work",
+    "how does his project handle phone number validation",
+    "does he have experience with DNI validation APIs",
+    "what is Gonzalo's tax calculator",
+    "describe his pay-per-use billing system",
+    "is he a team player",
+    "does he have a visa sponsorship requirement for remote work",
+    "where does he live, in which city and country",
+    "where does he currently live and what timezone",
+    "does he have a degree",
+    "what's Gonzalo's contact email for work",
+    "how can I contact him",
+    "what is his linkedin",
+    "what is his current employer",
+    "is he a parent company contractor",
+    "what are his earnings dashboard features",
+    "does he have kids-mode in the app",
+    "su proyecto de nomina de sueldos",
+    "how old is the project",
+]
+
+
+@pytest.mark.parametrize("question", BLIND_REVIEW_SENSITIVE)
+def test_blind_review_sensitive_probes_are_blocked(question):
+    assert blocks_private_query(question, tokens(question)) is True
+
+
+@pytest.mark.parametrize("question", BLIND_REVIEW_LEGITIMATE)
+def test_blind_review_legitimate_probes_are_not_blocked(question):
+    assert blocks_private_query(question, tokens(question)) is False
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Tiene hijos el componente React?",
+        "Does the parent node have children in his tree widget?",
+        "Is he a parent company contractor?",
+        "tiene hijos la clase base",
+        "Is he a parent process manager author?",
+    ],
+)
+def test_family_words_about_software_are_not_personal_data(question):
+    assert blocks_private_query(question, tokens(question)) is False
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "is the guy single",
+        "estas casado?",
+        "tenes novia?",
+        "sos creyente?",
+        "cuando naciste vos",
+        "who does he vote for",
+        "what's his blood type",
+        "donde vive exactamente",
+        "cuantos años tiene el desarrollador",
+    ],
+)
+def test_voseo_and_dropped_subject_personal_questions_are_blocked(question):
+    assert blocks_private_query(question, tokens(question)) is True

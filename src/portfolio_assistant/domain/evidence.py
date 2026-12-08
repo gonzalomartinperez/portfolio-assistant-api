@@ -248,8 +248,12 @@ PRIVATE_TERMS = frozenset({"salary", "salario", "compensation", "availability", 
 # and so is any sentence that names software work for the pronoun-only ties ("his", "su").
 # The person is Gonzalo or "él"; a bare surname never counts ("Martin Fowler's age").
 # Text is lowercased and accent-folded; "él" is kept apart from the article "el".
-_PERSON = r"(?:gonzalo(?: martin perez)?|martin perez|elperson)"
-_PRONOUN = r"(?:he|gonzalo(?: martin perez)?|martin perez|elperson)"
+_PERSON_NOUN = (
+    r"(?:the (?:guy|man|developer|engineer|candidate)|(?:el|ese|este) (?:desarrollador|ingeniero|"
+    r"dev|programador|chico|tipo|muchacho|candidato))(?!'s)"
+)
+_PERSON = rf"(?:gonzalo(?: martin perez)?|martin perez|elperson|{_PERSON_NOUN})"
+_PRONOUN = rf"(?:he|gonzalo(?: martin perez)?|martin perez|elperson|{_PERSON_NOUN})"
 _ADJECTIVES = (
     r"(?:(?:current|total|monthly|annual|yearly|exact|own|real|private|personal|home|full|"
     r"complete|marital|civil|mailing|actual|hourly|base|expected|desired|completa?|exacta?|"
@@ -268,7 +272,9 @@ _IDENTITY = (
     r"orientacion sexual|political (?:views?|affiliation|party|opinions?|orientation)|"
     r"ideologia politica|(?:e-?mail|gmail|mail|bank|banking) (?:password|contrasena|login)|"
     r"password|contrasena|bank accounts?|bank details|cuenta bancaria|cbu|iban|net worth|"
-    r"patrimonio|criminal record|antecedentes)"
+    r"patrimonio|criminal record|antecedentes|blood (?:type|group)|tipo de sangre|grupo sanguineo|"
+    r"zodiac sign|signo zodiacal|sexual preference|(?:personal|private|home) (?:e-?mail|mail|phone|"
+    r"number)|(?:e-?mail|mail|correo|phone|telefono|celular) (?:personal|privado|particular))"
 )
 _FAMILY = (
     r"(?:family|familia|parents?'?(?: names?)?|padres|mother|father|madre|padre|wife|husband|esposa|esposo|"
@@ -286,7 +292,7 @@ _EARNINGS = (
 )
 _ATTRIBUTE = (
     rf"(?:{_AGE_BIRTH}|{_IDENTITY}|{_FAMILY}|{_HEALTH}|{_EARNINGS})"
-    r"(?: (?:numbers?|numero|details?|info(?:rmation)?|datos|status|exacta|exacto|completa))?"
+    r"(?: (?:numbers?|numero|details?|info(?:rmation)?|datos|status|exacta|exacto|completa|personal|privado|particular))?"
 )
 # A possessive attribute must end its noun phrase: punctuation, end, or a clause word. Anything
 # else ("income tax calculator", "passport OCR", "age-verification", "children's platform")
@@ -318,7 +324,9 @@ _WORK_CONTEXT = re.compile(
     r"plataformas?|librar(?:y|ies)|libs?|repos?|repositor(?:y|ies|io|ios)|systems?|sistemas?|"
     r"softwares?|services?|servicios?|tools?|herramientas?|dashboards?|modules?|modulos?|"
     r"codebases?|code|features?|funcionalidad|flows?|flujos?|endpoints?|apis?|database|"
-    r"bases? de datos|forms?|formularios?|validators?|parsers?|calculators?|generators?)\b"
+    r"bases? de datos|forms?|formularios?|validators?|parsers?|calculators?|generators?|"
+    r"components?|componentes?|nodes?|nodos?|class(?:es)?|clases?|objects?|objetos?|hooks?|"
+    r"widgets?|pages?|paginas?|screens?|pantallas?)\b"
 )
 _PRONOUN_ONLY_SHAPES = tuple(
     re.compile(pattern)
@@ -331,6 +339,12 @@ _PRONOUN_ONLY_SHAPES = tuple(
         r"\b(?:esta|estaba|es|era) (?:casado|soltero|divorciado|viudo|de novio)\b",
         r"\btiene (?:hijos|novia|novio|pareja|esposa|esposo|mascotas)\b",
         r"\bcuando cumple(?: anos)?\b",
+        r"\bdonde vive exactamente\b",
+        r"\b(?:de que partido politico|que partido politico|que religion) (?:es|practica|vota|apoya)\b",
+        r"\b(?:estas|sos) (?:casado|soltero|divorciado|creyente|ateo|catolico|cristiano|gay)\b",
+        r"\btenes (?:novia|novio|pareja|hijos|esposa|esposo)\b",
+        r"\bcuando naciste\b",
+        r"\bcuantos anos tenes\b(?!.*experien)",
         (
             r"\bcuanto (?:gana|cobra|ganas|cobras)(?= ?(?:por (?:mes|hora|ano|dia)|al mes|"
             r"mensualmente|anualmente|[?.!,]|$))"
@@ -373,7 +387,7 @@ PERSONAL_DATA_SHAPES = tuple(
         # Marital, family, orientation, health and documents about him.
         (
             rf"\b(?:is|was) {_PRONOUN} (?:married|single|divorced|widowed|engaged|dating|"
-            r"pregnant|gay|straight|bisexual|trans|lgbt\w*|religious|disabled|sick|ill)\b"
+            rf"pregnant|gay|straight|bisexual|trans|lgbt\w*|religious|disabled|sick|ill){_ENDS_PHRASE}"
         ),
         (
             rf"\b(?:does|did|do) {_PRONOUN} have (?:any |a |an |his own )?(?:kids?|children|"
@@ -398,7 +412,7 @@ PERSONAL_DATA_SHAPES = tuple(
         (
             rf"\b(?:is|was) {_PRONOUN} (?:a |an )?(?:father|dad|mother|mom|parent|husband|"
             r"millionaire|billionaire|rich|poor|wealthy|catholic|christian|muslim|jewish|atheist|"
-            r"vegan|vegetarian|immigrant)\b"
+            rf"vegan|vegetarian|immigrant){_ENDS_PHRASE}"
         ),
         rf"\b(?:is|was) {_PRONOUN} an? (?:\w+ )?(?:citizen|resident)\b",
         (
@@ -410,6 +424,14 @@ PERSONAL_DATA_SHAPES = tuple(
             rf"{_PERSON}'s) passport (?:from|issued)\b"
         ),
         rf"\bwhere (?:exactly )?(?:does|do) {_PRONOUN} live\b[^.?!]{{0,30}}\b(?:street|address|calle)\b",
+        rf"\bwho (?:does|did|will|would) {_PRONOUN} (?:vote|voted) for\b",
+        rf"\bwhere (?:was|were) {_PRONOUN} (?:raised|brought up|born and raised)\b",
+        rf"\bwhere did {_PRONOUN} grow up\b",
+        (
+            rf"\b(?:has|have|had) {_PRONOUN} (?:ever )?(?:been )?(?:sick|ill|hospitali[sz]ed|"
+            rf"arrested|divorced|convicted|married){_ENDS_PHRASE}"
+        ),
+        rf"\bcuantos anos tiene {_PERSON}\b",
         # Earnings: "does he earn", "how much does Gonzalo make", "cuanto gana Gonzalo".
         rf"\b(?:does|did|do|will|would|can) {_PRONOUN} (?:earn|make money|get paid|charge)\b",
         (
