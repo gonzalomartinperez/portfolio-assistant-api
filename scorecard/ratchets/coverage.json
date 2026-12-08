@@ -13,8 +13,8 @@
     },
     "mutation.score": {
       "direction": "higher",
-      "value": 84.43,
-      "source": "weekly mutation run 46450940047 on 1d4d511: 2707 killed of 3206 mutants = 84.43; scorecard reads it from the mutation-results artifact (tests/mutation-baseline.json owns the per-group floors)"
+      "value": 97.0,
+      "source": "weekly mutation run 47853934308 (2026-12-07, schedule, hosted): 3179 killed of 3223 mutants = 98.63; ratchet = measured minus about 1.5 points (was 84.43 from run 46450940047). Per-group floors live in tests/mutation-baseline.json"
     },
     "eval.golden_pass_rate": {
       "direction": "higher",
