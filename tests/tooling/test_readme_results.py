@@ -107,3 +107,14 @@ def test_ci_measured_rows_name_the_commit_that_produced_them(tmp_path):
     assert any("87.5% branch, 96.0% line (CI `abcdef0`)" in line for line in lines)
     assert any("50 tests, 0 failed (CI `abcdef0`)" in line for line in lines)
     assert any("84.43% killed (weekly run `1234567`)" in line for line in lines)
+
+
+@pytest.mark.parametrize("entry", [{}, {"value": 3}, [], "text", 7, None, {"status": "ok"}])
+def test_malformed_snapshot_entries_read_as_not_measured(tmp_path, entry):
+    card = scorecard()
+    for key in ("static.mypy_errors", "coverage.branch_rate", "tests.unit.total"):
+        card["metrics"][key] = entry
+    table = render_table(card, tmp_path, SNAPSHOT)
+    assert f"| Types (mypy) | {UNMEASURED} |" in table
+    assert f"| Offline tests | {UNMEASURED} |" in table
+    assert "combined) | " + UNMEASURED in table

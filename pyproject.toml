@@ -198,14 +198,11 @@ max-complexity = 10
 # the list only shrinks (tests/tooling/test_complexity_ratchet.py). Refactor a function under
 # the limit, then delete its file from this list. Never add a file here.
 "evals/harness/distill_full.py" = ["C901"]
-"scorecard/collect.py" = ["C901"]
-"scripts/check_architecture.py" = ["C901"]
 "scripts/ci_profile.py" = ["C901"]
 "scripts/container_smoke.py" = ["C901"]
 "scripts/database_security_receipt.py" = ["C901"]
 "scripts/evaluation_isolation.py" = ["C901"]
 "scripts/proxy_smoke.py" = ["C901"]
-"scripts/release_candidate.py" = ["C901"]
 "scripts/validate_skills.py" = ["C901"]
 "scripts/verify_project_databases.py" = ["C901"]
 
@@ -245,15 +242,10 @@ ignore_missing_imports = true
 # errors recorded, not hidden. The list only shrinks (tests/tooling/test_mypy_ratchet.py);
 # fix a module's errors, then delete its line. Never add a module here.
 module = [
-    "scorecard.collect",
-    "scorecard.ratchet",
-    "scorecard.__main__",
     "scripts.benchmark_database_queries",
     "scripts.ci_profile",
     "scripts.evaluate_assistant",
-    "scripts.readme_results",
     "scripts.refresh_corpus",
-    "scripts.release_candidate",
     "scripts.skill_activation_eval",
 ]
 ignore_errors = true
