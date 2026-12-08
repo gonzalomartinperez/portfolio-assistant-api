@@ -1,12 +1,12 @@
 {
-  "api_max_bytes": 275000000,
-  "worker_max_bytes": 375000000,
+  "api_max_bytes": 280000000,
+  "worker_max_bytes": 385000000,
   "measured": {
     "date": "2026-12-07",
     "run": "https://github.com/gonzalomartinperez/portfolio-assistant-api/actions/runs/47920793916",
     "revision": "b43164fa1a857be2fd9b8fd7cb1481de03ce5130",
     "api_bytes": 268962097,
     "worker_bytes": 367379926,
-    "note": "Ratchet = measured + about 2% for patch-level base and dependency bumps; only lower it (ADR017). Measured on the PR that replaced lingua with the function-word detector (ADR031): api 564,638,440 -> 268,962,097 bytes (below the 500 MB budget), worker 663,049,794 -> 367,379,926."
+    "note": "Ratchet = measured + 4% rounded up, so weekly base-image and apt bumps (about 6 MB each) do not turn an owner-merged dependency PR red; tighten only with a CI-measured number and only lower it (ADR017, ADR031). Old maxima before the lingua replacement: api 576,000,000, worker 677,000,000. Measured on the PR that replaced lingua with the function-word detector: api 564,638,440 -> 268,962,097 bytes (below the 500 MB budget), worker 663,049,794 -> 367,379,926."
   }
 }

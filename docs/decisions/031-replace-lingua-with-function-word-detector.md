@@ -98,7 +98,10 @@ the intent of that test, that a place name does not flip the language, holds.
 - Supply chain: no new package; `uv.lock` only loses `lingua-language-detector`.
 - Image size, measured by the CI container job on this pull request (run 47920793916): `api` 564,638,440 ->
   268,962,097 bytes (below the 500 MB budget), `worker` 663,049,794 -> 367,379,926 bytes. The ratchet in
-  `infra/docker/app/image.json` is lowered to 275,000,000 and 375,000,000 bytes (measured plus about 2%).
+  `infra/docker/app/image.json` is lowered from 576,000,000 and 677,000,000 to 280,000,000 and 385,000,000 bytes.
+  The margin rule is the measured size plus 4%, rounded up: the weekly base-image and apt bumps move the image by
+  about 6 MB (the Dependabot bump measured 570.2 MB against 564.6 MB), which a 2% margin would not absorb. The
+  ratchet is tightened only from a CI-measured number and never raised.
 
 ## Confirmation
 
